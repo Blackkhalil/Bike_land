@@ -195,8 +195,13 @@ function fabriquerReservation(contexte: {
   // et donnerait l'impression que la location libre ne marche pas.
   // Un Classique ne roule pas le road trip du samedi (ni un jour sans
   // départ, qui prend le prix du samedi) : il part alors en location libre.
+  // Un jour de semaine non plus, sauf le départ imposé du jour (la fiche du
+  // jour) : le road trip ne part que le week-end, et une sortie réservée
+  // prend ses heures à la location libre en ligne depuis le 29 novembre 2026.
   const estRoadTrip =
-    (impose ? impose.offre === "road-trip" : hasard() < 0.65) && roadTripPossible(velo.gamme, dateDebut);
+    (impose ? impose.offre === "road-trip" : hasard() < 0.65) &&
+    roadTripPossible(velo.gamme, dateDebut) &&
+    (impose !== undefined || roadTripsDuJour(dateDebut).length > 0);
   const nombrePersonnes = estRoadTrip ? choisirParticipants(hasard) : 1;
   const dureeHeures = estRoadTrip ? undefined : choisirDuree(hasard);
 
