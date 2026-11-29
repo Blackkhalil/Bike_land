@@ -5,6 +5,7 @@
 
 import { OCTOBRE_ROSE } from "@/data/octobre-rose";
 import { CAUTION_LOCATION_LIBRE_XOF, gammesDuDepart, PERSONNES_MIN_ROAD_TRIP } from "@/data/offres";
+import { ASSISTANCE_RESERVATION } from "@/lib/assistance";
 import type { Itineraire } from "@/lib/types";
 
 export const itineraires: Itineraire[] = [
@@ -191,6 +192,15 @@ export const faq = [
         question: "Les vélos sont-ils adaptés aux enfants ?",
         reponse:
           "Nous proposons des porte-bébés homologués sur demande et deux vélos en taille S conviennent aux adolescents à partir de 1,55 m. Écrivez-nous pour un groupe familial, nous préparons le matériel en amont.",
+      },
+    ],
+  },
+  {
+    categorie: "Un problème ?",
+    questions: [
+      {
+        question: "J'ai un problème avec ma réservation : qui contacter ?",
+        reponse: `Appelez ou envoyez un SMS au ${ASSISTANCE_RESERVATION.telephone} en décrivant votre problème : la date, l'offre et, si vous l'avez, votre référence (BL-…). Nous vous répondons au plus vite.`,
       },
     ],
   },

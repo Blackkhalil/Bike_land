@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { AideReservation } from "@/components/reservation/AideReservation";
 import { AnnulerReservation } from "@/components/reservation/AnnulerReservation";
 import { EnvoiWhatsApp } from "@/components/reservation/EnvoiWhatsApp";
 import { FormulaireAvis } from "@/components/reservation/FormulaireAvis";
@@ -354,6 +355,8 @@ export default async function PageSuiviReservation({
               />
             </div>
           )}
+
+          <AideReservation variante="carte" className="mt-8" />
         </div>
 
         {/* Facture */}

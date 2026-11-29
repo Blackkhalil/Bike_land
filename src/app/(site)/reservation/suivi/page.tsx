@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { AideReservation } from "@/components/reservation/AideReservation";
 import { FormulaireSuivi } from "@/components/reservation/FormulaireSuivi";
 import { Section, TitreSection } from "@/components/ui";
 import { site } from "@/lib/site";
@@ -44,6 +45,8 @@ export default function PageSuivi() {
             . Munissez-vous de votre référence, au format BL-XXXXXX.
           </p>
         </div>
+
+        <AideReservation variante="carte" fond="sombre" className="mt-10" />
       </div>
     </Section>
   );

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { Accordeon } from "@/components/Accordeon";
 import { FormulaireContact } from "@/components/FormulaireContact";
+import { AideReservation } from "@/components/reservation/AideReservation";
 import { Section, TitreSection } from "@/components/ui";
 import { faq } from "@/data/contenus";
 import { site } from "@/lib/site";
@@ -109,6 +110,7 @@ export default function PageContact() {
           </div>
 
           <div className="lg:col-span-7">
+            <AideReservation variante="carte" className="mb-8" />
             <FormulaireContact />
           </div>
         </div>

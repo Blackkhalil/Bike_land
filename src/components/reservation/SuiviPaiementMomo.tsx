@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { AideReservation } from "@/components/reservation/AideReservation";
 import { EXPIRATION_PANIER_MINUTES } from "@/data/offres";
 import { formatXof } from "@/lib/format";
 import type { MoyenPaiement } from "@/lib/types";
@@ -199,6 +200,7 @@ export function SuiviPaiementMomo({
               {message}
             </p>
           )}
+          <AideReservation className="mt-2" />
         </div>
       </div>
     );
@@ -254,6 +256,7 @@ export function SuiviPaiementMomo({
               {message}
             </p>
           )}
+          <AideReservation className="mt-3" />
         </div>
       </div>
     </div>
