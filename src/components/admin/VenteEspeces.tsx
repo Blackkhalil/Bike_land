@@ -16,17 +16,19 @@ import {
   CRENEAUX_ROAD_TRIP,
   creneauDuJour,
   DUREE_ROAD_TRIP_HEURES,
+  DUREES_LOCATION_LIBRE,
   estSurCommande,
   FERMETURE_COMPTOIR_HEURE,
   GAMMES,
-  GRILLE_HORAIRE,
   gammesDuDepart,
   heureAuBenin,
+  messageDureeSansPrix,
   motifRoadTripGamme,
   OUVERTURE_COMPTOIR_HEURE,
   personnesMinRoadTrip,
   PRIX_GBASHI_BIKE_XOF,
   roadTripPossible,
+  retourComptoirLocation,
   roadTripsDuJour,
   SORTIES_SUR_COMMANDE,
   type GammeVelo,
@@ -104,7 +106,6 @@ interface VenteEnregistree {
 }
 
 const CLE_ENCAISSEUR = "bikeland.encaisse-par";
-const DUREES = GRILLE_HORAIRE.CLASSIQUE.map((palier) => palier.heures);
 const HEURE_ROAD_TRIP = CRENEAUX_ROAD_TRIP[0].heureDebut;
 const CLIENT_VIDE = { prenom: "", nom: "", email: "", telephone: "" };
 
@@ -118,10 +119,11 @@ const jourLisible = (date: string) => {
 
 /**
  * Le départ proposé tant que le commercial n'a rien tapé : l'heure qui
- * court, ramenée dans les heures du comptoir (retour à 22 h au plus tard).
+ * court, ramenée dans les heures du comptoir (le vélo rendu à l'heure du
+ * retour, `retour`, au plus tard).
  */
-function heureParDefaut(heure: number, duree: number): number {
-  return Math.min(Math.max(heure, OUVERTURE_COMPTOIR_HEURE), FERMETURE_COMPTOIR_HEURE - duree);
+function heureParDefaut(heure: number, duree: number, retour: number): number {
+  return Math.min(Math.max(heure, OUVERTURE_COMPTOIR_HEURE), retour - duree);
 }
 
 /**
@@ -352,13 +354,22 @@ export function VenteEspeces({
   // jour programmé dans les réglages, et non aujourd'hui d'office.
   const [datePadel, setDatePadel] = useState<string | null>(null);
   const [dureeHeures, setDureeHeures] = useState(1);
+  // Le vélo rentre à 22 h au plus tard ; une location libre, au retour réglé
+  // pour elle s'il est plus tardif : le comptoir n'est pas plus strict que le
+  // site. Les sorties sur commande gardent 22 h.
+  const retour = offre === "location-libre" ? retourComptoirLocation(reglages.locationLibre) : FERMETURE_COMPTOIR_HEURE;
+  // Les durées qu'au moins une gamme propose dans la grille réglée. Celle qui
+  // n'a pas de prix dans la gamme d'un vélo se dit sur ce vélo.
+  const durees = DUREES_LOCATION_LIBRE.filter((heures) =>
+    GAMMES.some((gamme) => reglages.locationLibre.grille[gamme.code].some((palier) => palier.heures === heures)),
+  );
   // L'heure de départ, tapée par le commercial. Tant qu'il n'a rien tapé,
   // elle suit l'horloge : une page ouverte le matin propose encore,
   // l'après-midi, l'heure qui court.
   const [heureSaisie, setHeureSaisie] = useState<string | null>(null);
-  const texteHeure = heureSaisie ?? String(heureParDefaut(ici.heure, dureeHeures));
+  const texteHeure = heureSaisie ?? String(heureParDefaut(ici.heure, dureeHeures, retour));
   const heureTapee = lireHeureTapee(texteHeure);
-  const heureDebut = heureTapee ?? heureParDefaut(ici.heure, dureeHeures);
+  const heureDebut = heureTapee ?? heureParDefaut(ici.heure, dureeHeures, retour);
   const [nombrePersonnes, setNombrePersonnes] = useState(1);
   // Le jour de la sortie Octobre rose vendue ; à défaut, la prochaine.
   const [jourRose, setJourRose] = useState<string | null>(null);
@@ -528,10 +539,12 @@ export function VenteEspeces({
   // Padel bike : son départ du jour, à la minute, est-il passé ?
   const padelParti = padel && date === ici.date && ici.heure * 60 + ici.minute >= minutesDuReglage(sortiePadel.depart);
   const dejaPasse = date === ici.date && !encadree && !padel && heure < ici.heure;
-  // Plus aucun départ de cette durée ne rentre avant 22 h. Padel bike rentre
-  // à l'heure réglée, la fermeture ne le concerne pas.
-  const tropTard =
-    date === ici.date && !encadree && !padel && ici.heure > FERMETURE_COMPTOIR_HEURE - (heureFin - heure);
+  // Plus aucun départ de cette durée ne rentre à temps (22 h, ou le retour
+  // réglé de la location libre). Padel bike rentre à l'heure réglée, la
+  // fermeture ne le concerne pas.
+  const tropTard = date === ici.date && !encadree && !padel && ici.heure > retour - (heureFin - heure);
+  // Location libre : la durée choisie n'a pas de prix dans la gamme de ce vélo.
+  const sansPrix = (gamme: GammeVelo) => offre === "location-libre" && !dureeTarifee(gamme);
   const roadTripParti = roadTrip && date === ici.date && ici.heure >= HEURE_ROAD_TRIP;
   const pendantRoadTrip =
     !encadree &&
@@ -565,14 +578,16 @@ export function VenteEspeces({
             ? "Ce vélo est en entretien."
             : occupeSurCreneau(velo.id)
               ? "Ce vélo est déjà pris sur ce créneau."
+              : sansPrix(velo.gamme)
+                ? messageDureeSansPrix(dureeHeures, velo.gamme)
               : roadTrip && !roadTripCeJour
                 ? "Le road trip part le samedi et le dimanche."
                 : veloHorsGamme
                   ? (motifRoadTripGamme(velo.gamme, date) ?? "Ce vélo ne roule pas ce road trip.")
                 : roadTrip && libresDeLaGamme < minimumGroupe
                   ? `Le road trip du samedi se fait en groupe de ${minimumGroupe} personnes au moins : il ne reste que ${libresDeLaGamme} vélo${libresDeLaGamme > 1 ? "s" : ""} ${nomGamme(velo.gamme)} libre${libresDeLaGamme > 1 ? "s" : ""} sur ce départ.`
-                : !roadTrip && heureFin > FERMETURE_COMPTOIR_HEURE
-                  ? `Le vélo rentrerait après ${FERMETURE_COMPTOIR_HEURE} h.`
+                : !roadTrip && heureFin > retour
+                  ? `Le vélo rentrerait après ${retour} h.`
                   : null;
   const obstacle =
     obstacleCreneau ??
@@ -609,7 +624,8 @@ export function VenteEspeces({
   };
 
   // L'heure tapée n'est jamais changée en douce : si la nouvelle durée fait
-  // rentrer le vélo après 22 h, l'écran le dit et le commercial corrige.
+  // rentrer le vélo après l'heure du retour, l'écran le dit et le commercial
+  // corrige.
   const choisirDuree = (duree: number) => setDureeHeures(duree);
 
   const appliquerCode = async () => {
@@ -1081,7 +1097,7 @@ export function VenteEspeces({
                 onChange={(evenement) => choisirDuree(Number(evenement.target.value))}
                 className="mt-2 w-full rounded-[var(--radius-bouton)] border border-noir-piste/20 bg-craie px-4 py-2.5 text-[0.92rem]"
               >
-                {DUREES.map((duree) => (
+                {durees.map((duree) => (
                   <option key={duree} value={duree}>
                     {duree} h
                   </option>
@@ -1095,7 +1111,8 @@ export function VenteEspeces({
                 Départ, à l&apos;heure
               </label>
               {/* Le commercial tape l'heure qu'il veut. Une heure pleine : la
-                  location se compte à l'heure, retour à 22 h au plus tard. */}
+                  location se compte à l'heure, retour à 22 h au plus tard, ou
+                  au retour réglé de la location libre s'il est plus tardif. */}
               <div className="mt-2 flex items-center gap-2">
                 <input
                   id="vente-heure"
@@ -1106,7 +1123,7 @@ export function VenteEspeces({
                   value={texteHeure}
                   onChange={(evenement) => setHeureSaisie(evenement.target.value)}
                   onFocus={(evenement) => evenement.target.select()}
-                  aria-invalid={heureTapee === null || heureFin > FERMETURE_COMPTOIR_HEURE ? true : undefined}
+                  aria-invalid={heureTapee === null || heureFin > retour ? true : undefined}
                   aria-describedby="vente-heure-aide"
                   className="w-24 rounded-[var(--radius-bouton)] border border-noir-piste/20 bg-craie px-4 py-2.5 text-[0.92rem] tabular-nums outline-none focus:border-orange-signal aria-[invalid=true]:border-orange-signal"
                 />
@@ -1117,13 +1134,13 @@ export function VenteEspeces({
               <p
                 id="vente-heure-aide"
                 className={`mt-1.5 text-[0.76rem] ${
-                  heureTapee !== null && heureFin > FERMETURE_COMPTOIR_HEURE ? "text-orange-sourd" : "text-gris-cadre"
+                  heureTapee !== null && heureFin > retour ? "text-orange-sourd" : "text-gris-cadre"
                 }`}
               >
                 {heureTapee === null
-                  ? "Une heure pleine, de 0 à 21 h : par exemple 17."
-                  : heureFin > FERMETURE_COMPTOIR_HEURE
-                    ? `Retour à ${heureFin} h : trop tard, le vélo rentre à ${FERMETURE_COMPTOIR_HEURE} h au plus tard.`
+                  ? `Une heure pleine, de ${OUVERTURE_COMPTOIR_HEURE} à ${retour - 1} h : par exemple 17.`
+                  : heureFin > retour
+                    ? `Retour à ${heureFin} h : trop tard, le vélo rentre à ${retour} h au plus tard.`
                     : `Retour du vélo à ${heureFin} h.`}
               </p>
             </div>
@@ -1165,7 +1182,7 @@ export function VenteEspeces({
         {tropTard ? (
           <p className="mt-2 rounded-[var(--radius-bouton)] border-l-4 border-orange-signal bg-orange-signal/10 px-3 py-2 text-[0.8rem] leading-relaxed">
             Il est {ici.heure} h : {surCommande ? `une sortie de ${heureFin - heure} h` : `une location de ${dureeHeures} h`} ne rentre plus avant{" "}
-            {FERMETURE_COMPTOIR_HEURE} h aujourd&apos;hui. Réduisez la durée, ou choisissez un autre
+            {retour} h aujourd&apos;hui. Réduisez la durée, ou choisissez un autre
             jour ; sinon la vente sera enregistrée après coup, à l&apos;heure choisie.
           </p>
         ) : padelParti ? (
@@ -1226,11 +1243,15 @@ export function VenteEspeces({
             // un groupe : ses vélos sont grisés aussi.
             const horsGamme =
               roadTrip && (!roadTripPossible(v.gamme, date) || libresDe(v.gamme) < minimumGroupe);
+            // Location libre : la durée choisie n'a pas de prix dans sa gamme,
+            // il ne se loue pas pour elle.
+            const pasDePrix = sansPrix(v.gamme);
             const horsService = !enEtat(v);
             const choisi = v.id === veloId;
+            const nonChoisissable = pris || horsService || horsGamme || pasDePrix;
             // Le prix au comptoir de ce vélo : par personne en road trip.
             const prix =
-              horsGamme || (!roadTrip && offre !== "gbashi-bike" && !dureeTarifee(v.gamme))
+              horsGamme || pasDePrix
                 ? null
                 : calculerDevis(
                     {
@@ -1250,14 +1271,14 @@ export function VenteEspeces({
                   choisi
                     ? "border-orange-signal bg-orange-signal/10"
                     : "border-noir-piste/15 bg-craie hover:border-noir-piste/35"
-                } ${pris || horsService || horsGamme ? "cursor-not-allowed opacity-50" : "cursor-pointer"}`}
+                } ${nonChoisissable ? "cursor-not-allowed opacity-50" : "cursor-pointer"}`}
               >
                 <input
                   type="radio"
                   name="vente-velo"
                   value={v.id}
                   checked={choisi}
-                  disabled={pris || horsService || horsGamme}
+                  disabled={nonChoisissable}
                   onChange={() => {
                     setVeloId(v.id);
                     setErreur(null);
@@ -1271,19 +1292,21 @@ export function VenteEspeces({
                   <span className="block truncate text-[0.9rem] font-semibold">{v.nom}</span>
                   <span className="block text-[0.76rem] text-gris-cadre">
                     {nomGamme(v.gamme)}
-                    {prix === null
-                      ? roadTripPossible(v.gamme, date)
-                        ? ` · moins de ${minimumGroupe} vélos libres`
-                        : " · pas ce road trip"
-                      : ` · ${formatXof(prix)}${roadTrip || offre === "gbashi-bike" ? " / pers." : ""}`}
+                    {pasDePrix
+                      ? ` · pas de prix pour ${dureeHeures} h`
+                      : prix === null
+                        ? roadTripPossible(v.gamme, date)
+                          ? ` · moins de ${minimumGroupe} vélos libres`
+                          : " · pas ce road trip"
+                        : ` · ${formatXof(prix)}${roadTrip || offre === "gbashi-bike" ? " / pers." : ""}`}
                   </span>
                 </span>
                 <span
                   className={`shrink-0 text-[0.75rem] font-semibold ${
-                    horsService || pris || horsGamme ? "text-orange-sourd" : "text-vert-lagune"
+                    nonChoisissable ? "text-orange-sourd" : "text-vert-lagune"
                   }`}
                 >
-                  {horsService ? "Entretien" : pris ? "Pris" : horsGamme ? "Non" : "Libre"}
+                  {horsService ? "Entretien" : pris ? "Pris" : horsGamme || pasDePrix ? "Non" : "Libre"}
                 </span>
               </label>
             );

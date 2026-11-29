@@ -538,6 +538,15 @@ export function nomDeGamme(gamme: GammeVelo): string {
   return GAMMES.find((entree) => entree.code === gamme)?.nom ?? gamme;
 }
 
+/**
+ * Une durée que la grille réglée ne propose pas dans cette gamme, au
+ * comptoir : « Pas de prix pour 4 h en Premium : choisissez une autre
+ * durée. » Le même texte dans le formulaire et dans la réponse du serveur.
+ */
+export function messageDureeSansPrix(heures: number, gamme: GammeVelo): string {
+  return `Pas de prix pour ${heures}${INSECABLE}h en ${nomDeGamme(gamme)}${INSECABLE}: choisissez une autre durée.`;
+}
+
 /** « Premium ou Prestige », « Classique, Premium ou Prestige ». */
 function listeOu(noms: string[]): string {
   return noms.length > 1 ? `${noms.slice(0, -1).join(", ")} ou ${noms[noms.length - 1]}` : (noms[0] ?? "");
@@ -873,13 +882,29 @@ export function motifBornesLocation(
  *
  * Plus larges qu'en ligne : au comptoir, l'exploitant tape lui-même l'heure
  * de départ qu'il veut, à l'heure pleine, dès minuit, le vélo rentré à 22 h
- * au plus tard. En ligne, les départs vont de 8 h (7 h le week-end) à 20 h
- * (HORAIRES_LOCATION_LIBRE_PAR_DEFAUT), avec le même retour à 22 h. Le
- * comptoir n'est soumis ni à l'interrupteur de la location libre en ligne,
- * ni aux sorties réservées.
+ * au plus tard, ou à l'heure du retour réglée pour la location libre si elle
+ * est plus tardive (`retourComptoirLocation`). En ligne, les départs vont de
+ * 8 h (7 h le week-end) à 20 h (HORAIRES_LOCATION_LIBRE_PAR_DEFAUT), avec le
+ * même retour à 22 h. Le comptoir n'est soumis ni à l'interrupteur de la
+ * location libre en ligne, ni aux sorties réservées.
  */
 export const OUVERTURE_COMPTOIR_HEURE = 0;
 export const FERMETURE_COMPTOIR_HEURE = 22;
+
+/**
+ * La dernière heure pleine que les réglages de la location libre acceptent :
+ * 23 h. Le vélo ne rentre jamais plus tard, en ligne comme au comptoir.
+ */
+export const DERNIERE_HEURE_REGLABLE = 23;
+
+/**
+ * L'heure où rentre au plus tard une location libre vendue au comptoir :
+ * 22 h, ou le retour réglé pour la location libre en ligne s'il est plus
+ * tardif (23 h au plus). Le comptoir n'est jamais plus strict que le site.
+ */
+export function retourComptoirLocation(horaires: Pick<HorairesLocationLibre, "retourAuPlusTard">): number {
+  return Math.max(FERMETURE_COMPTOIR_HEURE, horaires.retourAuPlusTard);
+}
 
 /**
  * Ce qu'il faut savoir d'un jour pour proposer ses heures de location

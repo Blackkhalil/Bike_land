@@ -12,12 +12,24 @@ import { optionsLocation } from "@/data/catalogue";
 import { creneauOctobreRose, PLACES_MAX_PAR_INSCRIPTION, sortieOctobreRoseDu } from "@/data/octobre-rose";
 import {
   CRENEAUX_ROAD_TRIP,
+  DERNIERE_HEURE_REGLABLE,
   DUREES_LOCATION_LIBRE,
   estSurCommande,
   FERMETURE_COMPTOIR_HEURE,
   OUVERTURE_COMPTOIR_HEURE,
   SORTIES_SUR_COMMANDE,
 } from "@/data/offres";
+
+/** L'espace insécable de la typographie française, avant « : ». */
+const INSECABLE = String.fromCharCode(0xa0);
+
+/**
+ * Le dernier départ que le comptoir peut taper : la veille du dernier retour
+ * que les réglages permettent (22 h, pour un retour à 23 h). Le retour réel
+ * d'une location libre se vérifie sur les réglages du moment, dans la route
+ * (`retourComptoirLocation`), que ce schéma figé ne lit pas.
+ */
+const DERNIER_DEPART_COMPTOIR = DERNIERE_HEURE_REGLABLE - 1;
 import { ajouterJours, aujourdhui, estDateISOValide } from "./dates";
 import { MESSAGE_PRENOM_ATTENDU, ressembleAUnPrenom } from "./prenom-agent";
 
@@ -227,7 +239,7 @@ export const schemaReservation = z
       return valeurs.heureDebut + valeurs.dureeHeures <= 24;
     },
     {
-      message: "Le vélo doit rentrer le jour même : partez plus tôt, ou louez moins longtemps.",
+      message: `Le vélo doit rentrer le jour même${INSECABLE}: partez plus tôt, ou louez moins longtemps.`,
       path: ["heureDebut"],
     },
   )
@@ -316,7 +328,9 @@ export type EntreeContact = z.infer<typeof schemaContact>;
  * fermé en ligne parce que presque complet, et une location libre peut
  * partir dans l'heure qui a commencé, ou être saisie après coup dans la
  * journée. Elle part à l'heure pleine que tape le commercial, et rentre à
- * 22 h au plus tard (OUVERTURE_COMPTOIR_HEURE, FERMETURE_COMPTOIR_HEURE).
+ * 22 h au plus tard (OUVERTURE_COMPTOIR_HEURE, FERMETURE_COMPTOIR_HEURE), ou
+ * plus tard si le retour réglé pour la location libre l'est : la route le
+ * vérifie sur les réglages du moment (`retourComptoirLocation`).
  *
  * Octobre rose se vend sans vélo choisi : les vélos sont attribués d'office,
  * un par participant, comme en ligne. `date` est le jour de la sortie
@@ -343,7 +357,7 @@ const champsComptoir = z.object({
     .number()
     .int()
     .min(OUVERTURE_COMPTOIR_HEURE, `Départ à partir de ${OUVERTURE_COMPTOIR_HEURE} h.`)
-    .max(FERMETURE_COMPTOIR_HEURE - 1, `Départ avant ${FERMETURE_COMPTOIR_HEURE} h.`),
+    .max(DERNIER_DEPART_COMPTOIR, `Départ avant ${DERNIERE_HEURE_REGLABLE} h.`),
   codeParrainage: z.string().trim().max(32).optional().or(z.literal("")),
 });
 
@@ -386,15 +400,9 @@ function reglesComptoir(valeurs: z.infer<typeof champsComptoir>, contexte: z.Ref
         `La sortie dure ${duree} h et rentrerait après ${FERMETURE_COMPTOIR_HEURE} h : partez au plus tard à ${FERMETURE_COMPTOIR_HEURE - duree} h.`,
       );
     }
-  } else if (
-    valeurs.dureeHeures !== undefined &&
-    valeurs.heureDebut + valeurs.dureeHeures > FERMETURE_COMPTOIR_HEURE
-  ) {
-    signaler(
-      "heureDebut",
-      `Le vélo rentrerait après ${FERMETURE_COMPTOIR_HEURE} h : partez plus tôt, ou louez moins longtemps.`,
-    );
   }
+  // Le retour d'une location libre se vérifie dans la route, sur le retour
+  // réglé (`retourComptoirLocation`) : ce schéma ne lit pas les réglages.
 
   // Le jour se lit au Bénin, comme partout ailleurs.
   const jour = aujourdhui();
@@ -476,7 +484,7 @@ export const schemaModificationVente = z.object({
     .number()
     .int()
     .min(OUVERTURE_COMPTOIR_HEURE, `Départ à partir de ${OUVERTURE_COMPTOIR_HEURE} h.`)
-    .max(FERMETURE_COMPTOIR_HEURE - 1, `Départ avant ${FERMETURE_COMPTOIR_HEURE} h.`)
+    .max(DERNIER_DEPART_COMPTOIR, `Départ avant ${DERNIERE_HEURE_REGLABLE} h.`)
     .optional(),
   dureeHeures: z
     .number()

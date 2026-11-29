@@ -10,12 +10,15 @@ import {
   DUREE_ROAD_TRIP_HEURES,
   estSurCommande,
   heureAuBenin,
+  messageDureeSansPrix,
   motifGroupeRoadTrip,
   motifRoadTripGamme,
   nomDeGamme,
   personnesMinRoadTrip,
+  retourComptoirLocation,
   SORTIES_SUR_COMMANDE,
 } from "@/data/offres";
+import { insecables } from "@/lib/offres-groupe/textes-chat";
 import { dateAuBenin } from "@/lib/dates";
 import { sessionAdminValide } from "@/lib/admin";
 import { ConflitDisponibiliteError, depot, TransactionDejaUtiliseeError } from "@/lib/db";
@@ -228,8 +231,17 @@ async function preparer(donnees: EntreeDevisComptoir): Promise<Preparation> {
     donnees.dureeHeures !== undefined &&
     !reglages.locationLibre.grille[velo.gamme].some((palier) => palier.heures === donnees.dureeHeures)
   ) {
-    const message = `Pas de prix pour ${donnees.dureeHeures} h en ${nomDeGamme(velo.gamme)} : choisissez une autre durée.`;
+    const message = messageDureeSansPrix(donnees.dureeHeures, velo.gamme);
     return { refus: NextResponse.json({ erreur: message, champs: { dureeHeures: message } }, { status: 422 }) };
+  }
+  // Le vélo rentre à 22 h au plus tard, ou au retour réglé pour la location
+  // libre s'il est plus tardif : le comptoir n'est pas plus strict que le site.
+  if (donnees.offre === "location-libre" && donnees.dureeHeures !== undefined) {
+    const retour = retourComptoirLocation(reglages.locationLibre);
+    if (donnees.heureDebut + donnees.dureeHeures > retour) {
+      const message = insecables(`Le vélo rentrerait après ${retour} h : partez plus tôt, ou louez moins longtemps.`);
+      return { refus: NextResponse.json({ erreur: message, champs: { heureDebut: message } }, { status: 422 }) };
+    }
   }
 
   // Au prix de la plaquette : les espèces ne paient pas les frais du

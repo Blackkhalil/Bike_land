@@ -19,6 +19,7 @@ import { z } from "zod";
 
 import {
   CAUTION_LOCATION_LIBRE_XOF,
+  DERNIERE_HEURE_REGLABLE,
   DUREE_PADEL_HEURES,
   DUREES_LOCATION_LIBRE,
   GRILLE_HORAIRE,
@@ -255,10 +256,10 @@ export const REGLAGES_LOCATION_LIBRE_PAR_DEFAUT: ReglagesLocationLibre = {
 };
 
 const heurePleine = z
-  .number({ invalid_type_error: "Heure attendue, de 0 à 23." })
+  .number({ invalid_type_error: `Heure attendue, de 0 à ${DERNIERE_HEURE_REGLABLE}.` })
   .int("Heure pleine, par exemple 7, 8 ou 20.")
-  .min(0, "De 0 à 23.")
-  .max(23, "De 0 à 23.");
+  .min(0, `De 0 à ${DERNIERE_HEURE_REGLABLE}.`)
+  .max(DERNIERE_HEURE_REGLABLE, `De 0 à ${DERNIERE_HEURE_REGLABLE}.`);
 
 /**
  * Le prix d'une heure manque dans une gamme. Il est obligatoire : c'est le

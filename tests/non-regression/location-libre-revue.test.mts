@@ -235,5 +235,53 @@ vieillir(sortiePendantLAttente.reference, 21);
 const issueAvant = await confirmerParSasPay({ reference: avant.reference, paiement: paiementDe(avant, "TX-REVUE-TARD-3"), lienSuivi: "http://localhost/suivi" });
 verifier("une sortie réservée pendant que la location attendait encore : la location était là avant, confirmée", issueAvant.issue, "confirmee");
 
+console.log("\n— Au comptoir : le retour réglé, et une durée sans prix");
+const { POST: comptoir } = await charger("src/app/api/admin/especes/route.ts");
+const { calculerModification, venteAModifier } = await charger("src/lib/modification-vente.ts");
+const mardiProche = prochain(ajouterJours(aujourdhui(), 3), 2);
+const devisComptoir = async (veloId: string, heureDebut: number, dureeHeures: number) =>
+  appeler(comptoir, "/api/admin/especes", { action: "devis", veloId, offre: "location-libre", dureeHeures, date: mardiProche, heureDebut, codeParrainage: "" });
+const libresLeSoir = (await depot.velosLibres(mardiProche, 21, 23)) as { id: string; gamme: string }[];
+const classiqueDuSoir = libresLeSoir.find((velo) => velo.gamme === "CLASSIQUE")!;
+reponse = await devisComptoir(classiqueDuSoir.id, 21, 2);
+verifier(
+  "retour réglé à 22 h : 21 h pour 2 h refusé, le message dit 22 h",
+  [reponse.statut, reponse.donnees.champs?.heureDebut],
+  [422, "Le vélo rentrerait après 22 h : partez plus tôt, ou louez moins longtemps."],
+);
+await reglerLocation({ ...DEFAUT_LIBRE, dernierDepart: 21, retourAuPlusTard: 23 });
+reponse = await devisComptoir(classiqueDuSoir.id, 21, 2);
+verifier("retour réglé à 23 h : 21 h pour 2 h, comme en ligne, devis 200", [reponse.statut, reponse.donnees.libre], [200, true]);
+reponse = await devisComptoir(classiqueDuSoir.id, 22, 1);
+verifier("…22 h pour 1 h aussi", reponse.statut, 200);
+reponse = await devisComptoir(classiqueDuSoir.id, 21, 3);
+verifier("…21 h pour 3 h : refusé, le message dit 23 h", reponse.donnees.champs?.heureDebut, "Le vélo rentrerait après 23 h : partez plus tôt, ou louez moins longtemps.");
+const venteDuSoir = {
+  ...venteAModifier({ offre: "location-libre", nombrePersonnes: 1, dureeHeures: 1, dateDebut: mardiProche, dateFin: mardiProche, heureDebut: 18, heureFin: 19, sousTotalXof: 1000, remiseXof: 0, cautionXof: 5000, totalXof: 1000, lignes: [], paiements: [], client: { prenom: "Awa", nom: "Soir", email: "awa.soir@example.com", telephone: "" } }, "CLASSIQUE"),
+};
+const modifier = async (demande: Record<string, unknown>) => calculerModification(venteDuSoir, demande, await lireReglages(), aujourdhui());
+verifier("modifier une vente : départ 21 h pour 2 h, retour 23 h réglé, accepté", (await modifier({ heureDebut: 21, dureeHeures: 2 })).ok, true);
+await reglerLocation(DEFAUT_LIBRE);
+verifier(
+  "…retour remis à 22 h : refusé, le message dit 22 h",
+  (await modifier({ heureDebut: 21, dureeHeures: 2 })).champs?.heureDebut,
+  "Le vélo rentrerait après 22 h : partez plus tôt, ou louez moins longtemps.",
+);
+const premiumDuSoir = ((await depot.velosLibres(mardiProche, 10, 14)) as { id: string; gamme: string }[]).find((velo) => velo.gamme === "PREMIUM")!;
+await reglerLocation({ ...DEFAUT_LIBRE, grille: { ...DEFAUT_LIBRE.grille, PREMIUM: sans(DEFAUT_LIBRE.grille.PREMIUM, 4) } });
+reponse = await appeler(comptoir, "/api/admin/especes", { action: "devis", veloId: premiumDuSoir.id, offre: "location-libre", dureeHeures: 4, date: mardiProche, heureDebut: 10, codeParrainage: "" });
+verifier(
+  "Premium sans 4 h : le devis le dit sur la durée",
+  [reponse.statut, reponse.donnees.champs?.dureeHeures],
+  [422, "Pas de prix pour 4 h en Premium : choisissez une autre durée."],
+);
+const ventePremium = venteAModifier({ ...venteDuSoir, offre: "location-libre", lignes: [], paiements: [], client: venteDuSoir.client, dateDebut: mardiProche, dateFin: mardiProche, heureDebut: 10, heureFin: 11, dureeHeures: 1, nombrePersonnes: 1, sousTotalXof: 1500, remiseXof: 0, cautionXof: 5000, totalXof: 1500 }, "PREMIUM");
+verifier(
+  "modifier une vente Premium pour 4 h : le même motif",
+  calculerModification(ventePremium, { dureeHeures: 4 }, await lireReglages(), aujourdhui()).champs?.dureeHeures,
+  "Pas de prix pour 4 h en Premium : choisissez une autre durée.",
+);
+await reglerLocation(DEFAUT_LIBRE);
+
 console.log(`\n${echecs === 0 ? "Tout est bon." : `${echecs} échec(s).`}`);
 process.exit(echecs === 0 ? 0 : 1);
