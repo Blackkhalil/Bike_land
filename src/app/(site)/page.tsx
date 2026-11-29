@@ -85,7 +85,7 @@ export default async function PageAccueil() {
   const grille = reglages.locationLibre.grille;
   return (
     <>
-      <DonneesStructurees donnees={accueil(locationLibre ? grille : null)} />
+      <DonneesStructurees donnees={accueil(locationLibre ? grille : null, reglages.locationLibre)} />
       <Hero locationLibre={locationLibre} />
       <CatalogueApercu velos={velos.slice(0, 4)} />
       {/* Les trois gammes juste après l'aperçu du parc : le visiteur

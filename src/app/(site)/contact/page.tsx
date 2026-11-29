@@ -4,6 +4,7 @@ import { Accordeon } from "@/components/Accordeon";
 import { FormulaireContact } from "@/components/FormulaireContact";
 import { Section, TitreSection } from "@/components/ui";
 import { questionsFrequentes } from "@/data/contenus";
+import { horairesEnClair } from "@/data/offres";
 import { REGLAGES_PAR_DEFAUT } from "@/data/reglages";
 import { lireReglages } from "@/lib/reglages";
 import { site } from "@/lib/site";
@@ -73,7 +74,7 @@ export default async function PageContact() {
                 >
                   {site.telephone}
                 </a>
-                <p className="mt-2 text-[0.88rem] text-gris-cadre">{site.horaires}</p>
+                <p className="mt-2 text-[0.88rem] text-gris-cadre">{horairesEnClair(reglages.locationLibre)}</p>
               </div>
 
               <div>

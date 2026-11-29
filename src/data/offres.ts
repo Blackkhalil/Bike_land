@@ -1066,6 +1066,24 @@ export function formatHeure(heure: number): string {
 }
 
 /**
+ * Les horaires du point de départ, en clair, tirés des réglages de la
+ * location libre (demande du responsable, 29 novembre 2026) : « Du lundi au
+ * vendredi 8 h - 22 h, samedi et dimanche dès 7 h ». Un même premier départ
+ * toute la semaine donne « Tous les jours, 8 h - 22 h ».
+ */
+export function horairesEnClair(horaires: HorairesLocationLibre): string {
+  const heure = (h: number) => `${h}${INSECABLE}h`;
+  const retour = heure(horaires.retourAuPlusTard);
+  if (horaires.premierDepartSemaine === horaires.premierDepartWeekend) {
+    return `Tous les jours, ${heure(horaires.premierDepartSemaine)} - ${retour}`;
+  }
+  return (
+    `Du lundi au vendredi ${heure(horaires.premierDepartSemaine)} - ${retour}, ` +
+    `samedi et dimanche dès ${heure(horaires.premierDepartWeekend)}`
+  );
+}
+
+/**
  * Prochaine date correspondant à un jour de la semaine, au format ISO.
  *
  * Le créneau du jour même n'est proposé que s'il n'a pas encore commencé :

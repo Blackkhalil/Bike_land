@@ -1,10 +1,12 @@
 import {
   GAMMES,
   GRILLE_HORAIRE,
+  HORAIRES_LOCATION_LIBRE_PAR_DEFAUT,
   PRIX_GBASHI_BIKE_XOF,
   PRIX_ROAD_TRIP_XOF,
   sortieEncadreeDe,
   type GammeVelo,
+  type HorairesLocationLibre,
 } from "@/data/offres";
 import { formatXof } from "@/lib/format";
 import type { EtatSortieOctobreRose } from "@/lib/ouverture";
@@ -57,7 +59,29 @@ function fourchetteDePrix(grille: GrilleAffichee = GRILLE_HORAIRE): string {
 }
 
 /** L'entreprise, telle que Google peut l'afficher (fiche, logo, contacts). */
-export function entreprise(grille: GrilleAffichee = GRILLE_HORAIRE) {
+/**
+ * Les horaires d'ouverture pour Google, tirés des réglages de la location
+ * libre : du lundi au vendredi dès le premier départ de semaine, le samedi
+ * et le dimanche dès celui du week-end, jusqu'au retour des vélos.
+ */
+function horairesOuverture(horaires: HorairesLocationLibre) {
+  const heure = (h: number) => `${String(h).padStart(2, "0")}:00`;
+  const fermeture = heure(horaires.retourAuPlusTard);
+  const semaine = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
+  const weekend = ["Saturday", "Sunday"];
+  if (horaires.premierDepartSemaine === horaires.premierDepartWeekend) {
+    return [{ "@type": "OpeningHoursSpecification", dayOfWeek: [...semaine, ...weekend], opens: heure(horaires.premierDepartSemaine), closes: fermeture }];
+  }
+  return [
+    { "@type": "OpeningHoursSpecification", dayOfWeek: semaine, opens: heure(horaires.premierDepartSemaine), closes: fermeture },
+    { "@type": "OpeningHoursSpecification", dayOfWeek: weekend, opens: heure(horaires.premierDepartWeekend), closes: fermeture },
+  ];
+}
+
+export function entreprise(
+  grille: GrilleAffichee = GRILLE_HORAIRE,
+  horaires: HorairesLocationLibre = HORAIRES_LOCATION_LIBRE_PAR_DEFAUT,
+) {
   return {
     "@type": "LocalBusiness",
     "@id": ID_ENTREPRISE,
@@ -77,19 +101,17 @@ export function entreprise(grille: GrilleAffichee = GRILLE_HORAIRE) {
     priceRange: fourchetteDePrix(grille),
     currenciesAccepted: "XOF",
     paymentAccepted: "Mobile Money (MTN, Moov, Celtiis), espèces",
-    openingHoursSpecification: {
-      "@type": "OpeningHoursSpecification",
-      dayOfWeek: site.horairesOuverture.jours,
-      opens: site.horairesOuverture.ouverture,
-      closes: site.horairesOuverture.fermeture,
-    },
+    openingHoursSpecification: horairesOuverture(horaires),
     // Les comptes du gérant ; le lien WhatsApp n'est pas un profil.
     sameAs: site.reseaux.filter((reseau) => reseau.nom !== "WhatsApp").map((reseau) => reseau.url),
   };
 }
 
 /** L'accueil : le site et l'entreprise qui l'édite. */
-export function accueil(grille: GrilleAffichee = GRILLE_HORAIRE) {
+export function accueil(
+  grille: GrilleAffichee = GRILLE_HORAIRE,
+  horaires: HorairesLocationLibre = HORAIRES_LOCATION_LIBRE_PAR_DEFAUT,
+) {
   return {
     "@context": "https://schema.org",
     "@graph": [
@@ -101,7 +123,7 @@ export function accueil(grille: GrilleAffichee = GRILLE_HORAIRE) {
         inLanguage: "fr-BJ",
         publisher: { "@id": ID_ENTREPRISE },
       },
-      entreprise(grille),
+      entreprise(grille, horaires),
     ],
   };
 }

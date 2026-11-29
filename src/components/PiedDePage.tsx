@@ -1,6 +1,9 @@
 import Link from "next/link";
 
 import { Marque } from "./Marque";
+import { horairesEnClair } from "@/data/offres";
+import { REGLAGES_PAR_DEFAUT } from "@/data/reglages";
+import { lireReglages } from "@/lib/reglages";
 import { navigationLegale, navigationPrincipale, navigationSecondaire, site } from "@/lib/site";
 
 /**
@@ -11,8 +14,11 @@ import { navigationLegale, navigationPrincipale, navigationSecondaire, site } fr
  * brief §2 recherche. Elle passe simplement en casse phrase et perd son
  * grain décoratif.
  */
-export function PiedDePage() {
+export async function PiedDePage() {
   const annee = new Date().getFullYear();
+  // Les horaires suivent les réglages de la location libre : changer une
+  // heure dans l'administration les met à jour ici.
+  const reglages = await lireReglages().catch(() => REGLAGES_PAR_DEFAUT);
 
   return (
     <footer className="bg-noir-piste text-craie">
@@ -75,7 +81,7 @@ export function PiedDePage() {
               <li className="text-craie/60">
                 Route des Pêches, {site.adresse.ville}, {site.adresse.pays}
               </li>
-              <li className="text-craie/60">{site.horaires}</li>
+              <li className="text-craie/60">{horairesEnClair(reglages.locationLibre)}</li>
             </ul>
             <div className="mt-6 flex flex-wrap gap-3">
               {site.reseaux.map((reseau) => (
