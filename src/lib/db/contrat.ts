@@ -15,7 +15,14 @@
 import { listerJours, type DateISO } from "../dates";
 import type { ModificationVente, ResultatModificationVente } from "../modification-vente";
 import { creneauOctobreRose, sortieOctobreRoseDu } from "@/data/octobre-rose";
-import { estOffreGroupe, GAMMES, panierExpire, type GammeVelo } from "@/data/offres";
+import {
+  bloqueLaLocationLibre,
+  estOffreGroupe,
+  GAMMES,
+  panierExpire,
+  type GammeVelo,
+  type SortieReservee,
+} from "@/data/offres";
 import type { CodeParrainage, VerificationParrainage } from "../parrainage";
 import type {
   AvisClient,
@@ -700,6 +707,58 @@ export function reservationRetenue(reservation: { statut: StatutReservation; cre
     reservation.statut === "TERMINEE" ||
     (reservation.statut === "EN_ATTENTE_PAIEMENT" && !panierExpire(reservation.creeLe, maintenant))
   );
+}
+
+/* ------------- Les sorties réservées, qui prennent leurs heures à la location libre */
+
+/**
+ * Cette réservation est-elle une sortie en groupe qui prend ses heures à la
+ * location libre en ligne (`bloqueLaLocationLibre`) ? Confirmée, en cours,
+ * ou en attente d'un paiement qui n'a pas expiré. Annulée, terminée ou
+ * jamais payée dans les 30 minutes, elle ne bloque plus rien.
+ */
+export function sortieQuiBloque(
+  reservation: { offre: CodeOffre; statut: StatutReservation; creeLe: string },
+  maintenant = Date.now(),
+): boolean {
+  if (!bloqueLaLocationLibre(reservation.offre)) return false;
+  if (reservation.statut === "CONFIRMEE" || reservation.statut === "EN_COURS") return true;
+  return reservation.statut === "EN_ATTENTE_PAIEMENT" && !panierExpire(reservation.creeLe, maintenant);
+}
+
+/**
+ * Les heures exactes d'une sortie, en minutes depuis minuit : celles notées
+ * au quart d'heure (offres de groupe), sinon ses heures pleines.
+ */
+export function minutesDeLaSortie(reservation: {
+  heureDebut: number;
+  heureFin: number;
+  minuteDebut?: number | null;
+  minuteFin?: number | null;
+}): { debutMinute: number; finMinute: number } {
+  if (
+    typeof reservation.minuteDebut === "number" &&
+    typeof reservation.minuteFin === "number" &&
+    reservation.minuteDebut < reservation.minuteFin
+  ) {
+    return { debutMinute: reservation.minuteDebut, finMinute: reservation.minuteFin };
+  }
+  return { debutMinute: reservation.heureDebut * 60, finMinute: reservation.heureFin * 60 };
+}
+
+/**
+ * Les sorties réservées ce jour-là parmi ces réservations, avec leurs heures
+ * (la règle de `sortiesDuJour`, écrite une fois pour la démonstration).
+ */
+export function sortiesReserveesParmi(
+  reservations: readonly Reservation[],
+  date: DateISO,
+  maintenant = Date.now(),
+): SortieReservee[] {
+  return reservations
+    .filter((r) => r.dateDebut <= date && date <= r.dateFin && sortieQuiBloque(r, maintenant))
+    .map((r) => ({ offre: r.offre, ...minutesDeLaSortie(r) }))
+    .sort((a, b) => a.debutMinute - b.debutMinute || a.finMinute - b.finMinute);
 }
 
 /* --------------- La réduction des abonnés, une seule fois par client (décision 25) */
@@ -1427,6 +1486,15 @@ export interface Depot {
   parcDuJour(date: DateISO): Promise<ParcDuJour>;
 
   /**
+   * Les sorties en groupe réservées ce jour-là (road trip, Road trip en
+   * groupe, Gbashi bike, Gbashi Bike sur réservation), qui prennent leurs
+   * heures à la location libre en ligne : confirmées, en cours, ou en attente
+   * d'un paiement qui n'a pas expiré (`sortieQuiBloque`). Avec leurs heures
+   * exactes, dans l'ordre de la journée.
+   */
+  sortiesDuJour(date: DateISO): Promise<SortieReservee[]>;
+
+  /**
    * Écrit une réservation d'offre de groupe, déjà calculée par le serveur.
    * Dans une seule transaction sérialisable (avec reprise) : revérifie les
    * vélos libres sur le créneau, attribue les vélos (toutes gammes, ou le
@@ -1540,6 +1608,18 @@ export class PreuveReductionInutilisableError extends Error {
     );
     this.name = "PreuveReductionInutilisableError";
     this.raison = raison;
+  }
+}
+
+/**
+ * Erreur métier : l'heure d'une location libre en ligne n'est plus
+ * proposée, une sortie en groupe venant d'être réservée sur ces heures.
+ * Rien n'a été écrit ; le message dit quelles heures sont prises.
+ */
+export class HoraireIndisponibleError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "HoraireIndisponibleError";
   }
 }
 

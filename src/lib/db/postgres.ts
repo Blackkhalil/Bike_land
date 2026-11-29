@@ -42,10 +42,13 @@ import {
   estSurCommande,
   EXPIRATION_PANIER_MINUTES,
   FERMETURE_HEURE,
+  motifSortieReservee,
   OUVERTURE_HEURE,
   panierExpire,
+  SORTIES_QUI_BLOQUENT_LA_LOCATION,
   SORTIES_SUR_COMMANDE,
   type GammeVelo,
+  type SortieReservee,
 } from "@/data/offres";
 import { blocPadel, lireReglagesAvec } from "@/data/reglages";
 import { lireReglagesOffresAvec } from "@/data/reglages-offres";
@@ -102,12 +105,14 @@ import {
   detailsReservationGroupePayee,
   estDateISO,
   creneauOctobreRoseDemande,
+  HoraireIndisponibleError,
   journeeIndisponible,
   limiteJournal,
   memeRemboursement,
   MESSAGE_VELO_INDISPONIBLE,
   messagePlacesManquantes,
   messageVelosManquants,
+  minutesDeLaSortie,
   montantsDeLaDemandeGroupe,
   ordreAttribution,
   memeClient,
@@ -471,6 +476,48 @@ function bookingBloquant(): Prisma.BookingWhereInput {
       { status: { in: ["CONFIRMEE", "EN_COURS", "TERMINEE"] } },
       { status: "EN_ATTENTE_PAIEMENT", createdAt: { gte: limite } },
     ],
+  };
+}
+
+/**
+ * Les sorties en groupe réservées ce jour-là qui prennent leurs heures à la
+ * location libre en ligne, la règle de `sortieQuiBloque` écrite pour la
+ * base : road trip, Road trip en groupe, Gbashi bike ou Gbashi Bike sur
+ * réservation, confirmées, en cours, ou en attente d'un paiement qui n'a pas
+ * expiré.
+ */
+function sortiesQuiBloquentEnBase(date: DateISO): Prisma.BookingWhereInput {
+  const jour = new Date(`${date}T00:00:00Z`);
+  const limite = new Date(Date.now() - EXPIRATION_PANIER_MINUTES * 60_000);
+  return {
+    offer: { in: SORTIES_QUI_BLOQUENT_LA_LOCATION.map((offre) => OFFRE_EN_BASE[offre]) },
+    startDate: { lte: jour },
+    endDate: { gte: jour },
+    OR: [
+      { status: { in: ["CONFIRMEE", "EN_COURS"] } },
+      { status: "EN_ATTENTE_PAIEMENT", createdAt: { gte: limite } },
+    ],
+  };
+}
+
+/** Ce qu'il faut lire d'une sortie réservée : sa formule et ses heures. */
+const selectionSortie = {
+  offer: true,
+  startHour: true,
+  endHour: true,
+  startMinute: true,
+  endMinute: true,
+} satisfies Prisma.BookingSelect;
+
+function versSortieReservee(ligne: Prisma.BookingGetPayload<{ select: typeof selectionSortie }>): SortieReservee {
+  return {
+    offre: OFFRE_DU_DOMAINE[ligne.offer],
+    ...minutesDeLaSortie({
+      heureDebut: ligne.startHour,
+      heureFin: ligne.endHour,
+      minuteDebut: ligne.startMinute,
+      minuteFin: ligne.endMinute,
+    }),
   };
 }
 
@@ -979,6 +1026,22 @@ const depotDirect: Depot = {
               select: { id: true },
             });
             if (dejaVendue) throw new TransactionDejaUtiliseeError("Cette vente est déjà enregistrée.");
+          }
+
+          // Une location libre en ligne ne prend pas les heures d'une sortie
+          // en groupe réservée ce jour-là. Relu ici, dans la transaction : une
+          // sortie écrite au même instant fait annuler l'une des deux par le
+          // niveau Serializable (P2034), et la rejouée voit l'autre. Le
+          // comptoir n'y est pas soumis.
+          if (demande.offre === "location-libre" && !encaissement) {
+            const sorties = (
+              await tx.booking.findMany({
+                where: sortiesQuiBloquentEnBase(demande.dateDebut),
+                select: selectionSortie,
+              })
+            ).map(versSortieReservee);
+            const motif = motifSortieReservee(heureDebut, heureFin - heureDebut, sorties);
+            if (motif) throw new HoraireIndisponibleError(motif);
           }
 
           // Relecture du conflit *à l'intérieur* de la transaction : c'est
@@ -3006,6 +3069,17 @@ const depotDirect: Depot = {
       velos: parc.velos.map(({ id, nom, gamme }) => ({ id, nom, gamme })),
       occupations: parc.occupations,
     };
+  },
+
+  async sortiesDuJour(date) {
+    if (!estDateISO(date)) throw new Error("Date attendue au format AAAA-MM-JJ.");
+    const lignes = await client().booking.findMany({
+      where: sortiesQuiBloquentEnBase(date),
+      select: selectionSortie,
+    });
+    return lignes
+      .map(versSortieReservee)
+      .sort((a, b) => a.debutMinute - b.debutMinute || a.finMinute - b.finMinute);
   },
 
   /**

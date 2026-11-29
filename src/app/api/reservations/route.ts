@@ -8,6 +8,9 @@ import {
   EXPIRATION_PANIER_MINUTES,
   FERMETURE_RESERVATIONS_HEURE,
   heureAuBenin,
+  locationLibreEnLigne,
+  MESSAGE_LOCATION_LIBRE_FERMEE,
+  motifBornesLocation,
   motifGroupeRoadTrip,
   motifRoadTripGamme,
   OUVERTURE_RESERVATIONS_HEURE,
@@ -21,7 +24,7 @@ import { blocPadel, REGLAGES_PADEL_PAR_DEFAUT } from "@/data/reglages";
 import { ajouterJours } from "@/lib/dates";
 import { lireReglages } from "@/lib/reglages";
 import { identifiantAppelant } from "@/lib/anti-force-brute";
-import { ConflitDisponibiliteError, depot } from "@/lib/db";
+import { ConflitDisponibiliteError, depot, HoraireIndisponibleError } from "@/lib/db";
 import { messagePlacesManquantes, messageVelosManquants, type DemandeReservation } from "@/lib/db/contrat";
 import { envoyerConfirmation, envoyerFacture, envoyerNotificationAdmin } from "@/lib/email";
 import { numeroDeFacture } from "@/lib/facture";
@@ -40,6 +43,7 @@ import {
   schemaReservationPadel,
 } from "@/lib/validation";
 import {
+  contexteLocationLibre,
   lireOuverture,
   motifDeRefus,
   padelBikeOuvertEnLigne,
@@ -140,6 +144,30 @@ async function preparerReservation(corps: unknown): Promise<Preparation> {
     };
   }
 
+  // La location libre en ligne fermée depuis le tableau de bord (ou la page
+  // Réglages des produits) : refusée ici, pour une page restée ouverte comme
+  // pour un appel direct. Le comptoir, lui, la vend toujours.
+  const ouverture = await lireOuverture();
+  if (donnees.offre === "location-libre" && !locationLibreEnLigne(ouverture)) {
+    return {
+      refus: NextResponse.json({ erreur: MESSAGE_LOCATION_LIBRE_FERMEE, code: "FERME" }, { status: 403 }),
+    };
+  }
+
+  // Les heures de la location libre ce jour-là, réglées dans
+  // l'administration (le premier départ, plus tôt le week-end, le dernier,
+  // le retour), et les sorties en groupe déjà réservées, qui prennent leurs
+  // heures. La transaction qui écrit relit ces sorties.
+  const contexte = donnees.offre === "location-libre" ? await contexteLocationLibre(donnees.dateDebut) : null;
+  if (contexte && donnees.dureeHeures !== undefined) {
+    const horsHeures = motifBornesLocation(donnees.dateDebut, donnees.heureDebut, donnees.dureeHeures, contexte.horaires);
+    if (horsHeures) {
+      return {
+        refus: NextResponse.json({ erreur: horsHeures, champs: { heureDebut: horsHeures } }, { status: 422 }),
+      };
+    }
+  }
+
   const indisponible = paiementIndisponible();
   if (indisponible) return { refus: indisponible };
 
@@ -147,8 +175,9 @@ async function preparerReservation(corps: unknown): Promise<Preparation> {
   // volontairement retiré. Vérifié ici et non seulement à l'affichage,
   // une page restée ouverte pouvant encore le proposer. Gbashi bike, le
   // dimanche, est refusé ici aussi : il se commande sur WhatsApp, et le
-  // motif donne le numéro.
-  const refus = motifDeRefus(await lireOuverture(), donnees);
+  // motif donne le numéro. Une location libre sur les heures d'une sortie
+  // réservée ce jour-là aussi.
+  const refus = motifDeRefus(ouverture, donnees, contexte?.sorties);
   if (refus) {
     await journaliserRefus({
       code: "COMPLET",
@@ -897,6 +926,11 @@ async function creerEtEncaisser(demande: DemandeReservation) {
         },
         { status: 409 },
       );
+    }
+    // Une sortie en groupe réservée sur ces heures entre le contrôle et
+    // l'écriture : rien n'a été écrit ni prélevé. Le tunnel recharge ses heures.
+    if (erreur instanceof HoraireIndisponibleError) {
+      return NextResponse.json({ erreur: erreur.message, code: "HORAIRE" }, { status: 409 });
     }
     // Un prix introuvable à l'écriture (une gamme qui ne roule pas ce
     // départ, passée entre les contrôles) : le motif, pas une erreur muette.

@@ -14,11 +14,8 @@ import {
   CRENEAUX_ROAD_TRIP,
   estSurCommande,
   FERMETURE_COMPTOIR_HEURE,
-  FERMETURE_HEURE,
   GRILLE_HORAIRE,
-  heuresDepartPossibles,
   OUVERTURE_COMPTOIR_HEURE,
-  OUVERTURE_HEURE,
   SORTIES_SUR_COMMANDE,
 } from "@/data/offres";
 import { ajouterJours, aujourdhui, estDateISOValide } from "./dates";
@@ -32,8 +29,13 @@ const dateISO = z
 // prix change. On prend donc la grille Classique comme référence.
 const DUREES_TARIFEES = GRILLE_HORAIRE.CLASSIQUE.map((palier) => palier.heures);
 
-/** Heure de la journée, bornée à l'amplitude d'ouverture de l'atelier. */
-const heureOuvrable = z.number().int().min(OUVERTURE_HEURE).max(FERMETURE_HEURE);
+/**
+ * Heure de départ, en heure pleine de la journée. Les heures proposées en
+ * location libre (le premier départ, plus tôt le week-end, le dernier, le
+ * retour) se règlent dans l'administration : le serveur les vérifie avec
+ * les réglages du moment (`motifBornesLocation`), pas ce schéma figé.
+ */
+const heureDeLaJournee = z.number().int().min(0).max(23);
 
 // `z.enum` exige au moins une valeur. Aucune option n'etant proposee
 // aujourd'hui, le schema n'accepte tout simplement aucune option, et
@@ -170,8 +172,9 @@ export const schemaReservation = z
     dateDebut: dateISO,
     dateFin: dateISO,
     // Heure de départ : imposée par le créneau en road trip, choisie par
-    // le client en location libre. Les deux cas sont vérifiés plus bas.
-    heureDebut: heureOuvrable,
+    // le client en location libre. Le road trip est vérifié plus bas, la
+    // location libre par le serveur, sur les heures réglées du jour.
+    heureDebut: heureDeLaJournee,
     options: z.array(schemaOption).max(8).default([]),
     /**
      * Code de parrainage saisi par le client.
@@ -218,12 +221,12 @@ export const schemaReservation = z
   .refine(
     (valeurs) => {
       if (valeurs.offre !== "location-libre" || valeurs.dureeHeures === undefined) return true;
-      // On refuse un départ hors des heures proposées : après 20 h, ou
-      // dont le retour tomberait après 22 h, le vélo ne serait pas rendu.
-      return heuresDepartPossibles(valeurs.dureeHeures).includes(valeurs.heureDebut);
+      // Le vélo rentre le jour même. Les heures proposées ce jour-là (premier
+      // et dernier départ, retour) se vérifient ensuite sur les réglages.
+      return valeurs.heureDebut + valeurs.dureeHeures <= 24;
     },
     {
-      message: "Cette heure de départ n'est pas proposée : départs de 8 h à 20 h, vélo rendu à 22 h au plus tard.",
+      message: "Le vélo doit rentrer le jour même : partez plus tôt, ou louez moins longtemps.",
       path: ["heureDebut"],
     },
   )

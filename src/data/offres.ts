@@ -642,58 +642,247 @@ export const DUREE_ROAD_TRIP_HEURES =
   CRENEAUX_ROAD_TRIP[0].heureFin - CRENEAUX_ROAD_TRIP[0].heureDebut;
 
 /**
- * Les heures de la location libre en ligne : départs de 8 h à 20 h, le
- * vélo rendu à 22 h au plus tard, comme au comptoir. À 20 h, on part donc
- * pour une ou deux heures ; à 19 h, pour trois au plus.
+ * Les heures de la location libre en ligne, avant tout réglage : départs de
+ * 8 h à 20 h du lundi au vendredi, dès 7 h le samedi et le dimanche
+ * (demande de l'exploitant du 29 novembre 2026), le vélo rendu à 22 h au
+ * plus tard, comme au comptoir. À 20 h, on part donc pour une ou deux
+ * heures ; à 19 h, pour trois au plus. Le week-end, une sortie en groupe
+ * réservée prend ses heures (`motifHoraireLocation`).
  */
 export const OUVERTURE_HEURE = 8;
+/** Le premier départ en ligne le samedi et le dimanche. */
+export const OUVERTURE_WEEKEND_HEURE = 7;
 export const FERMETURE_HEURE = 22;
 /** Le dernier départ proposé en ligne. */
 export const DERNIER_DEPART_HEURE = 20;
+
+/**
+ * Les heures de la location libre en ligne : le premier départ, en semaine
+ * et le week-end, le dernier départ, et le retour au plus tard. L'exploitant
+ * les règle dans l'administration (src/data/reglages.ts) ; le serveur passe
+ * celles du moment, les pages celles qu'elles ont reçues du serveur.
+ */
+export interface HorairesLocationLibre {
+  /** Le premier départ du lundi au vendredi, en heure pleine. */
+  premierDepartSemaine: number;
+  /** Le premier départ le samedi et le dimanche. */
+  premierDepartWeekend: number;
+  dernierDepart: number;
+  /** L'heure où le vélo rentre au plus tard. */
+  retourAuPlusTard: number;
+}
+
+export const HORAIRES_LOCATION_LIBRE_PAR_DEFAUT: HorairesLocationLibre = {
+  premierDepartSemaine: OUVERTURE_HEURE,
+  premierDepartWeekend: OUVERTURE_WEEKEND_HEURE,
+  dernierDepart: DERNIER_DEPART_HEURE,
+  retourAuPlusTard: FERMETURE_HEURE,
+};
+
+/** Ce jour tombe-t-il un samedi ou un dimanche ? */
+export function estWeekend(date: string): boolean {
+  const jour = new Date(`${date}T12:00:00Z`).getUTCDay();
+  return jour === 0 || jour === 6;
+}
+
+/**
+ * Le premier départ en ligne ce jour-là : celui du week-end le samedi et le
+ * dimanche, celui de la semaine les autres jours. Sans jour connu, celui de
+ * la semaine, le plus prudent.
+ */
+export function premierDepartDuJour(date: string | undefined, horaires: HorairesLocationLibre): number {
+  return date && estWeekend(date) ? horaires.premierDepartWeekend : horaires.premierDepartSemaine;
+}
+
+/**
+ * Le code de la location libre en ligne dans les réglages d'ouverture
+ * (CreneauReglage). Ouverte tant que l'exploitant ne l'a pas fermée.
+ * L'interrupteur du tableau de bord et la page Réglages des produits règlent
+ * ce même code : les deux montrent et changent un seul état. Fermée, le site
+ * ne la propose plus et refuse les demandes ; le comptoir la vend toujours.
+ */
+export const CODE_LOCATION_LIBRE = "location-libre-en-ligne";
+
+/** Ce que le site répond quand la location libre en ligne est fermée. */
+export const MESSAGE_LOCATION_LIBRE_FERMEE =
+  "La location libre est fermée pour le moment. Découvrez nos sorties en groupe.";
+
+/**
+ * Une sortie en groupe réservée, telle que la location libre en ligne la
+ * voit : sa formule et ses heures, en minutes depuis minuit. Le serveur les
+ * lit dans la base (`sortiesDuJour`) ; les pages les reçoivent de lui.
+ */
+export interface SortieReservee {
+  offre: CodeOffre;
+  debutMinute: number;
+  finMinute: number;
+}
+
+/**
+ * Les sorties dont une réservation prend ses heures à la location libre en
+ * ligne : le road trip, par gamme ou en groupe, et Gbashi bike, sur commande
+ * ou en groupe. Elles comptent confirmées, en cours, ou en attente d'un
+ * paiement qui n'a pas expiré.
+ */
+export const SORTIES_QUI_BLOQUENT_LA_LOCATION: readonly CodeOffre[] = [
+  "road-trip",
+  "road-trip-groupe",
+  "gbashi-bike",
+  "gbashi-groupe",
+];
+
+/** Une réservation de cette formule prend-elle ses heures à la location libre en ligne ? */
+export function bloqueLaLocationLibre(offre: CodeOffre): boolean {
+  return SORTIES_QUI_BLOQUENT_LA_LOCATION.includes(offre);
+}
+
+/** « 8 h », « 8 h 15 » : une heure en minutes depuis minuit. */
+function heureMinuteEnClair(minutes: number): string {
+  const heures = Math.floor(minutes / 60);
+  const reste = minutes % 60;
+  return reste ? `${heures} h ${String(reste).padStart(2, "0")}` : `${heures} h`;
+}
+
+/**
+ * Les heures prises ce jour-là par les sorties réservées, fusionnées quand
+ * elles se touchent : 8 h - 12 h et 7 h - 11 h donnent 7 h - 12 h. Pour le
+ * dire au client en une phrase, dans l'ordre de la journée.
+ */
+export function plagesDesSorties(
+  sorties: readonly { debutMinute: number; finMinute: number }[],
+): { debutMinute: number; finMinute: number }[] {
+  const triees = [...sorties].sort((a, b) => a.debutMinute - b.debutMinute);
+  const plages: { debutMinute: number; finMinute: number }[] = [];
+  for (const sortie of triees) {
+    const derniere = plages[plages.length - 1];
+    if (derniere && sortie.debutMinute <= derniere.finMinute) {
+      derniere.finMinute = Math.max(derniere.finMinute, sortie.finMinute);
+    } else {
+      plages.push({ debutMinute: sortie.debutMinute, finMinute: sortie.finMinute });
+    }
+  }
+  return plages;
+}
+
+/** « de 8 h à 12 h », « de 7 h à 9 h et de 15 h à 18 h » : les heures des sorties du jour. */
+export function plagesEnClair(sorties: readonly { debutMinute: number; finMinute: number }[]): string {
+  const morceaux = plagesDesSorties(sorties).map(
+    (plage) => `de ${heureMinuteEnClair(plage.debutMinute)} à ${heureMinuteEnClair(plage.finMinute)}`,
+  );
+  return morceaux.length > 1 ? `${morceaux.slice(0, -1).join(", ")} et ${morceaux[morceaux.length - 1]}` : (morceaux[0] ?? "");
+}
+
+/**
+ * Pourquoi cette location libre empiète sur une sortie en groupe réservée ce
+ * jour-là, ou `null` si elle n'empiète sur aucune. Les heures se comparent à
+ * la minute : une sortie de 8 h à 12 h laisse partir à 7 h pour une heure, et
+ * à 12 h. Le serveur la revérifie dans la transaction qui écrit.
+ */
+export function motifSortieReservee(
+  heureDebut: number,
+  dureeHeures: number,
+  sorties: readonly SortieReservee[],
+): string | null {
+  const debutMinute = heureDebut * 60;
+  const finMinute = (heureDebut + dureeHeures) * 60;
+  const enConflit = sorties.filter((sortie) => debutMinute < sortie.finMinute && finMinute > sortie.debutMinute);
+  if (enConflit.length === 0) return null;
+  return (
+    `Ce jour-là, ${plagesEnClair(enConflit)}, nos vélos partent en sortie avec un groupe${INSECABLE}: ` +
+    `la location libre ne peut pas empiéter sur ces heures. Choisissez un départ avant ou après.`
+  );
+}
+
+/**
+ * Pourquoi ce départ sort des heures de la location libre en ligne ce
+ * jour-là, ou `null` s'il y entre : pas avant le premier départ du jour
+ * (7 h le week-end, 8 h en semaine), pas après le dernier (20 h), le vélo
+ * rentré à l'heure du retour (22 h).
+ */
+export function motifBornesLocation(
+  date: string | undefined,
+  heureDebut: number,
+  dureeHeures: number,
+  horaires: HorairesLocationLibre = HORAIRES_LOCATION_LIBRE_PAR_DEFAUT,
+): string | null {
+  const premier = premierDepartDuJour(date, horaires);
+  if (
+    heureDebut >= premier &&
+    heureDebut <= horaires.dernierDepart &&
+    heureDebut + dureeHeures <= horaires.retourAuPlusTard
+  ) {
+    return null;
+  }
+  return (
+    `Cette heure de départ n'est pas proposée${INSECABLE}: ${date ? "ce jour-là, " : ""}départs de ` +
+    `${formatHeure(premier)} à ${formatHeure(horaires.dernierDepart)}, vélo rendu à ` +
+    `${formatHeure(horaires.retourAuPlusTard)} au plus tard.`
+  );
+}
 
 /**
  * Les heures de la location libre vendue au comptoir, en espèces.
  *
  * Plus larges qu'en ligne : au comptoir, l'exploitant tape lui-même l'heure
  * de départ qu'il veut, à l'heure pleine, dès minuit, le vélo rentré à 22 h
- * au plus tard. En ligne, les départs vont de 8 h à 20 h
- * (OUVERTURE_HEURE, DERNIER_DEPART_HEURE), avec le même retour à 22 h.
+ * au plus tard. En ligne, les départs vont de 8 h (7 h le week-end) à 20 h
+ * (HORAIRES_LOCATION_LIBRE_PAR_DEFAUT), avec le même retour à 22 h. Le
+ * comptoir n'est soumis ni à l'interrupteur de la location libre en ligne,
+ * ni aux sorties réservées.
  */
 export const OUVERTURE_COMPTOIR_HEURE = 0;
 export const FERMETURE_COMPTOIR_HEURE = 22;
 
 /**
+ * Ce qu'il faut savoir d'un jour pour proposer ses heures de location
+ * libre : les heures réglées, et les sorties en groupe déjà réservées ce
+ * jour-là. Sans elles, les heures par défaut et aucune sortie.
+ */
+export interface ContexteHoraires {
+  horaires?: HorairesLocationLibre;
+  sorties?: readonly SortieReservee[];
+}
+
+/**
  * Heures de départ proposées pour une durée donnée, et pour un jour
  * quand on le connaît.
  *
- * On ne propose que les départs de 8 h à 20 h dont le retour tombe à 22 h
- * au plus tard : inutile d'offrir 20 h pour quatre heures de location, le
- * client ne pourrait pas rendre le vélo.
+ * On ne propose que les départs du premier départ du jour (7 h le week-end,
+ * 8 h en semaine) au dernier (20 h) dont le retour tombe à 22 h au plus
+ * tard : inutile d'offrir 20 h pour quatre heures de location, le client ne
+ * pourrait pas rendre le vélo.
  *
  * Le jour connu, les règles de `motifHoraireLocation` s'ajoutent : pas de
- * location libre pendant le road trip du week-end ni pendant une sortie
- * Octobre rose, ni sur une heure déjà passée le jour même.
+ * location libre pendant une sortie en groupe réservée ce jour-là ni
+ * pendant une sortie Octobre rose, ni sur une heure déjà passée le jour même.
  */
 export function heuresDepartPossibles(
   dureeHeures: number,
   date?: string,
   maintenant: Date | number = new Date(),
+  contexte: ContexteHoraires = {},
 ): number[] {
+  const horaires = contexte.horaires ?? HORAIRES_LOCATION_LIBRE_PAR_DEFAUT;
   const heures: number[] = [];
-  for (let h = OUVERTURE_HEURE; h <= DERNIER_DEPART_HEURE && h + dureeHeures <= FERMETURE_HEURE; h += 1) {
-    if (date && motifHoraireLocation(date, h, dureeHeures, maintenant)) continue;
+  for (
+    let h = premierDepartDuJour(date, horaires);
+    h <= horaires.dernierDepart && h + dureeHeures <= horaires.retourAuPlusTard;
+    h += 1
+  ) {
+    if (date && motifHoraireLocation(date, h, dureeHeures, maintenant, contexte.sorties)) continue;
     heures.push(h);
   }
   return heures;
 }
 
 /**
- * Les road trips qui partent ce jour-là : 8 h - 11 h le samedi et le
- * dimanche.
+ * Les road trips qui partent ce jour-là, d'après le calendrier : 8 h - 11 h
+ * le samedi et le dimanche.
  *
- * Ils comptent que leur créneau soit ouvert ou non à la réservation en
- * ligne : un samedi fermé parce que complet, ses places vendues en
- * espèces, part quand même, et les vélos avec lui.
+ * Ce calendrier ne bloque plus la location libre : seule une sortie
+ * réellement réservée prend ses heures (`motifHoraireLocation`). Il sert
+ * encore à vérifier qu'une sortie Octobre rose ne tombe pas sur un départ,
+ * et au comptoir, pour prévenir.
  */
 export function roadTripsDuJour(date: string) {
   const jourSemaine = new Date(`${date}T12:00:00Z`).getUTCDay();
@@ -705,33 +894,30 @@ export function roadTripsDuJour(date: string) {
  * l'est. Le tunnel s'en sert pour n'afficher que les bonnes heures, le
  * serveur pour refuser les autres.
  *
- *  - Le week-end, de 8 h à 11 h, les vélos sont sur la route avec le
- *    groupe du road trip : aucune location libre ne peut empiéter sur
- *    ces heures. Elle commence donc à 11 h le samedi et le dimanche.
+ *  - Une sortie en groupe réservée ce jour-là (road trip, Gbashi bike) prend
+ *    ses heures, celles de la réservation : aucune location libre ne peut
+ *    y empiéter. Sans réservation, le matin du week-end reste ouvert, dès
+ *    7 h (demande de l'exploitant du 29 novembre 2026). `sorties` vient du
+ *    serveur, qui les lit dans la base (`sortiesDuJour`).
  *  - Le jour d'une sortie Octobre rose, de même pendant la sortie, du
  *    rassemblement au retour des vélos (voir `creneauOctobreRose`) : de
  *    16 h à 18 h ce jour-là. Les autres heures et les autres jours restent
  *    ouverts.
  *  - Le jour même, seules les heures à venir restent : à 15 h, un départ
  *    à 9 h n'a plus de sens, et le client l'aurait payé pour rien.
+ *
+ * Les heures du jour (premier et dernier départ, retour) se vérifient à
+ * part, avec `motifBornesLocation`.
  */
 export function motifHoraireLocation(
   date: string,
   heureDebut: number,
   dureeHeures: number,
   maintenant: Date | number = new Date(),
+  sorties: readonly SortieReservee[] = [],
 ): string | null {
-  const roadTrip = roadTripsDuJour(date).find(
-    (creneau) => heureDebut < creneau.heureFin && heureDebut + dureeHeures > creneau.heureDebut,
-  );
-  if (roadTrip) {
-    return (
-      `Le ${roadTrip.libelle.toLowerCase()}, de ${formatHeure(roadTrip.heureDebut)} à ` +
-      // « l'heure du road trip » : les Classique, eux, ne le roulent pas.
-      `${formatHeure(roadTrip.heureFin)}, c'est l'heure ${roadTrip.produit ? `de ${roadTrip.produit}` : "du road trip"} : ` +
-      `la location libre ne peut pas empiéter sur ces heures.`
-    );
-  }
+  const pendantUneSortie = motifSortieReservee(heureDebut, dureeHeures, sorties);
+  if (pendantUneSortie) return pendantUneSortie;
   // Chaque sortie bloque son seul jour : toutes sont parcourues, ouvrir un
   // jour de plus ne demande rien d'autre que de l'ajouter à la liste.
   const sortie = OCTOBRE_ROSE.sorties.find((candidate) => {
@@ -760,6 +946,57 @@ export function motifHoraireLocation(
     return "Cette heure de départ est déjà passée. Choisissez un départ plus tard dans la journée, ou un autre jour.";
   }
   return null;
+}
+
+/**
+ * Ce départ est-il déjà passé, à l'heure du Bénin ? Le jour même, l'heure
+ * qui a commencé l'est aussi. Le tunnel s'en sert pour retirer, minute après
+ * minute, les heures que le serveur lui a données.
+ */
+export function departDejaPasse(date: string, heure: number, maintenant: Date | number = new Date()): boolean {
+  const ici = heureAuBenin(new Date(maintenant));
+  return date < ici.date || (date === ici.date && heure <= ici.heure);
+}
+
+/**
+ * Les heures de location libre en ligne d'un jour, telles que le serveur les
+ * donne au tunnel : pour chaque durée, les départs possibles, et de quoi
+ * expliquer les autres (les heures du jour, les sorties réservées).
+ */
+export interface HeuresLocationDuJour {
+  date: string;
+  /** La location libre se réserve en ligne ce jour-là : ni fermée, ni le jour complet. */
+  ouverte: boolean;
+  premierDepart: number;
+  dernierDepart: number;
+  retourAuPlusTard: number;
+  /** Les heures prises par les sorties en groupe réservées, fusionnées, en minutes. */
+  sorties: { debutMinute: number; finMinute: number }[];
+  /** Les départs possibles pour chaque durée, la durée en heures pour clé. */
+  parDuree: Record<string, number[]>;
+}
+
+/** Les heures de location libre d'un jour, pour ces durées, d'après les heures réglées et les sorties réservées. */
+export function heuresLocationDuJour(
+  date: string,
+  durees: readonly number[],
+  contexte: { horaires: HorairesLocationLibre; sorties: readonly SortieReservee[]; ouverte: boolean },
+  maintenant: Date | number = new Date(),
+): HeuresLocationDuJour {
+  return {
+    date,
+    ouverte: contexte.ouverte,
+    premierDepart: premierDepartDuJour(date, contexte.horaires),
+    dernierDepart: contexte.horaires.dernierDepart,
+    retourAuPlusTard: contexte.horaires.retourAuPlusTard,
+    sorties: plagesDesSorties(contexte.sorties),
+    parDuree: Object.fromEntries(
+      durees.map((duree) => [
+        String(duree),
+        contexte.ouverte ? heuresDepartPossibles(duree, date, maintenant, contexte) : [],
+      ]),
+    ),
+  };
 }
 
 /** « 8 h » ou « 14 h », les minutes ne servent à rien ici. */
@@ -857,11 +1094,22 @@ export interface OuvertureCreneaux {
   joursFermes: readonly { date: string; formule: string }[];
 }
 
-/** Les réglages quand personne n'y a touché. Un départ sur commande n'est jamais ouvert en ligne. */
+/**
+ * Les réglages quand personne n'y a touché. Un départ sur commande n'est
+ * jamais ouvert en ligne ; la location libre en ligne l'est.
+ */
 export const OUVERTURE_PAR_DEFAUT: OuvertureCreneaux = {
-  creneauxActifs: new Set(CRENEAUX_ROAD_TRIP.filter((c) => c.enLigne && c.actifParDefaut).map((c) => c.code)),
+  creneauxActifs: new Set([
+    ...CRENEAUX_ROAD_TRIP.filter((c) => c.enLigne && c.actifParDefaut).map((c) => c.code),
+    CODE_LOCATION_LIBRE,
+  ]),
   joursFermes: [],
 };
+
+/** La location libre se réserve-t-elle en ligne ? Ouverte tant que l'exploitant ne l'a pas fermée. */
+export function locationLibreEnLigne(ouverture: OuvertureCreneaux): boolean {
+  return ouverture.creneauxActifs.has(CODE_LOCATION_LIBRE);
+}
 
 /**
  * Quand la réservation d'un départ de road trip se ferme : la veille à

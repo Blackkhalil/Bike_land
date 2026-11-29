@@ -19,6 +19,7 @@ import {
   estSurCommande,
   EXPIRATION_PANIER_MINUTES,
   FERMETURE_HEURE,
+  motifSortieReservee,
   OUVERTURE_HEURE,
   panierExpire,
   SORTIES_SUR_COMMANDE,
@@ -81,6 +82,7 @@ import {
   detailsReservationGroupe,
   detailsReservationGroupePayee,
   estDateISO,
+  HoraireIndisponibleError,
   journeeIndisponible,
   limiteJournal,
   memeRemboursement,
@@ -101,6 +103,7 @@ import {
   reservationsToucheesParmi,
   resteUneHeureLibre,
   RETARD_MAX_MINUTES,
+  sortiesReserveesParmi,
   velosDeLaGamme,
   velosLibresDeLaGamme,
   TransactionDejaUtiliseeError,
@@ -538,6 +541,17 @@ export const depotDemo: Depot = {
       )
     ) {
       throw new TransactionDejaUtiliseeError("Cette vente est déjà enregistrée.");
+    }
+    // Comme en base : une location libre en ligne ne prend pas les heures
+    // d'une sortie en groupe réservée ce jour-là, relue ici même. Le
+    // comptoir n'y est pas soumis.
+    if (demande.offre === "location-libre" && !encaissement) {
+      const motif = motifSortieReservee(
+        heureDebut,
+        heureFin - heureDebut,
+        sortiesReserveesParmi(etat().reservations, demande.dateDebut),
+      );
+      if (motif) throw new HoraireIndisponibleError(motif);
     }
     let velosAttribues: Velo[];
     if (attribueDOffice) {
@@ -1828,6 +1842,11 @@ export const depotDemo: Depot = {
       velos: parc.velos.map(({ id, nom, gamme }) => ({ id, nom, gamme })),
       occupations: parc.occupations,
     });
+  },
+
+  async sortiesDuJour(date) {
+    if (!estDateISO(date)) throw new Error("Date attendue au format AAAA-MM-JJ.");
+    return copie(sortiesReserveesParmi(etat().reservations, date));
   },
 
   async creerReservationGroupe(demande) {

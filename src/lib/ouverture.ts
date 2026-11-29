@@ -10,7 +10,10 @@
  * précis se ferment quand ils sont complets, pour une formule ou pour
  * toutes. L'interrupteur « Offres de groupe » (`CODE_INTERRUPTEUR_OFFRES`)
  * se règle de la même façon, mais il est désactivé tant que personne ne l'a
- * ouvert (`offresGroupeActives`).
+ * ouvert (`offresGroupeActives`). La location libre en ligne
+ * (`CODE_LOCATION_LIBRE`) s'ouvre et se ferme comme Padel bike, ouverte tant
+ * que personne ne l'a fermée (`locationLibreEnLigne`) ; le comptoir la vend
+ * dans tous les cas.
  *
  * Tout ce qui propose ou accepte une réservation passe par ce module : le
  * widget de la fiche vélo, le tunnel, et surtout le serveur, qui refuse
@@ -31,10 +34,14 @@ import {
 } from "@/data/octobre-rose";
 import {
   clotureRoadTrip,
+  CODE_LOCATION_LIBRE,
   CRENEAUX_ROAD_TRIP,
   creneauxDisponibles,
   estJourFerme,
   FERMETURE_HEURE,
+  heuresLocationDuJour,
+  HORAIRES_LOCATION_LIBRE_PAR_DEFAUT,
+  locationLibreEnLigne,
   motifDepartSurCommande,
   motifHoraireLocation,
   OUVERTURE_HEURE,
@@ -43,7 +50,10 @@ import {
   roadTripsDuJour,
   velosEnEtatDe,
   type GammeVelo,
+  type HeuresLocationDuJour,
+  type HorairesLocationLibre,
   type OuvertureCreneaux,
+  type SortieReservee,
 } from "@/data/offres";
 import { CODE_PADEL_BIKE } from "@/data/padel-bike";
 import { CODE_INTERRUPTEUR_OFFRES } from "@/data/reglages-offres";
@@ -82,6 +92,8 @@ export async function lireOuverture(): Promise<Ouverture> {
   }
   // Padel bike, ouvert tant que l'exploitant ne l'a pas fermé.
   if (brut.creneaux[CODE_PADEL_BIKE] ?? true) actifs.push(CODE_PADEL_BIKE);
+  // La location libre en ligne, de même : ouverte sans ligne en base.
+  if (brut.creneaux[CODE_LOCATION_LIBRE] ?? true) actifs.push(CODE_LOCATION_LIBRE);
   // Les offres de groupe, au contraire, fermées tant que l'exploitant ne les
   // a pas ouvertes : seule une ligne « actif » en base les montre.
   if (brut.creneaux[CODE_INTERRUPTEUR_OFFRES] === true) actifs.push(CODE_INTERRUPTEUR_OFFRES);
@@ -309,9 +321,13 @@ const JOURS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "s
  * peut. C'est la vérification du serveur, appelée avant toute écriture.
  *
  * Avec la durée, l'heure de départ d'une location libre est vérifiée
- * aussi : pas pendant le road trip du week-end, pas dans le passé. La page
- * de réservation l'appelle sans durée, le tunnel recalculant les heures
- * proposées à chaque changement de durée.
+ * aussi : pas pendant une sortie en groupe réservée ce jour-là (`sorties`,
+ * lues dans la base par le serveur), pas dans le passé. La page de
+ * réservation l'appelle sans durée, le tunnel recalculant les heures
+ * proposées à chaque changement de durée. Les heures du jour (premier et
+ * dernier départ, retour) se vérifient à part (`motifBornesLocation`), et
+ * l'interrupteur de la location libre en ligne aussi
+ * (`locationLibreEnLigne`).
  *
  * Elle ne connaît pas la gamme : qu'une gamme roule ou non ce départ (le
  * Classique, pas le samedi) se vérifie à part, avec `motifRoadTripGamme`,
@@ -326,6 +342,7 @@ export function motifDeRefus(
     heureDebut: number;
     dureeHeures?: number;
   },
+  sorties: readonly SortieReservee[] = [],
 ): string | null {
   if (demande.offre === "octobre-rose") {
     // Le jour désigne la sortie : chacune a son heure limite et son réglage.
@@ -370,9 +387,41 @@ export function motifDeRefus(
     }
   }
   if (demande.dureeHeures !== undefined) {
-    return motifHoraireLocation(demande.dateDebut, demande.heureDebut, demande.dureeHeures);
+    return motifHoraireLocation(demande.dateDebut, demande.heureDebut, demande.dureeHeures, new Date(), sorties);
   }
   return null;
+}
+
+/**
+ * Ce qu'il faut pour proposer et vérifier les heures de location libre d'un
+ * jour : les heures réglées et les sorties en groupe réservées ce jour-là,
+ * lues dans la base. Réservé au serveur.
+ */
+export interface ContexteLocationLibre {
+  horaires: HorairesLocationLibre;
+  sorties: SortieReservee[];
+}
+
+export async function contexteLocationLibre(date: DateISO): Promise<ContexteLocationLibre> {
+  const sorties = await depot.sortiesDuJour(date);
+  return { horaires: HORAIRES_LOCATION_LIBRE_PAR_DEFAUT, sorties };
+}
+
+/**
+ * Les heures de location libre en ligne d'un jour, pour ces durées : celles
+ * que le tunnel propose, le serveur les revérifiant à l'envoi. Aucune quand
+ * la location libre en ligne est fermée, ou le jour fermé à la location
+ * libre depuis le tableau de bord.
+ */
+export async function heuresDuJourEnLigne(
+  date: DateISO,
+  durees: readonly number[],
+  maintenant: Date = new Date(),
+  ouverture?: Ouverture,
+): Promise<HeuresLocationDuJour> {
+  const [reglees, contexte] = await Promise.all([ouverture ?? lireOuverture(), contexteLocationLibre(date)]);
+  const ouverte = locationLibreEnLigne(reglees) && !estJourFerme(reglees.joursFermes, date, "location-libre");
+  return heuresLocationDuJour(date, durees, { ...contexte, ouverte }, maintenant);
 }
 
 /**

@@ -104,6 +104,7 @@ export const depot: Depot = {
     (await obtenirDepot()).enregistrerRetard(reference, minutes, par),
   reservationsTouchees: async (depuis) => (await obtenirDepot()).reservationsTouchees(depuis),
   parcDuJour: async (date) => (await obtenirDepot()).parcDuJour(date),
+  sortiesDuJour: async (date) => (await obtenirDepot()).sortiesDuJour(date),
   creerReservationGroupe: async (demande) => (await obtenirDepot()).creerReservationGroupe(demande),
   creerPreuve: async (champs) => (await obtenirDepot()).creerPreuve(champs),
   trouverPreuve: async (id) => (await obtenirDepot()).trouverPreuve(id),
