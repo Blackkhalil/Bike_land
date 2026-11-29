@@ -29,6 +29,9 @@ import {
 } from "@/data/offres";
 import { estDateISOValide, type DateISO } from "@/lib/dates";
 
+/** L'espace insécable, avant « : » dans les messages. */
+const INSECABLE = String.fromCharCode(0xa0);
+
 /* ------------------------------------------------------------ Horaires */
 
 /** « 18:30 » : une heure de la journée, à la minute. */
@@ -160,7 +163,7 @@ export const schemaReglagesPadel = z
     prixXof: z
       .number({ invalid_type_error: "Prix attendu en francs CFA." })
       .int("Prix en francs entiers.")
-      .min(200, "200 F au moins : le Mobile Money n'encaisse pas moins.")
+      .min(200, `200 F au moins${INSECABLE}: le Mobile Money n'encaisse pas moins.`)
       .max(1_000_000),
     depart: heureMinute,
     retour: heureMinute,
@@ -236,10 +239,10 @@ export interface ReglagesLocationLibre extends HorairesLocationLibre {
   /** La caution par vélo, remise en espèces au départ, rendue au retour. */
   cautionXof: number;
   /**
-   * Les prix en ligne de chaque gamme, par durée, les 125 F du paiement en
-   * ligne compris. Au comptoir, en espèces, ces frais s'en retirent
-   * (`FRAIS_PAIEMENT_EN_LIGNE_XOF`). Une durée absente d'une gamme ne s'y
-   * propose pas.
+   * Les prix en ligne de chaque gamme, par durée, les frais du paiement en
+   * ligne compris (`FRAIS_PAIEMENT_EN_LIGNE_XOF`) : au comptoir, en espèces,
+   * ils s'en retirent. Une durée absente d'une gamme ne s'y propose pas ;
+   * celle d'une heure est obligatoire (`MESSAGE_PRIX_UNE_HEURE`).
    */
   grille: Record<GammeVelo, PalierLocation[]>;
 }
@@ -253,9 +256,17 @@ export const REGLAGES_LOCATION_LIBRE_PAR_DEFAUT: ReglagesLocationLibre = {
 
 const heurePleine = z
   .number({ invalid_type_error: "Heure attendue, de 0 à 23." })
-  .int("Heure pleine : 7, 8, 20.")
+  .int("Heure pleine, par exemple 7, 8 ou 20.")
   .min(0, "De 0 à 23.")
   .max(23, "De 0 à 23.");
+
+/**
+ * Le prix d'une heure manque dans une gamme. Il est obligatoire : c'est le
+ * prix « à l'heure » que le site annonce partout (« dès 1 125 F l'heure »),
+ * et que les données pour Google déclarent à l'heure. Les autres durées
+ * peuvent manquer : elles ne se proposent pas dans la gamme.
+ */
+export const MESSAGE_PRIX_UNE_HEURE = "Le prix d'une heure est obligatoire, c'est le prix à l'heure que le site annonce.";
 
 const paliers = z
   .array(
@@ -264,12 +275,13 @@ const paliers = z
       prixXof: z
         .number({ invalid_type_error: "Prix attendu en francs CFA." })
         .int("Prix en francs entiers.")
-        .min(200, "200 F au moins : le Mobile Money n'encaisse pas moins.")
-        .max(1_000_000),
+        .min(200, "200 F au moins, le Mobile Money n'encaisse pas moins.")
+        .max(1_000_000, "1 000 000 F au plus."),
     }),
   )
   .min(1, "Un prix au moins par gamme.")
   .refine((liste) => new Set(liste.map((palier) => palier.heures)).size === liste.length, "Une durée en double.")
+  .refine((liste) => liste.some((palier) => palier.heures === 1), MESSAGE_PRIX_UNE_HEURE)
   .transform((liste) => [...liste].sort((a, b) => a.heures - b.heures));
 
 export const schemaReglagesLocationLibre = z
@@ -282,7 +294,7 @@ export const schemaReglagesLocationLibre = z
       .number({ invalid_type_error: "Caution attendue en francs CFA." })
       .int("Caution en francs entiers.")
       .min(0, "Zéro au moins.")
-      .max(1_000_000),
+      .max(1_000_000, "1 000 000 F au plus."),
     grille: z.object({ CLASSIQUE: paliers, PREMIUM: paliers, PRESTIGE: paliers }),
   })
   .refine((r) => r.premierDepartSemaine < r.dernierDepart, {

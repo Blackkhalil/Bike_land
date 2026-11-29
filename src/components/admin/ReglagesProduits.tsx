@@ -4,7 +4,13 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
 import { ChampPrenom, usePrenomRetenu } from "@/components/admin/ChampPrenom";
-import { CODE_LOCATION_LIBRE, DUREES_LOCATION_LIBRE, GAMMES, type GammeVelo } from "@/data/offres";
+import {
+  CODE_LOCATION_LIBRE,
+  DUREES_LOCATION_LIBRE,
+  FRAIS_PAIEMENT_EN_LIGNE_XOF,
+  GAMMES,
+  type GammeVelo,
+} from "@/data/offres";
 import { jourCourtPadel, prochainsDepartsPadel } from "@/data/padel-bike";
 import {
   formatDureeHeures,
@@ -17,6 +23,7 @@ import {
 } from "@/data/reglages";
 import { ajouterJours } from "@/lib/dates";
 import { formatDateAvecJour, formatXof } from "@/lib/format";
+import { insecables } from "@/lib/offres-groupe/textes-chat";
 import { site } from "@/lib/site";
 
 /** Les jours dans l'ordre de la semaine, lundi d'abord. */
@@ -138,19 +145,29 @@ function CarteLocationLibre({
     setSucces(false);
   };
 
-  // Ce que le site dira, tant que les heures et la caution se lisent.
+  // Ce que le site dira, tant que les heures sont des heures pleines, dans
+  // l'ordre de la journée, et la caution un montant : jamais « dès 7.5 h »
+  // ni « départs de 21 h à 20 h ».
   const lu = versReglagesLocation(valeurs);
-  const lisible = [lu.premierDepartSemaine, lu.premierDepartWeekend, lu.dernierDepart, lu.retourAuPlusTard, lu.cautionXof].every(
-    Number.isFinite,
-  );
-  const erreurGrille = Object.entries(erreurs).find(([champ]) => champ.startsWith("grille"))?.[1];
+  const heurePleine = (heure: number) => Number.isInteger(heure) && heure >= 0 && heure <= 23;
+  const lisible =
+    [lu.premierDepartSemaine, lu.premierDepartWeekend, lu.dernierDepart, lu.retourAuPlusTard].every(heurePleine) &&
+    lu.premierDepartSemaine < lu.dernierDepart &&
+    lu.premierDepartWeekend < lu.dernierDepart &&
+    lu.dernierDepart < lu.retourAuPlusTard &&
+    Number.isInteger(lu.cautionXof) &&
+    lu.cautionXof >= 0;
+  // Les erreurs de la grille, chacune avec sa gamme et sa durée.
+  const erreursGrille = Object.entries(erreurs)
+    .filter(([champ]) => champ.startsWith("grille"))
+    .map(([, message]) => message);
 
   // L'interrupteur, le même que sur le tableau de bord : un seul état.
   const basculer = async () => {
     const question = ouverteEnLigne
       ? "Fermer la location libre en ligne ? Le site ne la proposera plus. Le comptoir pourra toujours la vendre."
       : "Ouvrir la location libre en ligne ? Les clients pourront de nouveau la réserver sur le site.";
-    if (!window.confirm(`${question}\n\nSigné au journal : ${prenom.trim() || "admin"}.`)) return;
+    if (!window.confirm(`${question}\n\nSigné au journal : ${prenom.trim() || "admin"}.`)) return;
     setBascule(true);
     setErreur(null);
     try {
@@ -230,14 +247,24 @@ function CarteLocationLibre({
       </div>
       <p className="mt-1 text-[0.82rem] leading-relaxed text-gris-cadre">
         Le vélo à l&apos;heure, sans accompagnement. Les heures et les prix ci-dessous valent pour la
-        réservation en ligne&nbsp;; le comptoir vend aux mêmes prix, 125&nbsp;F de frais de paiement en moins.
-        Les réservations déjà prises gardent leur prix et leur caution.
+        réservation en ligne&nbsp;; le comptoir vend aux mêmes prix, {formatXof(FRAIS_PAIEMENT_EN_LIGNE_XOF)} de
+        frais de paiement en moins. Les réservations déjà prises gardent leur prix et leur caution.
       </p>
+
+      {/* Le prénom d'abord : il signe au journal l'interrupteur comme les réglages. */}
+      <div className="mt-5 max-w-xs">
+        <ChampPrenom
+          id="prenom-location-libre"
+          valeur={prenom}
+          onChange={setPrenom}
+          aide="Il signe le journal quand vous ouvrez ou fermez la location libre en ligne, et quand vous changez ses réglages. Retenu sur ce téléphone."
+        />
+      </div>
 
       {/* L'ouverture en ligne : le même interrupteur que sur le tableau de bord. */}
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-bouton)] border border-noir-piste/10 p-4">
         <div>
-          <p className="text-[0.9rem] font-semibold">Ouverte en ligne</p>
+          <p className="text-[0.9rem] font-semibold">Réservation en ligne</p>
           <p className="mt-1 text-[0.78rem] leading-relaxed text-gris-cadre">
             {ouverteEnLigne
               ? "Ouverte : les clients la réservent sur le site. Le comptoir la vend aussi."
@@ -283,7 +310,7 @@ function CarteLocationLibre({
               onChange={(v) => changer("premierDepartSemaine", v)}
               erreur={erreurs.premierDepartSemaine}
               inputMode="numeric"
-              aide="Du lundi au vendredi : 8 pour 8 h."
+              aide={insecables("Du lundi au vendredi : 8 pour 8 h.")}
             />
             <Champ
               id="libre-premier-weekend"
@@ -322,57 +349,59 @@ function CarteLocationLibre({
             />
           </div>
 
-          {/* La grille des prix en ligne : une case vide, la durée n'est pas proposée dans cette gamme. */}
+          {/* La grille des prix en ligne : une carte par gamme, quatre cases
+              libellées (deux par deux sur téléphone, sans défilement caché).
+              Une case vide : la durée n'est pas proposée dans cette gamme ;
+              celle d'une heure est obligatoire. */}
           <div className="mt-6 rounded-[var(--radius-bouton)] border border-noir-piste/10 p-4">
             <p className="text-[0.9rem] font-semibold">Prix en ligne, par gamme et par durée (F CFA)</p>
             <p className="mt-1 text-[0.78rem] leading-relaxed text-gris-cadre">
-              Frais du paiement en ligne compris (125&nbsp;F). Une case vide&nbsp;: la durée n&apos;est pas
-              proposée dans cette gamme.
+              Frais du paiement en ligne compris ({formatXof(FRAIS_PAIEMENT_EN_LIGNE_XOF)}). Le prix d&apos;une heure
+              est obligatoire&nbsp;: c&apos;est le prix à l&apos;heure que le site annonce. Une autre case vide&nbsp;:
+              cette durée n&apos;est pas proposée dans la gamme.
             </p>
-            <div className="mt-3 overflow-x-auto">
-              <table className="w-full border-collapse text-left text-[0.85rem]">
-                <thead>
-                  <tr className="text-[0.75rem] uppercase tracking-[0.06em] text-gris-cadre">
-                    <th className="py-2 pr-2 font-semibold">Gamme</th>
-                    {DUREES_LOCATION_LIBRE.map((heures) => (
-                      <th key={heures} className="py-2 pr-2 font-semibold">
-                        {heures}&nbsp;h
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {GAMMES.map((gamme) => (
-                    <tr key={gamme.code} className="border-t border-noir-piste/10">
-                      <th scope="row" className="py-2 pr-2 font-semibold">
-                        {gamme.nom}
-                      </th>
-                      {DUREES_LOCATION_LIBRE.map((heures) => (
-                        <td key={heures} className="py-2 pr-2">
+            <div className="mt-3 grid gap-3">
+              {GAMMES.map((gamme) => (
+                <div
+                  key={gamme.code}
+                  role="group"
+                  aria-labelledby={`grille-${gamme.code}`}
+                  className="min-w-0 rounded-[var(--radius-bouton)] border border-noir-piste/10 p-3 sm:grid sm:grid-cols-[6.5rem_minmax(0,1fr)] sm:items-end sm:gap-3 sm:border-0 sm:p-0"
+                >
+                  <p id={`grille-${gamme.code}`} className="text-[0.88rem] font-semibold sm:pb-2.5">
+                    {gamme.nom}
+                  </p>
+                  <div className="mt-2 grid grid-cols-2 gap-2 sm:mt-0 sm:grid-cols-4 sm:gap-3">
+                    {DUREES_LOCATION_LIBRE.map((heures) => {
+                      const erreurCase = erreurs[`grille.${gamme.code}.${heures}`];
+                      return (
+                        <label key={heures} className="block min-w-0">
+                          <span className="block text-[0.75rem] text-gris-cadre">
+                            {heures}&nbsp;h{heures === 1 ? ", obligatoire" : ""}
+                          </span>
                           <input
                             aria-label={`${gamme.nom}, ${heures} h, prix en F CFA`}
+                            aria-invalid={erreurCase ? true : undefined}
+                            title={erreurCase}
                             inputMode="numeric"
                             value={valeurs.grille[gamme.code][String(heures)]}
                             onChange={(evenement) => changerPrix(gamme.code, heures, evenement.target.value)}
-                            className="h-10 w-full min-w-[4.5rem] rounded-[var(--radius-bouton)] border border-noir-piste/20 bg-white px-2 text-[0.88rem] tabular-nums"
+                            className="mt-1 h-10 w-full min-w-0 rounded-[var(--radius-bouton)] border border-noir-piste/20 bg-white px-2 text-[0.88rem] tabular-nums aria-[invalid=true]:border-2 aria-[invalid=true]:border-orange-signal"
                           />
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
             </div>
-            {erreurGrille && <p className="mt-2 text-[0.78rem] text-orange-sourd">{erreurGrille}</p>}
-          </div>
-
-          <div className="mt-5 max-w-xs">
-            <ChampPrenom
-              id="prenom-location-libre"
-              valeur={prenom}
-              onChange={setPrenom}
-              aide="Il signe le journal des réglages. Retenu sur ce téléphone."
-            />
+            {erreursGrille.length > 0 && (
+              <ul className="mt-3 space-y-1 text-[0.78rem] text-orange-sourd">
+                {erreursGrille.map((message) => (
+                  <li key={message}>{message}</li>
+                ))}
+              </ul>
+            )}
           </div>
 
           <p className="mt-5 rounded-[var(--radius-bouton)] bg-craie px-4 py-3 text-[0.85rem] leading-relaxed">
@@ -381,10 +410,13 @@ function CarteLocationLibre({
               <>
                 départs de {lu.premierDepartSemaine}&nbsp;h à {lu.dernierDepart}&nbsp;h en semaine, dès{" "}
                 {lu.premierDepartWeekend}&nbsp;h le samedi et le dimanche, vélo rendu à {lu.retourAuPlusTard}&nbsp;h au
-                plus tard. Caution de {formatXof(lu.cautionXof)} par vélo.
+                plus tard.{" "}
+                {lu.cautionXof > 0
+                  ? `Caution de ${formatXof(lu.cautionXof)} par vélo.`
+                  : "Aucune caution à laisser au départ."}
               </>
             ) : (
-              "complétez les champs pour voir ce que le site affichera."
+              "complétez les heures, des heures pleines dans l'ordre de la journée, pour voir ce que le site affichera."
             )}
           </p>
 
@@ -603,7 +635,7 @@ function CartePadel({
             onChange={(v) => changer("prixXof", v)}
             erreur={erreurs.prixXof}
             inputMode="numeric"
-            aide="Le prix en ligne. Au comptoir, en espèces, 125 F de frais de paiement en moins."
+            aide={`Le prix en ligne. Au comptoir, en espèces, ${formatXof(FRAIS_PAIEMENT_EN_LIGNE_XOF)} de frais de paiement en moins.`}
           />
           <Champ
             id="padel-depart"

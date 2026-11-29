@@ -252,19 +252,25 @@ export function prixLocationLibre(
   return grille[gamme].find((palier) => palier.heures === heures)?.prixXof ?? null;
 }
 
-/** Le prix d'entrée d'une gamme, sa plus courte durée : « dès 1 125 F l'heure ». */
+/**
+ * Le prix d'une heure dans une gamme, celui que le site annonce : « dès
+ * 1 125 F l'heure ». Les réglages l'exigent dans chaque gamme
+ * (`MESSAGE_PRIX_UNE_HEURE`, src/data/reglages.ts) : jamais le prix de deux
+ * heures présenté comme un prix à l'heure.
+ */
 export function prixEntreeLocation(
   gamme: GammeVelo,
   grille: Record<GammeVelo, readonly { heures: number; prixXof: number }[]> = GRILLE_HORAIRE,
 ): number {
-  return grille[gamme][0]?.prixXof ?? 0;
+  const paliers = grille[gamme];
+  return (paliers.find((palier) => palier.heures === 1) ?? paliers[0])?.prixXof ?? 0;
 }
 
-/** Le prix d'entrée le plus bas, toutes gammes confondues. */
+/** Le prix d'une heure le plus bas, toutes gammes confondues. */
 export function prixMinimumLocation(
   grille: Record<GammeVelo, readonly { heures: number; prixXof: number }[]> = GRILLE_HORAIRE,
 ): number {
-  return Math.min(...Object.values(grille).map((paliers) => paliers[0]?.prixXof ?? Number.POSITIVE_INFINITY));
+  return Math.min(...GAMMES.map((gamme) => prixEntreeLocation(gamme.code, grille)));
 }
 
 /**

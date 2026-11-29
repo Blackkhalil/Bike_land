@@ -133,6 +133,8 @@ export function veloALouer(velo: Velo, velosEnEtatDeLaGamme: number, grille: Gri
   const sortie = sortieEncadreeDe(velo.gamme, velosEnEtatDeLaGamme);
   const url = adresseComplete(`/velos/${velo.slug}`);
   const disponible = velo.statut !== "MAINTENANCE" && velo.statut !== "RETIRE";
+  // Le prix d'une heure de la gamme : seul lui se déclare à l'heure (HUR).
+  const uneHeure = grille?.[velo.gamme].find((palier) => palier.heures === 1);
   const offre = (nom: string, prix: number, unite?: "HUR") => ({
     "@type": "Offer",
     name: nom,
@@ -164,7 +166,7 @@ export function veloALouer(velo: Velo, velosEnEtatDeLaGamme: number, grille: Gri
     url,
     offers: [
       // La location à l'heure, tant qu'elle se réserve en ligne, au prix réglé.
-      ...(grille && grille[velo.gamme][0] ? [offre("Location à l'heure", grille[velo.gamme][0].prixXof, "HUR")] : []),
+      ...(uneHeure ? [offre("Location à l'heure", uneHeure.prixXof, "HUR")] : []),
       // Le road trip du samedi, pour un vélo Premium ou Prestige : jamais
       // une offre que le vélo ne fait pas en ligne (Gbashi bike se commande
       // sur WhatsApp).

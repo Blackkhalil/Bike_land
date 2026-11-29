@@ -2,11 +2,17 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { DUREES_LOCATION_LIBRE, GAMMES, heureAuBenin } from "@/data/offres";
-import { schemaReglagesLocationLibre, schemaReglagesPadel, type ReglagesLocationLibre } from "@/data/reglages";
+import {
+  MESSAGE_PRIX_UNE_HEURE,
+  schemaReglagesLocationLibre,
+  schemaReglagesPadel,
+  type ReglagesLocationLibre,
+} from "@/data/reglages";
 import { sessionAdminValide } from "@/lib/admin";
 import { depot } from "@/lib/db";
 import { formatXof } from "@/lib/format";
 import { auteurAdmin } from "@/lib/journal";
+import { insecables } from "@/lib/offres-groupe/textes-chat";
 import { rafraichirSitePublic } from "@/lib/rafraichir";
 import { enregistrerReglages, lireReglages } from "@/lib/reglages";
 import { schemaPrenom } from "@/lib/saisie-admin";
@@ -33,15 +39,16 @@ export async function POST(requete: Request) {
     return NextResponse.json({ erreur: "Accès refusé." }, { status: 401 });
   }
 
-  const analyse = schema.safeParse(await requete.json().catch(() => null));
+  const corps: unknown = await requete.json().catch(() => null);
+  const analyse = schema.safeParse(corps);
   if (!analyse.success) {
     const champs: Record<string, string> = {};
     for (const probleme of analyse.error.errors) {
-      const champ = probleme.path.slice(1).join(".") || "general";
-      champs[champ] ??= probleme.message;
+      const { champ, message } = champDuProbleme(probleme.path.slice(1), probleme.message, corps);
+      champs[champ] ??= message;
     }
     return NextResponse.json(
-      { erreur: "Certains réglages ne conviennent pas : voyez les champs signalés.", champs },
+      { erreur: insecables("Certains réglages ne conviennent pas : voyez les champs signalés."), champs },
       { status: 422 },
     );
   }
@@ -90,6 +97,34 @@ export async function POST(requete: Request) {
 
   await rafraichirSitePublic();
   return NextResponse.json({ ok: true, reglages });
+}
+
+/**
+ * Le champ d'un réglage refusé, et son message. Une case de la grille des
+ * prix se dit par sa gamme et sa durée : la clé « grille.PREMIUM.3 », que le
+ * formulaire encadre, et « Premium, 3 h : 200 F au moins… ». Le formulaire
+ * n'envoie que les cases remplies : le rang d'un palier dans la liste envoyée
+ * n'est pas sa durée, elle se relit dans la demande.
+ */
+function champDuProbleme(
+  chemin: (string | number)[],
+  message: string,
+  corps: unknown,
+): { champ: string; message: string } {
+  const gamme = chemin[0] === "grille" ? GAMMES.find((g) => g.code === chemin[1]) : undefined;
+  if (!gamme) return { champ: chemin.join(".") || "general", message };
+  const suite = message.charAt(0).toLowerCase() + message.slice(1);
+  // Le prix d'une heure manque : la case 1 h de la gamme est signalée.
+  if (message === MESSAGE_PRIX_UNE_HEURE) {
+    return { champ: `grille.${gamme.code}.1`, message: insecables(`${gamme.nom} : ${suite}`) };
+  }
+  const rang = chemin[2];
+  const envoyes = (corps as { reglages?: { grille?: Record<string, unknown> } } | null)?.reglages?.grille?.[gamme.code];
+  const palier = typeof rang === "number" && Array.isArray(envoyes) ? (envoyes[rang] as { heures?: unknown } | undefined) : undefined;
+  const heures = typeof palier?.heures === "number" ? palier.heures : undefined;
+  return heures === undefined
+    ? { champ: `grille.${gamme.code}`, message: insecables(`${gamme.nom} : ${suite}`) }
+    : { champ: `grille.${gamme.code}.${heures}`, message: insecables(`${gamme.nom}, ${heures} h : ${suite}`) };
 }
 
 /**
