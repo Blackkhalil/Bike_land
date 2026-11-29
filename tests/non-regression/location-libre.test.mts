@@ -216,5 +216,41 @@ verifier("rouverte : au journal, signée « admin »", (await depot.listerJourna
 r = await reserverLocation(S4, 10, 1);
 verifier("rouverte : le site la reprend, 201", r.statut, 201);
 
+console.log("\n— Réglages des produits : le bloc « Location libre »");
+const { POST: regler } = await charger("src/app/api/admin/reglages/route.ts");
+const { REGLAGES_LOCATION_LIBRE_PAR_DEFAUT: DEFAUT } = await charger("src/data/reglages.ts");
+const { calculerDevis } = await charger("src/lib/tarification.ts");
+const { lireReglages } = await charger("src/lib/reglages.ts");
+verifier("valeurs de départ : 8 h, 7 h le week-end, 20 h, 22 h, 5 000 F", [DEFAUT.premierDepartSemaine, DEFAUT.premierDepartWeekend, DEFAUT.dernierDepart, DEFAUT.retourAuPlusTard, DEFAUT.cautionXof], [8, 7, 20, 22, 5000]);
+let reponse = await appeler(regler, "/api/admin/reglages", { produit: "locationLibre", reglages: { ...DEFAUT, dernierDepart: 23 } });
+verifier("ordre refusé (dernier départ après le retour) : 422, le champ le dit", [reponse.statut, Boolean(reponse.donnees.champs?.retourAuPlusTard)], [422, true]);
+const grille = { ...DEFAUT.grille, PREMIUM: [{ heures: 1, prixXof: 2000 }, { heures: 2, prixXof: 3500 }] };
+reponse = await appeler(regler, "/api/admin/reglages", {
+  produit: "locationLibre",
+  reglages: { ...DEFAUT, premierDepartWeekend: 6, cautionXof: 4000, grille },
+  prenom: "Koffi",
+});
+verifier("enregistré : 200", reponse.statut, 200);
+const relus = (await lireReglages()).locationLibre;
+verifier("relus : 6 h le week-end, caution 4 000 F, Premium sans 3 h ni 4 h", [relus.premierDepartWeekend, relus.cautionXof, relus.grille.PREMIUM.length], [6, 4000, 2]);
+verifier(
+  "au journal, ce qui a changé : 6 lignes, signées",
+  [((await depot.listerJournal({ type: "reglages-location-libre" }))[0]?.details.changements as string[]).length, (await depot.listerJournal({ type: "reglages-location-libre" }))[0]?.auteur],
+  [6, "admin (Koffi)"],
+);
+jour = await heuresDu(S4);
+verifier("le samedi, dès 6 h", jour.premierDepart, 6);
+const devisEnLigne = calculerDevis({ offre: "location-libre", gamme: "PREMIUM", dureeHeures: 1 }, await lireReglages());
+const devisComptoir = calculerDevis({ offre: "location-libre", gamme: "PREMIUM", dureeHeures: 1, especes: true }, await lireReglages());
+verifier("le prix réglé en ligne, 125 F de moins au comptoir, la caution réglée", [devisEnLigne.totalXof, devisComptoir.totalXof, devisEnLigne.cautionXof], [2000, 1875, 4000]);
+const premium3h = await appeler(reserver, "/api/reservations", { ...location(S4, 14, 3, "PREMIUM") });
+verifier("Premium 3 h, plus proposé : 422 sur la durée", [premium3h.statut, Boolean(premium3h.donnees.champs?.dureeHeures)], [422, true]);
+const premium1h = await appeler(reserver, "/api/reservations", { ...location(S4, 14, 1, "PREMIUM") });
+const enregistreePremium = await depot.trouverReservationParReference(premium1h.donnees.reference);
+verifier("Premium 1 h : 201, au prix réglé, caution réglée", [premium1h.statut, enregistreePremium?.totalXof, enregistreePremium?.cautionXof], [201, 2000, 4000]);
+await appeler(regler, "/api/admin/reglages", { produit: "locationLibre", reglages: DEFAUT });
+verifier("valeurs de départ remises", (await lireReglages()).locationLibre.premierDepartWeekend, 7);
+verifier("la réservation déjà prise garde son prix", (await depot.trouverReservationParReference(premium1h.donnees.reference))?.totalXof, 2000);
+
 console.log(`\n${echecs === 0 ? "Tout est bon." : `${echecs} échec(s).`}`);
 process.exit(echecs === 0 ? 0 : 1);
