@@ -10,11 +10,12 @@ import { Hero } from "@/components/accueil/Hero";
 import { ItinerairesApercu } from "@/components/accueil/ItinerairesApercu";
 import { VeloEnVedette } from "@/components/accueil/VeloEnVedette";
 import { DonneesStructurees } from "@/components/DonneesStructurees";
-import { GRILLE_HORAIRE } from "@/data/offres";
+import { GRILLE_HORAIRE, locationLibreEnLigne } from "@/data/offres";
 import { depot } from "@/lib/db";
 import { accueil } from "@/lib/donnees-structurees";
 import { formatXof } from "@/lib/format";
 import { offresGroupeEnVente } from "@/lib/offres-groupe/vitrine";
+import { lireOuverture } from "@/lib/ouverture";
 import { photosDuCarrousel } from "@/lib/photos-carrousel";
 import { metadonneesPage } from "@/lib/seo";
 import { site } from "@/lib/site";
@@ -62,22 +63,30 @@ export const metadata: Metadata = metadonneesPage({
 export const revalidate = 300;
 
 export default async function PageAccueil() {
-  const [velos, photos] = await Promise.all([
+  const [velos, photos, ouverture] = await Promise.all([
     depot.listerVelos(),
     photosDuCarrousel(),
+    lireOuverture(),
   ]);
+  // La location libre en ligne, fermée depuis le tableau de bord : les
+  // boutons mènent aux sorties, et les prix à l'heure disparaissent.
+  const locationLibre = locationLibreEnLigne(ouverture);
   return (
     <>
       <DonneesStructurees donnees={accueil()} />
-      <Hero />
+      <Hero locationLibre={locationLibre} />
       <CatalogueApercu velos={velos.slice(0, 4)} />
       {/* Les trois gammes juste après l'aperçu du parc : le visiteur
           vient de voir des vélos, c'est le moment où il se demande
           pourquoi ils n'ont pas tous le même prix. */}
-      <LesGammes velos={velos} offresGroupe={Boolean(await offresGroupeEnVente())} />
+      <LesGammes
+        velos={velos}
+        offresGroupe={Boolean(await offresGroupeEnVente(ouverture))}
+        locationLibre={locationLibre}
+      />
       <ItinerairesApercu />
       <CommentCaMarche />
-      <VeloEnVedette />
+      <VeloEnVedette locationLibre={locationLibre} />
       <Avis />
       {/* Les photos, en bas : on laisse la page dire d'abord ce qu'on
           fait, avant de montrer l'ambiance. Le dossier public/carrousel

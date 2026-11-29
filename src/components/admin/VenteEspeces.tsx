@@ -1184,9 +1184,9 @@ export function VenteEspeces({
         )}
         {pendantRoadTrip && (
           <p className="mt-2 rounded-[var(--radius-bouton)] border-l-4 border-orange-signal bg-orange-signal/10 px-3 py-2 text-[0.8rem] leading-relaxed">
-            Le road trip est sur la route de {HEURE_ROAD_TRIP} h à{" "}
-            {HEURE_ROAD_TRIP + DUREE_ROAD_TRIP_HEURES} h ce jour-là : le site ne propose pas ces
-            heures. Vérifiez qu&apos;un vélo reste bien au point de départ.
+            Le road trip part de {HEURE_ROAD_TRIP} h à {HEURE_ROAD_TRIP + DUREE_ROAD_TRIP_HEURES} h ce
+            jour-là s&apos;il a des inscrits&nbsp;: en ligne, ces heures ne se ferment que si une sortie
+            est réservée. Vérifiez qu&apos;un vélo reste bien au point de départ.
           </p>
         )}
         {pendantOctobreRose && creneauRoseChevauche && (

@@ -33,6 +33,7 @@ import {
   GAMMES,
   gammesDuDepart,
   GRILLE_HORAIRE,
+  locationLibreEnLigne,
   OFFRES,
   PRIX_MINIMUM_HEURE_XOF,
   PRIX_GBASHI_BIKE_XOF,
@@ -72,19 +73,23 @@ const PRIX_HEURE_MINIMUM = Math.min(...Object.values(GRILLE_HORAIRE).map((grille
 
 /** Le prix de Padel bike du moment, réglé dans l'administration. */
 export async function generateMetadata(): Promise<Metadata> {
-  const [padel, groupe] = await Promise.all([
+  const [padel, ouverture] = await Promise.all([
     lireReglages()
       .then((reglages) => reglages.padel)
       .catch(() => REGLAGES_PADEL_PAR_DEFAUT),
-    offresGroupeEnVente(),
+    lireOuverture(),
   ]);
+  const groupe = await offresGroupeEnVente(ouverture);
+  // La location à l'heure n'est annoncée que tant qu'elle se réserve en ligne.
+  const location = locationLibreEnLigne(ouverture);
   // Offres de groupe ouvertes (décision 1) : le road trip en groupe et Gbashi
   // Bike sur réservation remplacent le road trip par gamme et la commande.
   const description = groupe
-    ? `Road trip en groupe le week-end, Bike for All et Gbashi Bike sur réservation, Padel bike à ${formatXof(padel.prixXof)}, ` +
-      `location à l'heure dès ${formatXof(PRIX_HEURE_MINIMUM)} à Cotonou.`
-    : `Road trip le week-end dès ${formatXof(PRIX_MINIMUM_ROAD_TRIP_XOF)}, location à l'heure dès ` +
-      `${formatXof(PRIX_HEURE_MINIMUM)}, Padel bike à ${formatXof(padel.prixXof)} à Cotonou. ` +
+    ? `Road trip en groupe le week-end, Bike for All et Gbashi Bike sur réservation, Padel bike à ${formatXof(padel.prixXof)}` +
+      (location ? `, location à l'heure dès ${formatXof(PRIX_HEURE_MINIMUM)} à Cotonou.` : " à Cotonou.")
+    : `Road trip le week-end dès ${formatXof(PRIX_MINIMUM_ROAD_TRIP_XOF)}, ` +
+      (location ? `location à l'heure dès ${formatXof(PRIX_HEURE_MINIMUM)}, ` : "") +
+      `Padel bike à ${formatXof(padel.prixXof)} à Cotonou. ` +
       `Sur commande : Gbashi bike dès ${formatXof(PRIX_MINIMUM_GBASHI_BIKE_XOF)}.`;
   return metadonneesPage({
     titre: "Road trip, Padel bike, Gbashi bike et location",
@@ -435,6 +440,9 @@ export default async function PageProduits() {
   // road trip en groupe remplace le road trip par gamme, Gbashi Bike passe
   // sur réservation, les deux avec le chatbot. Coupé : la page d'avant.
   const groupe = await offresGroupeEnVente(ouverture);
+  // La location libre en ligne, fermée depuis le tableau de bord : sa section
+  // et son lien disparaissent de la page, le comptoir la vend toujours.
+  const locationEnLigne = locationLibreEnLigne(ouverture);
   // Le road trip du week-end se fait en groupe de dix au moins, un vélo par
   // personne, tous de la gamme choisie : seules les gammes qui ont ce prix
   // et assez de vélos en état le proposent (le Premium ; le Prestige n'a
@@ -488,7 +496,7 @@ export default async function PageProduits() {
     { id: "gbashi-bike", nom: "Gbashi bike" },
     ...(groupe ? [{ id: "bike-for-all", nom: "Bike for All" }] : []),
     { id: "road-trip", nom: groupe ? "Road trip en groupe" : "Road trip" },
-    { id: "location-libre", nom: "Location libre" },
+    ...(locationEnLigne ? [{ id: "location-libre", nom: "Location libre" }] : []),
   ];
   const classeAncre =
     "inline-flex min-h-11 items-center gap-2 rounded-[var(--radius-bouton)] border border-craie/25 px-4 text-[0.85rem] font-semibold text-craie transition-colors hover:border-craie/60";
@@ -509,12 +517,14 @@ export default async function PageProduits() {
           {groupe ? (
             <>
               À vélo jusqu&apos;au padel, en groupe tous les jours ou le week-end, en version sport le
-              dimanche, ou en solo à l&apos;heure&nbsp;: tout part de la route des Pêches, à Fidjrossè.
+              dimanche{locationEnLigne ? ", ou en solo à l'heure" : ""}&nbsp;: tout part de la route des
+              Pêches, à Fidjrossè.
             </>
           ) : (
             <>
-              À vélo jusqu&apos;au padel, en groupe le week-end, en version sport sur commande, ou en
-              solo à l&apos;heure&nbsp;: tout part de la route des Pêches, à Fidjrossè.
+              À vélo jusqu&apos;au padel, en groupe le week-end, en version sport sur commande
+              {locationEnLigne ? ", ou en solo à l'heure" : ""}&nbsp;: tout part de la route des Pêches, à
+              Fidjrossè.
             </>
           )}
           <EnSaisonOctobreRose enSaisonAuServeur={avecOctobreRose}>
@@ -929,6 +939,8 @@ export default async function PageProduits() {
       </Section>
 
       {/* ----------------------------------------------- Location libre */}
+      {/* Fermée en ligne depuis le tableau de bord : la section disparaît. */}
+      {locationEnLigne && (
       <Section id="location-libre" fond="craie" className="scroll-mt-[72px] py-20 sm:py-24">
         <div className="grid items-center gap-10 lg:grid-cols-2 lg:gap-16">
           {/* Un vélo Premium du parc, la gamme la plus prise (choix de
@@ -967,6 +979,7 @@ export default async function PageProduits() {
           </div>
         </div>
       </Section>
+      )}
 
       <Section fond="noir-releve" className="py-20">
         <div className="mx-auto max-w-2xl text-center">

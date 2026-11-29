@@ -9,12 +9,21 @@ import Image from "next/image";
 import { VeloIllustration } from "@/components/VeloIllustration";
 import { Pastille, Section, TitreSection } from "@/components/ui";
 import { velos as catalogue } from "@/data/catalogue";
-import { GAMMES, GRILLE_HORAIRE, noteDepartsHorsGamme, sortieEncadreeDe, velosEnEtatDe } from "@/data/offres";
+import {
+  GAMMES,
+  GRILLE_HORAIRE,
+  locationLibreEnLigne,
+  MESSAGE_LOCATION_LIBRE_FERMEE,
+  noteDepartsHorsGamme,
+  sortieEncadreeDe,
+  velosEnEtatDe,
+} from "@/data/offres";
 import { DonneesStructurees } from "@/components/DonneesStructurees";
 import { depot } from "@/lib/db";
 import { filDAriane, veloALouer } from "@/lib/donnees-structurees";
 import { formatXof } from "@/lib/format";
 import { offresGroupeEnVente } from "@/lib/offres-groupe/vitrine";
+import { lireOuverture } from "@/lib/ouverture";
 import { DESCRIPTION_MAX, libelleVelo, metadonneesPage, premierQuiTient, SUFFIXE_TITRE, TITRE_MAX } from "@/lib/seo";
 
 type Params = Promise<{ slug: string }>;
@@ -97,11 +106,15 @@ export default async function PageVelo({ params }: { params: Params }) {
   const velo = await depot.trouverVeloParSlug(slug);
   if (!velo) notFound();
 
-  const [points, tousLesVelos, groupe] = await Promise.all([
+  const [points, tousLesVelos, ouverture] = await Promise.all([
     depot.listerPointsDeRetrait(),
     depot.listerVelos(),
-    offresGroupeEnVente(),
+    lireOuverture(),
   ]);
+  const groupe = await offresGroupeEnVente(ouverture);
+  // La location libre en ligne, fermée depuis le tableau de bord : ni prix à
+  // l'heure, ni bouton vers elle ; le road trip de la gamme, s'il y en a un, reste.
+  const locationLibre = locationLibreEnLigne(ouverture);
   // On ne réserve plus un vélo précis mais une gamme : la fiche montre le
   // vélo, et renvoie à la réservation de sa gamme.
   const gamme = GAMMES.find((entree) => entree.code === velo.gamme);
@@ -115,6 +128,9 @@ export default async function PageVelo({ params }: { params: Params }) {
   // « Le road trip du samedi se fait en vélo Premium ou Prestige » : sur la
   // fiche d'un Classique ; le groupe de dix, sur celle du Prestige.
   const horsGamme = groupe ? null : noteDepartsHorsGamme(velo.gamme, enEtatDeLaGamme);
+  // Quelque chose se réserve en ligne sur la page de la gamme : la location
+  // libre, ou le road trip de la gamme. Sinon, les boutons mènent aux sorties.
+  const reservable = locationLibre || sortie !== null;
 
   const point = points.find((p) => p.id === velo.pointDeRetraitId);
   // Les autres vélos du parc, sans trier par catégorie : elle ne guide
@@ -182,17 +198,25 @@ export default async function PageVelo({ params }: { params: Params }) {
                   ligne : coupée après « road trip », la ligne faisait lire
                   le prix à l'heure comme celui du road trip. */}
               <p className="mt-5 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[0.95rem] text-noir-releve/75">
-                <strong className="font-display text-[1.5rem] font-extrabold tabular-nums text-noir-piste">
-                  {formatXof(GRILLE_HORAIRE[velo.gamme][0].prixXof)}
-                </strong>
-                l&apos;heure
+                {locationLibre ? (
+                  <>
+                    <strong className="font-display text-[1.5rem] font-extrabold tabular-nums text-noir-piste">
+                      {formatXof(GRILLE_HORAIRE[velo.gamme][0].prixXof)}
+                    </strong>
+                    l&apos;heure
+                  </>
+                ) : (
+                  !sortie && <span>{MESSAGE_LOCATION_LIBRE_FERMEE}</span>
+                )}
                 {/* Le road trip du samedi, pour un vélo Premium ou
                     Prestige : un Classique n'a pas de sortie encadrée en ligne. */}
                 {sortie && (
                   <>
-                    <span aria-hidden="true" className="hidden px-1 opacity-40 sm:inline">
-                      •
-                    </span>
+                    {locationLibre && (
+                      <span aria-hidden="true" className="hidden px-1 opacity-40 sm:inline">
+                        •
+                      </span>
+                    )}
                     {/* Un bloc à part, qui passe entier à la ligne : la
                         phrase s'y replie sans déborder d'un téléphone. */}
                     <span className="min-w-0">
@@ -208,8 +232,8 @@ export default async function PageVelo({ params }: { params: Params }) {
 
               {/* Sous 1024 px, l'encart passe sous la description : ce
                   bouton mène à la réservation d'un geste. */}
-              <BoutonLien href={lienGamme} className="mt-6 w-full sm:w-auto lg:hidden">
-                Réserver un vélo {nomGamme}
+              <BoutonLien href={reservable ? lienGamme : "/produits"} className="mt-6 w-full sm:w-auto lg:hidden">
+                {reservable ? `Réserver un vélo ${nomGamme}` : "Voir nos sorties"}
               </BoutonLien>
             </div>
             {/* Plus d'étoiles par vélo : les avis portent sur l'expérience
@@ -311,12 +335,18 @@ export default async function PageVelo({ params }: { params: Params }) {
                   ? `Le ${velo.nom} est l'unique vélo ${nomGamme} : il vous est réservé s'il est libre sur votre créneau.`
                   : `Le ${velo.nom} fait partie des vélos ${nomGamme}. À la réservation, nous vous attribuons un vélo ${nomGamme} libre sur votre créneau : celui-ci ou un autre de la gamme, réglé à votre taille au départ.`}
               </p>
-              <BoutonLien href={lienGamme} taille="lg" className="mt-6 w-full">
-                Réserver un vélo {nomGamme}
+              <BoutonLien href={reservable ? lienGamme : "/produits"} taille="lg" className="mt-6 w-full">
+                {reservable ? `Réserver un vélo ${nomGamme}` : "Voir nos sorties"}
               </BoutonLien>
               <p className="mt-3 text-center text-[0.76rem] text-gris-cadre">
-                {sortie ? `${sortie.nom} ou location libre` : "Location libre"}, jour et paiement à
-                l&apos;étape suivante.
+                {!locationLibre && !sortie ? (
+                  MESSAGE_LOCATION_LIBRE_FERMEE
+                ) : (
+                  <>
+                    {sortie ? (locationLibre ? `${sortie.nom} ou location libre` : sortie.nom) : "Location libre"}, jour et
+                    paiement à l&apos;étape suivante.
+                  </>
+                )}
               </p>
             </div>
           </div>

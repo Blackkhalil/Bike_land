@@ -6,6 +6,7 @@ import {
   GAMME_LA_PLUS_PRISE,
   GAMMES,
   GRILLE_HORAIRE,
+  MESSAGE_LOCATION_LIBRE_FERMEE,
   sortieEncadreeDe,
   velosEnEtatDe,
 } from "@/data/offres";
@@ -40,7 +41,20 @@ function auChoix(nombre: number): string {
   return nombre === 1 ? "Un seul exemplaire" : `${nombre} vélos`;
 }
 
-export function LesGammes({ velos, offresGroupe = false }: { velos: Velo[]; offresGroupe?: boolean }) {
+export function LesGammes({
+  velos,
+  offresGroupe = false,
+  locationLibre = true,
+}: {
+  velos: Velo[];
+  offresGroupe?: boolean;
+  /**
+   * La location libre se réserve-t-elle en ligne ? Fermée depuis le tableau
+   * de bord : ni prix à l'heure ni grille, et une gamme sans road trip ne
+   * mène plus à sa réservation.
+   */
+  locationLibre?: boolean;
+}) {
   const durees = GRILLE_HORAIRE.CLASSIQUE.map((palier) => palier.heures);
 
   return (
@@ -50,6 +64,15 @@ export function LesGammes({ velos, offresGroupe = false }: { velos: Velo[]; offr
         Le prix dépend du vélo, pas de la durée seule. Plus la machine encaisse la piste, plus
         elle coûte, et vous voyez exactement ce que vous payez en plus.
       </p>
+      {!locationLibre && (
+        <div className="mt-6 max-w-2xl rounded-[var(--radius-carte)] border border-noir-piste/15 bg-white px-5 py-4">
+          <p className="text-[0.95rem] font-semibold">Location libre fermée pour le moment</p>
+          <p className="mt-1 text-[0.9rem] leading-relaxed text-gris-cadre">{MESSAGE_LOCATION_LIBRE_FERMEE}</p>
+          <Link href="/produits" className="lien-souligne cible-elargie mt-2 inline-block text-[0.88rem] font-semibold text-orange-sourd">
+            Voir nos sorties
+          </Link>
+        </div>
+      )}
 
       <div className="mt-12 grid gap-5 lg:grid-cols-3">
         {GAMMES.map((gamme) => {
@@ -87,11 +110,16 @@ export function LesGammes({ velos, offresGroupe = false }: { velos: Velo[]; offr
               </p>
 
               {/* Le prix d'entrée, en gros : c'est le premier chiffre que
-                  le client cherche, et celui qu'il retient. */}
-              <p className="mt-6 font-display text-[2.4rem] font-extrabold leading-none tabular-nums text-orange-sourd">
-                {formatXof(GRILLE_HORAIRE[gamme.code][0].prixXof)}
-              </p>
-              <p className="mt-1 text-[0.82rem] text-gris-cadre">l&apos;heure, frais compris</p>
+                  le client cherche, et celui qu'il retient. Rien quand la
+                  location libre est fermée en ligne. */}
+              {locationLibre && (
+                <>
+                  <p className="mt-6 font-display text-[2.4rem] font-extrabold leading-none tabular-nums text-orange-sourd">
+                    {formatXof(GRILLE_HORAIRE[gamme.code][0].prixXof)}
+                  </p>
+                  <p className="mt-1 text-[0.82rem] text-gris-cadre">l&apos;heure, frais compris</p>
+                </>
+              )}
 
               <dl className="mt-6 space-y-2.5 border-t border-noir-piste/12 pt-5 text-[0.86rem]">
                 <div className="flex justify-between gap-3">
@@ -134,21 +162,28 @@ export function LesGammes({ velos, offresGroupe = false }: { velos: Velo[]; offr
                   : "Aucun vélo dans cette gamme pour le moment."}
               </p>
 
-              <Link
-                href={`/reserver/${gamme.code.toLowerCase()}`}
-                className={`mt-6 inline-flex justify-center rounded-[var(--radius-bouton)] px-5 py-3 text-[0.88rem] font-semibold transition-opacity hover:opacity-85 ${
-                  misEnAvant
-                    ? "bg-orange-signal text-noir-piste"
-                    : "border border-noir-piste/25 text-noir-piste"
-                }`}
-              >
-                Réserver un vélo {gamme.nom}
-              </Link>
+              {/* La réservation de la gamme : la location libre, ou son road
+                  trip quand la location libre est fermée en ligne. */}
+              {(locationLibre || sortie) && (
+                <Link
+                  href={`/reserver/${gamme.code.toLowerCase()}`}
+                  className={`mt-6 inline-flex justify-center rounded-[var(--radius-bouton)] px-5 py-3 text-[0.88rem] font-semibold transition-opacity hover:opacity-85 ${
+                    misEnAvant
+                      ? "bg-orange-signal text-noir-piste"
+                      : "border border-noir-piste/25 text-noir-piste"
+                  }`}
+                >
+                  Réserver un vélo {gamme.nom}
+                </Link>
+              )}
             </article>
           );
         })}
       </div>
 
+      {/* La grille de la location libre, tant qu'elle se réserve en ligne. */}
+      {locationLibre && (
+      <>
       {/* La comparaison ligne à ligne : c'est elle qui rend l'écart
           lisible, là où trois colonnes séparées obligent à faire le
           calcul de tête. */}
@@ -192,6 +227,8 @@ export function LesGammes({ velos, offresGroupe = false }: { velos: Velo[]; offr
         La location libre demande une caution, rendue à la restitution du vélo ; le road trip
         n&apos;en demande aucune, la sortie étant encadrée.
       </p>
+      </>
+      )}
     </Section>
   );
 }

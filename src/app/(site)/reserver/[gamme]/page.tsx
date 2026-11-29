@@ -15,6 +15,7 @@ import {
   GAMME_LA_PLUS_PRISE,
   GAMMES,
   GRILLE_HORAIRE,
+  locationLibreEnLigne,
   noteDepartsHorsGamme,
   OUVERTURE_HEURE,
   sortieEncadreeDe,
@@ -93,6 +94,9 @@ export default async function PageReserverGamme({ params }: { params: Params }) 
   // Offres de groupe ouvertes (décision 1) : le road trip par gamme ne se
   // réserve plus ici, il passe en groupe, toutes gammes, avec le chatbot.
   const roadTripEnGroupe = (await offresGroupeEnVente(ouverture)) !== null;
+  // La location libre en ligne, fermée depuis le tableau de bord : ni prix à
+  // l'heure, ni calendrier ; l'encart le dit et renvoie aux sorties.
+  const locationLibre = locationLibreEnLigne(ouverture);
   const deLaGamme = parc.filter((velo) => velo.gamme === gamme.code);
   const enEtat = deLaGamme.filter((velo) => velo.statut !== "MAINTENANCE" && velo.statut !== "RETIRE");
 
@@ -146,17 +150,24 @@ export default async function PageReserverGamme({ params }: { params: Params }) 
             <p className="mt-5 max-w-xl text-[1.05rem] leading-relaxed text-craie/80">{gamme.pourQui}</p>
 
             <p className="mt-6 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[0.95rem] text-craie/70">
-              <strong className="font-display text-[1.6rem] font-extrabold tabular-nums text-orange-signal">
-                {formatXof(GRILLE_HORAIRE[gamme.code][0].prixXof)}
-              </strong>
-              l&apos;heure
+              {/* Le prix à l'heure, tant que la location libre se réserve en ligne. */}
+              {locationLibre && (
+                <>
+                  <strong className="font-display text-[1.6rem] font-extrabold tabular-nums text-orange-signal">
+                    {formatXof(GRILLE_HORAIRE[gamme.code][0].prixXof)}
+                  </strong>
+                  l&apos;heure
+                </>
+              )}
               {/* Le road trip du samedi, pour le Premium et le Prestige : le
                   Classique n'a pas de sortie encadrée en ligne. */}
               {sortie && (
                 <>
-                  <span aria-hidden="true" className="hidden px-1 opacity-40 sm:inline">
-                    •
-                  </span>
+                  {locationLibre && (
+                    <span aria-hidden="true" className="hidden px-1 opacity-40 sm:inline">
+                      •
+                    </span>
+                  )}
                   {/* Un bloc à part, qui passe entier à la ligne : la phrase
                       s'y replie sans déborder d'un téléphone. */}
                   <span className="min-w-0">
@@ -214,6 +225,7 @@ export default async function PageReserverGamme({ params }: { params: Params }) 
                   periodesOccupees={periodesOccupees}
                   aucunVelo={enEtat.length === 0}
                   roadTripEnGroupe={roadTripEnGroupe}
+                  locationLibre={locationLibre}
                 />
               </Suspense>
             </div>
