@@ -20,7 +20,14 @@ import {
 } from "@/lib/statistiques";
 import { PilotageOuverture } from "@/components/admin/PilotageOuverture";
 import { clotureInscriptionsOctobreRose, formatHoraire } from "@/data/octobre-rose";
-import { CRENEAUX_ROAD_TRIP, creneauxDisponibles, gammesDuDepart, heureAuBenin } from "@/data/offres";
+import {
+  CODE_LOCATION_LIBRE,
+  CRENEAUX_ROAD_TRIP,
+  creneauxDisponibles,
+  gammesDuDepart,
+  heureAuBenin,
+  locationLibreEnLigne,
+} from "@/data/offres";
 import {
   CODE_PADEL_BIKE,
   delaiPadelEnClair,
@@ -139,6 +146,8 @@ export default async function PageTableauDeBord({ searchParams }: { searchParams
   // l'argent à rendre et les captures de réduction qui attendent
   // (décision 24). Une lecture qui échoue ne fait pas tomber la page.
   const offresGroupe = offresGroupeActives(ouverture);
+  // La location libre en ligne : ouverte tant que l'exploitant ne l'a pas fermée.
+  const locationLibre = locationLibreEnLigne(ouverture);
   const [lectureOffres, touchees, remboursementsAFaire, capturesAVerifier] = await Promise.all([
     lireReglagesOffres().catch((erreur) => {
       console.error("[tableau de bord] réglages des offres illisibles", erreur);
@@ -308,7 +317,7 @@ export default async function PageTableauDeBord({ searchParams }: { searchParams
         <TitreBloc
           id="titre-ouverture"
           titre="Ouverture des réservations"
-          question="Montrer ou cacher les offres de groupe, fermer un départ ou un jour complet, et le rouvrir quand il y a de la place."
+          question="Montrer ou cacher les offres de groupe, ouvrir ou fermer la location libre en ligne, fermer un départ ou un jour complet, et le rouvrir quand il y a de la place."
         />
         <PilotageOuverture
           creneaux={[
@@ -327,6 +336,23 @@ export default async function PageTableauDeBord({ searchParams }: { searchParams
                   ? "Activées : les clients voient Bike for All, le Road trip en groupe et Gbashi Bike, et les réservent en ligne. Elles remplacent le road trip actuel du week-end."
                   : "Désactivées : les trois offres de groupe sont cachées aux clients. Les activer les montre sur le site, à la place du road trip actuel du week-end.") +
                 (reglagesOffresIllisibles ? " Attention : leurs réglages ne se lisent plus, la vente est bloquée." : ""),
+            },
+            // La location libre en ligne, ouverte par défaut : fermée, le site
+            // ne la propose plus, le comptoir la vend toujours. La page
+            // Réglages des produits montre et règle ce même interrupteur.
+            {
+              code: CODE_LOCATION_LIBRE,
+              libelle: "Location libre en ligne",
+              horaire: "Le vélo à l'heure, réservé sur le site",
+              actif: locationLibre,
+              mots: { actif: "Ouverte", inactif: "Fermée", ouvrir: "Ouvrir", fermer: "Fermer" },
+              confirmationOuverture:
+                "Ouvrir la location libre en ligne ? Les clients pourront de nouveau la réserver sur le site.",
+              confirmationFermeture:
+                "Fermer la location libre en ligne ? Le site ne la proposera plus. Le comptoir pourra toujours la vendre.",
+              remarque: locationLibre
+                ? "Ouverte : les clients réservent la location libre sur le site. Le comptoir la vend aussi."
+                : "Fermée : le site ne propose plus la location libre et refuse les demandes en ligne. Le comptoir la vend toujours, en espèces.",
             },
             ...CRENEAUX_ROAD_TRIP.map((c) => ({
               code: c.code,
