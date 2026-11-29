@@ -2,10 +2,11 @@ import type { Metadata } from "next";
 
 import { ReglagesOffresGroupe } from "@/components/admin/ReglagesOffresGroupe";
 import { ReglagesProduits } from "@/components/admin/ReglagesProduits";
-import { heureAuBenin } from "@/data/offres";
+import { heureAuBenin, locationLibreEnLigne } from "@/data/offres";
 import { REGLAGES_PAR_DEFAUT } from "@/data/reglages";
 import { REGLAGES_OFFRES_PAR_DEFAUT } from "@/data/reglages-offres";
 import { exigerSessionAdmin } from "@/lib/admin";
+import { lireOuverture } from "@/lib/ouverture";
 import { lireReglages } from "@/lib/reglages";
 import { lireReglagesOffres } from "@/lib/reglages-offres";
 
@@ -19,7 +20,7 @@ export const metadata: Metadata = { title: "Réglages des produits" };
  */
 export default async function PageReglages() {
   await exigerSessionAdmin();
-  const [reglages, offres] = await Promise.all([lireReglages(), lireReglagesOffres()]);
+  const [reglages, offres, ouverture] = await Promise.all([lireReglages(), lireReglagesOffres(), lireOuverture()]);
 
   return (
     <div>
@@ -30,7 +31,12 @@ export default async function PageReglages() {
         passer par le code. Le site se met à jour dès l&apos;enregistrement, et le comptoir aussi.
         Les réservations déjà prises gardent l&apos;horaire et le prix payés.
       </p>
-      <ReglagesProduits reglages={reglages} parDefaut={REGLAGES_PAR_DEFAUT} aujourdhui={heureAuBenin().date} />
+      <ReglagesProduits
+        reglages={reglages}
+        parDefaut={REGLAGES_PAR_DEFAUT}
+        aujourdhui={heureAuBenin().date}
+        locationLibreEnLigne={locationLibreEnLigne(ouverture)}
+      />
       <ReglagesOffresGroupe
         reglages={offres.reglages}
         source={offres.source}

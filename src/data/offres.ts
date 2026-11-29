@@ -226,15 +226,45 @@ export const GRILLE_HORAIRE: Record<GammeVelo, { heures: number; prixXof: number
 
 export const DUREE_MAX_LOCATION_LIBRE = 4;
 
+/**
+ * Les durées que la grille peut proposer, de une à quatre heures. Les prix
+ * se règlent dans l'administration (src/data/reglages.ts) : une gamme peut
+ * n'en proposer qu'une partie.
+ */
+export const DUREES_LOCATION_LIBRE: readonly number[] = [1, 2, 3, 4];
+
 /** Le tarif d'entrée, toutes gammes confondues, « à partir de ». */
 export const PRIX_MINIMUM_HEURE_XOF = GRILLE_HORAIRE.CLASSIQUE[0].prixXof;
 /** Le road trip du samedi le moins cher : celui du Premium, le Classique n'y allant pas. */
 export const PRIX_MINIMUM_ROAD_TRIP_XOF = Math.min(...Object.values(PRIX_ROAD_TRIP_XOF));
 export const PRIX_MINIMUM_GBASHI_BIKE_XOF = Math.min(...Object.values(PRIX_GBASHI_BIKE_XOF));
 
-/** Prix d'une location libre pour une gamme et une durée, ou `null` hors grille. */
-export function prixLocationLibre(gamme: GammeVelo, heures: number): number | null {
-  return GRILLE_HORAIRE[gamme].find((palier) => palier.heures === heures)?.prixXof ?? null;
+/**
+ * Prix d'une location libre pour une gamme et une durée, ou `null` hors
+ * grille. `grille` : celle réglée dans l'administration ; sans elle, celle
+ * d'avant tout réglage.
+ */
+export function prixLocationLibre(
+  gamme: GammeVelo,
+  heures: number,
+  grille: Record<GammeVelo, readonly { heures: number; prixXof: number }[]> = GRILLE_HORAIRE,
+): number | null {
+  return grille[gamme].find((palier) => palier.heures === heures)?.prixXof ?? null;
+}
+
+/** Le prix d'entrée d'une gamme, sa plus courte durée : « dès 1 125 F l'heure ». */
+export function prixEntreeLocation(
+  gamme: GammeVelo,
+  grille: Record<GammeVelo, readonly { heures: number; prixXof: number }[]> = GRILLE_HORAIRE,
+): number {
+  return grille[gamme][0]?.prixXof ?? 0;
+}
+
+/** Le prix d'entrée le plus bas, toutes gammes confondues. */
+export function prixMinimumLocation(
+  grille: Record<GammeVelo, readonly { heures: number; prixXof: number }[]> = GRILLE_HORAIRE,
+): number {
+  return Math.min(...Object.values(grille).map((paliers) => paliers[0]?.prixXof ?? Number.POSITIVE_INFINITY));
 }
 
 /**
@@ -249,17 +279,29 @@ export function prixLocationLibre(gamme: GammeVelo, heures: number): number | nu
  */
 export const FRAIS_PAIEMENT_EN_LIGNE_XOF = 125;
 
+/**
+ * Ce que le client de la location libre doit apporter ou accepter, avec la
+ * caution réglée dans l'administration.
+ */
+export function exigencesLocationLibre(cautionXof: number = CAUTION_LOCATION_LIBRE_XOF): string[] {
+  return [
+    "Présenter une pièce d'identité (CIP) au départ. Elle vous est rendue au retour du vélo.",
+    "Signer l'engagement de restitution, en ligne puis sur place au départ.",
+    cautionXof > 0
+      ? `Laisser une caution de ${cautionXof.toLocaleString("fr-FR")} FCFA par vélo, rendue à la restitution.`
+      : "Aucune caution à laisser au départ.",
+  ];
+}
+
 /** Ce que le client doit apporter ou accepter, par offre. */
 export const EXIGENCES: Record<CodeOffre, string[]> = {
   "road-trip": [
     "Rien à apporter : casque, antivol et kit sont fournis au départ.",
     "Être présent au point de départ quinze minutes avant l'heure.",
   ],
-  "location-libre": [
-    "Présenter une pièce d'identité (CIP) au départ. Elle vous est rendue au retour du vélo.",
-    "Signer l'engagement de restitution, en ligne puis sur place au départ.",
-    `Laisser une caution de ${CAUTION_LOCATION_LIBRE_XOF.toLocaleString("fr-FR")} FCFA par vélo, rendue à la restitution.`,
-  ],
+  // La caution d'avant tout réglage ; les pages passent celle du moment
+  // (`exigencesLocationLibre`).
+  "location-libre": exigencesLocationLibre(),
   // Ce qui vaut pour toutes les sorties de la campagne. Une sortie connue
   // donne en plus ses heures : `exigencesOctobreRose(sortie)`.
   "octobre-rose": exigencesOctobreRose(null),

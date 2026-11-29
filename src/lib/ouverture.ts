@@ -40,7 +40,6 @@ import {
   estJourFerme,
   FERMETURE_HEURE,
   heuresLocationDuJour,
-  HORAIRES_LOCATION_LIBRE_PAR_DEFAUT,
   locationLibreEnLigne,
   motifDepartSurCommande,
   motifHoraireLocation,
@@ -56,6 +55,8 @@ import {
   type SortieReservee,
 } from "@/data/offres";
 import { CODE_PADEL_BIKE } from "@/data/padel-bike";
+import type { ReglagesLocationLibre } from "@/data/reglages";
+import { lireReglages } from "@/lib/reglages";
 import { CODE_INTERRUPTEUR_OFFRES } from "@/data/reglages-offres";
 import { depot } from "@/lib/db";
 import { listerJours, type DateISO } from "@/lib/dates";
@@ -402,9 +403,14 @@ export interface ContexteLocationLibre {
   sorties: SortieReservee[];
 }
 
-export async function contexteLocationLibre(date: DateISO): Promise<ContexteLocationLibre> {
-  const sorties = await depot.sortiesDuJour(date);
-  return { horaires: HORAIRES_LOCATION_LIBRE_PAR_DEFAUT, sorties };
+export async function contexteLocationLibre(date: DateISO): Promise<ContexteLocationLibre & { reglages: ReglagesLocationLibre }> {
+  const [sorties, reglages] = await Promise.all([depot.sortiesDuJour(date), lireReglages()]);
+  const { premierDepartSemaine, premierDepartWeekend, dernierDepart, retourAuPlusTard } = reglages.locationLibre;
+  return {
+    horaires: { premierDepartSemaine, premierDepartWeekend, dernierDepart, retourAuPlusTard },
+    sorties,
+    reglages: reglages.locationLibre,
+  };
 }
 
 /**
@@ -415,12 +421,14 @@ export async function contexteLocationLibre(date: DateISO): Promise<ContexteLoca
  */
 export async function heuresDuJourEnLigne(
   date: DateISO,
-  durees: readonly number[],
+  gamme: GammeVelo,
   maintenant: Date = new Date(),
   ouverture?: Ouverture,
 ): Promise<HeuresLocationDuJour> {
   const [reglees, contexte] = await Promise.all([ouverture ?? lireOuverture(), contexteLocationLibre(date)]);
   const ouverte = locationLibreEnLigne(reglees) && !estJourFerme(reglees.joursFermes, date, "location-libre");
+  // Les durées que la grille réglée propose pour cette gamme.
+  const durees = contexte.reglages.grille[gamme].map((palier) => palier.heures);
   return heuresLocationDuJour(date, durees, { ...contexte, ouverte }, maintenant);
 }
 

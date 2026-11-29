@@ -31,6 +31,7 @@ export const TYPES_EVENEMENT: Readonly<Record<string, string>> = {
   "reglages-offres": "Réglages des offres",
   "interrupteur-offres": "Offres de groupe",
   "interrupteur-location-libre": "Location libre en ligne",
+  "reglages-location-libre": "Réglages de la location libre",
   "indisponibilite-ajoutee": "Vélo indisponible",
   "indisponibilite-retiree": "Vélo rendu au parc",
   retard: "Retard au retour",
@@ -122,6 +123,16 @@ export function resumeEvenement(evenement: EvenementJournal): ResumeEvenement {
         titre: d.actif === true ? "Offres de groupe activées : visibles des clients" : "Offres de groupe désactivées : cachées aux clients",
         lignes: [],
       };
+    case "reglages-location-libre": {
+      const changements = Array.isArray(d.changements)
+        ? d.changements.filter((ligne): ligne is string => typeof ligne === "string")
+        : [];
+      const n = changements.length;
+      return {
+        titre: insecables(`Location libre : ${n} réglage${n > 1 ? "s" : ""} changé${n > 1 ? "s" : ""}`),
+        lignes: changements.map(insecables),
+      };
+    }
     case "interrupteur-location-libre":
       return {
         titre: insecables(

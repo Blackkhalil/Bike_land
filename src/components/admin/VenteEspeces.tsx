@@ -413,6 +413,10 @@ export function VenteEspeces({
   const attribueDOffice = octobreRose || padel;
   // Padel bike part à l'heure réglée dans l'administration : rien à taper.
   const sortiePadel = reglages.padel;
+  // La location libre : la durée choisie a-t-elle un prix dans la grille
+  // réglée pour cette gamme ? Sans prix, pas de devis.
+  const dureeTarifee = (gamme: GammeVelo) =>
+    reglages.locationLibre.grille[gamme].some((palier) => palier.heures === dureeHeures);
   const blocDuPadel = blocPadel(sortiePadel);
   const date = octobreRose
     ? sortieRose.date
@@ -495,16 +499,19 @@ export function VenteEspeces({
     ? calculerDevis({ offre: "octobre-rose", date, nombrePersonnes: personnes, especes: true })
     : padel
       ? calculerDevis({ offre: "padel-bike", nombrePersonnes: personnes, especes: true }, reglages)
-      : velo && !veloHorsGamme
-        ? calculerDevis({
-            offre,
-            gamme: velo.gamme,
-            // Le jour fixe le prix du road trip ; Gbashi bike a celui de la gamme.
-            date,
-            nombrePersonnes: personnes,
-            dureeHeures: offre === "location-libre" ? dureeHeures : undefined,
-            especes: true,
-          })
+      : velo && !veloHorsGamme && !(offre === "location-libre" && !dureeTarifee(velo.gamme))
+        ? calculerDevis(
+            {
+              offre,
+              gamme: velo.gamme,
+              // Le jour fixe le prix du road trip ; Gbashi bike a celui de la gamme.
+              date,
+              nombrePersonnes: personnes,
+              dureeHeures: offre === "location-libre" ? dureeHeures : undefined,
+              especes: true,
+            },
+            reglages,
+          )
         : null;
   const apercuValable = apercu && apercu.signature === signature ? apercu : null;
   const montant = apercuValable
@@ -1222,16 +1229,20 @@ export function VenteEspeces({
             const horsService = !enEtat(v);
             const choisi = v.id === veloId;
             // Le prix au comptoir de ce vélo : par personne en road trip.
-            const prix = horsGamme
-              ? null
-              : calculerDevis({
-                  offre: roadTrip ? "road-trip" : offre === "gbashi-bike" ? "gbashi-bike" : "location-libre",
-                  gamme: v.gamme,
-                  date,
-                  nombrePersonnes: 1,
-                  dureeHeures: roadTrip || offre === "gbashi-bike" ? undefined : dureeHeures,
-                  especes: true,
-                }).sousTotalXof;
+            const prix =
+              horsGamme || (!roadTrip && offre !== "gbashi-bike" && !dureeTarifee(v.gamme))
+                ? null
+                : calculerDevis(
+                    {
+                      offre: roadTrip ? "road-trip" : offre === "gbashi-bike" ? "gbashi-bike" : "location-libre",
+                      gamme: v.gamme,
+                      date,
+                      nombrePersonnes: 1,
+                      dureeHeures: roadTrip || offre === "gbashi-bike" ? undefined : dureeHeures,
+                      especes: true,
+                    },
+                    reglages,
+                  ).sousTotalXof;
             return (
               <label
                 key={v.id}

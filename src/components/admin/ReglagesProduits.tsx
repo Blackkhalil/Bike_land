@@ -3,12 +3,15 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
+import { ChampPrenom, usePrenomRetenu } from "@/components/admin/ChampPrenom";
+import { CODE_LOCATION_LIBRE, DUREES_LOCATION_LIBRE, GAMMES, type GammeVelo } from "@/data/offres";
 import { jourCourtPadel, prochainsDepartsPadel } from "@/data/padel-bike";
 import {
   formatDureeHeures,
   formatHeureMinute,
   NOMS_JOURS,
   programmeEnClair,
+  type ReglagesLocationLibre,
   type ReglagesPadel,
   type ReglagesProduits as Reglages,
 } from "@/data/reglages";
@@ -28,16 +31,411 @@ export function ReglagesProduits({
   reglages,
   parDefaut,
   aujourdhui,
+  locationLibreEnLigne,
 }: {
   reglages: Reglages;
   parDefaut: Reglages;
   /** Aujourd'hui à Cotonou, pour borner les dates à programmer. */
   aujourdhui: string;
+  /** L'interrupteur de la location libre en ligne, le même que sur le tableau de bord. */
+  locationLibreEnLigne: boolean;
 }) {
   return (
     <div className="mt-8 grid gap-6">
+      <CarteLocationLibre
+        initial={reglages.locationLibre}
+        parDefaut={parDefaut.locationLibre}
+        ouverteEnLigne={locationLibreEnLigne}
+      />
       <CartePadel initial={reglages.padel} parDefaut={parDefaut.padel} aujourdhui={aujourdhui} />
     </div>
+  );
+}
+
+/* ------------------------------------------------------- Location libre */
+
+/** Le formulaire de la location libre, en texte comme les champs. Une case de prix vide : durée non proposée. */
+interface FormulaireLocation {
+  premierDepartSemaine: string;
+  premierDepartWeekend: string;
+  dernierDepart: string;
+  retourAuPlusTard: string;
+  cautionXof: string;
+  grille: Record<GammeVelo, Record<string, string>>;
+}
+
+function versFormulaireLocation(reglages: ReglagesLocationLibre): FormulaireLocation {
+  const grille = Object.fromEntries(
+    GAMMES.map((gamme) => [
+      gamme.code,
+      Object.fromEntries(
+        DUREES_LOCATION_LIBRE.map((heures) => {
+          const prix = reglages.grille[gamme.code].find((palier) => palier.heures === heures)?.prixXof;
+          return [String(heures), prix === undefined ? "" : String(prix)];
+        }),
+      ),
+    ]),
+  ) as Record<GammeVelo, Record<string, string>>;
+  return {
+    premierDepartSemaine: String(reglages.premierDepartSemaine),
+    premierDepartWeekend: String(reglages.premierDepartWeekend),
+    dernierDepart: String(reglages.dernierDepart),
+    retourAuPlusTard: String(reglages.retourAuPlusTard),
+    cautionXof: String(reglages.cautionXof),
+    grille,
+  };
+}
+
+function versReglagesLocation(formulaire: FormulaireLocation) {
+  const nombre = (texte: string) => (texte.trim() === "" ? Number.NaN : Number(texte.replace(/\s/g, "").replace(",", ".")));
+  return {
+    premierDepartSemaine: nombre(formulaire.premierDepartSemaine),
+    premierDepartWeekend: nombre(formulaire.premierDepartWeekend),
+    dernierDepart: nombre(formulaire.dernierDepart),
+    retourAuPlusTard: nombre(formulaire.retourAuPlusTard),
+    cautionXof: nombre(formulaire.cautionXof),
+    grille: Object.fromEntries(
+      GAMMES.map((gamme) => [
+        gamme.code,
+        DUREES_LOCATION_LIBRE.filter((heures) => formulaire.grille[gamme.code][String(heures)].trim() !== "").map(
+          (heures) => ({ heures, prixXof: nombre(formulaire.grille[gamme.code][String(heures)]) }),
+        ),
+      ]),
+    ),
+  };
+}
+
+function CarteLocationLibre({
+  initial,
+  parDefaut,
+  ouverteEnLigne,
+}: {
+  initial: ReglagesLocationLibre;
+  parDefaut: ReglagesLocationLibre;
+  ouverteEnLigne: boolean;
+}) {
+  const routeur = useRouter();
+  const [enCours, demarrerTransition] = useTransition();
+  const { prenom, setPrenom, retenir } = usePrenomRetenu();
+  const [reference, setReference] = useState(() => versFormulaireLocation(initial));
+  const [valeurs, setValeurs] = useState(() => versFormulaireLocation(initial));
+  const [envoi, setEnvoi] = useState(false);
+  const [bascule, setBascule] = useState(false);
+  const [erreur, setErreur] = useState<string | null>(null);
+  const [erreurs, setErreurs] = useState<Record<string, string>>({});
+  const [succes, setSucces] = useState(false);
+
+  const modifie = JSON.stringify(valeurs) !== JSON.stringify(reference);
+  const changer = (champ: Exclude<keyof FormulaireLocation, "grille">, valeur: string) => {
+    setValeurs((avant) => ({ ...avant, [champ]: valeur }));
+    setSucces(false);
+  };
+  const changerPrix = (gamme: GammeVelo, heures: number, valeur: string) => {
+    setValeurs((avant) => ({
+      ...avant,
+      grille: { ...avant.grille, [gamme]: { ...avant.grille[gamme], [String(heures)]: valeur } },
+    }));
+    setSucces(false);
+  };
+
+  // Ce que le site dira, tant que les heures et la caution se lisent.
+  const lu = versReglagesLocation(valeurs);
+  const lisible = [lu.premierDepartSemaine, lu.premierDepartWeekend, lu.dernierDepart, lu.retourAuPlusTard, lu.cautionXof].every(
+    Number.isFinite,
+  );
+  const erreurGrille = Object.entries(erreurs).find(([champ]) => champ.startsWith("grille"))?.[1];
+
+  // L'interrupteur, le même que sur le tableau de bord : un seul état.
+  const basculer = async () => {
+    const question = ouverteEnLigne
+      ? "Fermer la location libre en ligne ? Le site ne la proposera plus. Le comptoir pourra toujours la vendre."
+      : "Ouvrir la location libre en ligne ? Les clients pourront de nouveau la réserver sur le site.";
+    if (!window.confirm(`${question}\n\nSigné au journal : ${prenom.trim() || "admin"}.`)) return;
+    setBascule(true);
+    setErreur(null);
+    try {
+      const reponse = await fetch("/api/admin/ouverture", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "creneau",
+          code: CODE_LOCATION_LIBRE,
+          actif: !ouverteEnLigne,
+          ...(prenom.trim() ? { prenom: prenom.trim() } : {}),
+        }),
+      });
+      const donnees = await reponse.json().catch(() => ({}));
+      if (!reponse.ok) {
+        setErreur(donnees.erreur ?? "Le réglage n'a pas pu être enregistré.");
+        return;
+      }
+      retenir();
+      demarrerTransition(() => routeur.refresh());
+    } catch {
+      setErreur("Pas de réseau. Réessayez quand la connexion revient.");
+    } finally {
+      setBascule(false);
+    }
+  };
+
+  const enregistrer = async () => {
+    setEnvoi(true);
+    setErreur(null);
+    setErreurs({});
+    setSucces(false);
+    try {
+      const reponse = await fetch("/api/admin/reglages", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          produit: "locationLibre",
+          reglages: versReglagesLocation(valeurs),
+          ...(prenom.trim() ? { prenom: prenom.trim() } : {}),
+        }),
+      });
+      const donnees = await reponse.json().catch(() => ({}));
+      if (!reponse.ok) {
+        setErreur(donnees.erreur ?? "Le réglage n'a pas pu être enregistré.");
+        setErreurs(donnees.champs ?? {});
+        return;
+      }
+      const enregistres = versFormulaireLocation(donnees.reglages as ReglagesLocationLibre);
+      setReference(enregistres);
+      setValeurs(enregistres);
+      setSucces(true);
+      retenir();
+      demarrerTransition(() => routeur.refresh());
+    } catch {
+      setErreur("Pas de réseau. Réessayez quand la connexion revient.");
+    } finally {
+      setEnvoi(false);
+    }
+  };
+
+  return (
+    <section
+      id="reglages-location-libre"
+      aria-labelledby="titre-reglages-location-libre"
+      className="scroll-mt-24 rounded-[var(--radius-carte)] border border-noir-piste/8 bg-white p-6"
+    >
+      <div className="flex flex-wrap items-baseline justify-between gap-3">
+        <h2 id="titre-reglages-location-libre" className="text-[1.05rem] font-semibold">
+          Location libre
+        </h2>
+        <a href={`${site.url}/velos`} target="_blank" rel="noreferrer" className="lien-souligne text-[0.82rem] font-semibold text-orange-sourd">
+          Voir les gammes sur le site
+        </a>
+      </div>
+      <p className="mt-1 text-[0.82rem] leading-relaxed text-gris-cadre">
+        Le vélo à l&apos;heure, sans accompagnement. Les heures et les prix ci-dessous valent pour la
+        réservation en ligne&nbsp;; le comptoir vend aux mêmes prix, 125&nbsp;F de frais de paiement en moins.
+        Les réservations déjà prises gardent leur prix et leur caution.
+      </p>
+
+      {/* L'ouverture en ligne : le même interrupteur que sur le tableau de bord. */}
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-bouton)] border border-noir-piste/10 p-4">
+        <div>
+          <p className="text-[0.9rem] font-semibold">Ouverte en ligne</p>
+          <p className="mt-1 text-[0.78rem] leading-relaxed text-gris-cadre">
+            {ouverteEnLigne
+              ? "Ouverte : les clients la réservent sur le site. Le comptoir la vend aussi."
+              : "Fermée : le site ne la propose plus. Le comptoir la vend toujours, en espèces."}{" "}
+            Le même interrupteur que sur le tableau de bord.
+          </p>
+        </div>
+        <div className="flex items-center gap-3">
+          <span
+            className={`rounded-full px-2.5 py-1 text-[0.75rem] font-semibold ${
+              ouverteEnLigne ? "bg-vert-lagune/15 text-vert-lagune" : "bg-craie-ombre text-noir-piste"
+            }`}
+          >
+            {ouverteEnLigne ? "Ouverte" : "Fermée"}
+          </span>
+          <button
+            type="button"
+            onClick={() => void basculer()}
+            disabled={bascule || enCours}
+            className={`min-h-11 rounded-[var(--radius-bouton)] px-4 py-2 text-[0.82rem] font-semibold transition-opacity disabled:opacity-40 ${
+              ouverteEnLigne ? "border border-noir-piste/25 hover:bg-noir-piste/5" : "bg-orange-signal text-noir-piste hover:opacity-85"
+            }`}
+          >
+            {bascule ? "…" : ouverteEnLigne ? "Fermer" : "Ouvrir"}
+          </button>
+        </div>
+      </div>
+
+      <form
+        className="mt-5"
+        noValidate
+        onSubmit={(evenement) => {
+          evenement.preventDefault();
+          if (modifie && !envoi) void enregistrer();
+        }}
+      >
+        <fieldset disabled={envoi} className="m-0 min-w-0 border-0 p-0">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <Champ
+              id="libre-premier-semaine"
+              libelle="Premier départ en semaine (heure)"
+              valeur={valeurs.premierDepartSemaine}
+              onChange={(v) => changer("premierDepartSemaine", v)}
+              erreur={erreurs.premierDepartSemaine}
+              inputMode="numeric"
+              aide="Du lundi au vendredi : 8 pour 8 h."
+            />
+            <Champ
+              id="libre-premier-weekend"
+              libelle="Premier départ le samedi et le dimanche (heure)"
+              valeur={valeurs.premierDepartWeekend}
+              onChange={(v) => changer("premierDepartWeekend", v)}
+              erreur={erreurs.premierDepartWeekend}
+              inputMode="numeric"
+              aide="Une sortie en groupe réservée ce matin-là garde ses heures."
+            />
+            <Champ
+              id="libre-dernier"
+              libelle="Dernier départ (heure)"
+              valeur={valeurs.dernierDepart}
+              onChange={(v) => changer("dernierDepart", v)}
+              erreur={erreurs.dernierDepart}
+              inputMode="numeric"
+            />
+            <Champ
+              id="libre-retour"
+              libelle="Vélo rendu au plus tard (heure)"
+              valeur={valeurs.retourAuPlusTard}
+              onChange={(v) => changer("retourAuPlusTard", v)}
+              erreur={erreurs.retourAuPlusTard}
+              inputMode="numeric"
+              aide="Seuls les départs qui rentrent à temps sont proposés."
+            />
+            <Champ
+              id="libre-caution"
+              libelle="Caution par vélo (F CFA)"
+              valeur={valeurs.cautionXof}
+              onChange={(v) => changer("cautionXof", v)}
+              erreur={erreurs.cautionXof}
+              inputMode="numeric"
+              aide="En espèces au départ, rendue au retour du vélo."
+            />
+          </div>
+
+          {/* La grille des prix en ligne : une case vide, la durée n'est pas proposée dans cette gamme. */}
+          <div className="mt-6 rounded-[var(--radius-bouton)] border border-noir-piste/10 p-4">
+            <p className="text-[0.9rem] font-semibold">Prix en ligne, par gamme et par durée (F CFA)</p>
+            <p className="mt-1 text-[0.78rem] leading-relaxed text-gris-cadre">
+              Frais du paiement en ligne compris (125&nbsp;F). Une case vide&nbsp;: la durée n&apos;est pas
+              proposée dans cette gamme.
+            </p>
+            <div className="mt-3 overflow-x-auto">
+              <table className="w-full border-collapse text-left text-[0.85rem]">
+                <thead>
+                  <tr className="text-[0.75rem] uppercase tracking-[0.06em] text-gris-cadre">
+                    <th className="py-2 pr-2 font-semibold">Gamme</th>
+                    {DUREES_LOCATION_LIBRE.map((heures) => (
+                      <th key={heures} className="py-2 pr-2 font-semibold">
+                        {heures}&nbsp;h
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {GAMMES.map((gamme) => (
+                    <tr key={gamme.code} className="border-t border-noir-piste/10">
+                      <th scope="row" className="py-2 pr-2 font-semibold">
+                        {gamme.nom}
+                      </th>
+                      {DUREES_LOCATION_LIBRE.map((heures) => (
+                        <td key={heures} className="py-2 pr-2">
+                          <input
+                            aria-label={`${gamme.nom}, ${heures} h, prix en F CFA`}
+                            inputMode="numeric"
+                            value={valeurs.grille[gamme.code][String(heures)]}
+                            onChange={(evenement) => changerPrix(gamme.code, heures, evenement.target.value)}
+                            className="h-10 w-full min-w-[4.5rem] rounded-[var(--radius-bouton)] border border-noir-piste/20 bg-white px-2 text-[0.88rem] tabular-nums"
+                          />
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {erreurGrille && <p className="mt-2 text-[0.78rem] text-orange-sourd">{erreurGrille}</p>}
+          </div>
+
+          <div className="mt-5 max-w-xs">
+            <ChampPrenom
+              id="prenom-location-libre"
+              valeur={prenom}
+              onChange={setPrenom}
+              aide="Il signe le journal des réglages. Retenu sur ce téléphone."
+            />
+          </div>
+
+          <p className="mt-5 rounded-[var(--radius-bouton)] bg-craie px-4 py-3 text-[0.85rem] leading-relaxed">
+            <span className="font-semibold">Sur le site&nbsp;: </span>
+            {lisible ? (
+              <>
+                départs de {lu.premierDepartSemaine}&nbsp;h à {lu.dernierDepart}&nbsp;h en semaine, dès{" "}
+                {lu.premierDepartWeekend}&nbsp;h le samedi et le dimanche, vélo rendu à {lu.retourAuPlusTard}&nbsp;h au
+                plus tard. Caution de {formatXof(lu.cautionXof)} par vélo.
+              </>
+            ) : (
+              "complétez les champs pour voir ce que le site affichera."
+            )}
+          </p>
+
+          {erreur && (
+            <p
+              role="alert"
+              className="mt-4 rounded-[var(--radius-carte)] border-l-4 border-orange-signal bg-orange-signal/10 px-4 py-3 text-[0.86rem]"
+            >
+              {erreur}
+              {erreurs.general ? ` ${erreurs.general}` : ""}
+            </p>
+          )}
+          {succes && !modifie && (
+            <p role="status" className="mt-4 rounded-[var(--radius-carte)] bg-vert-lagune/12 px-4 py-3 text-[0.86rem] text-vert-lagune">
+              Enregistré&nbsp;: le site et le comptoir appliquent maintenant ces réglages.
+            </p>
+          )}
+
+          <div className="mt-5 flex flex-wrap items-center gap-3">
+            <button
+              type="submit"
+              disabled={!modifie || envoi || enCours}
+              className="min-h-11 rounded-[var(--radius-bouton)] bg-noir-piste px-5 py-2.5 text-[0.85rem] font-semibold text-craie transition-opacity hover:opacity-85 disabled:opacity-40"
+            >
+              {envoi ? "Enregistrement…" : "Enregistrer"}
+            </button>
+            {modifie && (
+              <button
+                type="button"
+                onClick={() => {
+                  setValeurs(reference);
+                  setErreurs({});
+                  setErreur(null);
+                }}
+                className="lien-souligne cible-elargie text-[0.82rem] font-semibold"
+              >
+                Annuler les changements
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setValeurs(versFormulaireLocation(parDefaut));
+                setSucces(false);
+              }}
+              className="lien-souligne cible-elargie text-[0.82rem] font-semibold text-gris-cadre"
+            >
+              Revenir aux valeurs de départ
+            </button>
+          </div>
+        </fieldset>
+      </form>
+    </section>
   );
 }
 

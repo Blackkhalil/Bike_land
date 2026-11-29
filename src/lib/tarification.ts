@@ -20,7 +20,6 @@
 import { optionsLocation } from "@/data/catalogue";
 import { sortieOctobreRoseDu, texteOffertOctobreRose } from "@/data/octobre-rose";
 import {
-  CAUTION_LOCATION_LIBRE_XOF,
   COCOS_ROAD_TRIP,
   FRAIS_PAIEMENT_EN_LIGNE_XOF,
   creneauDuJour,
@@ -131,9 +130,10 @@ export class TarifIntrouvableError extends Error {
 
 /**
  * Le devis d'une demande. `reglages` porte ce que l'exploitant règle dans
- * l'administration (le prix de Padel bike) : le serveur passe ceux qu'il a
- * lus en base, les formulaires ceux que la page a reçus du serveur. Sans
- * eux, les valeurs par défaut.
+ * l'administration (le prix de Padel bike, la grille et la caution de la
+ * location libre) : le serveur passe ceux qu'il a lus en base, les
+ * formulaires ceux que la page a reçus du serveur. Sans eux, les valeurs
+ * par défaut.
  */
 export function calculerDevis(parametres: ParametresDevis, reglages: ReglagesProduits = REGLAGES_PAR_DEFAUT): Devis {
   const { offre } = parametres;
@@ -218,14 +218,17 @@ export function calculerDevis(parametres: ParametresDevis, reglages: ReglagesPro
     });
   } else {
     dureeHeures = parametres.dureeHeures ?? 1;
-    const prix = prixLocationLibre(gamme, dureeHeures);
+    // La grille et la caution réglées dans l'administration : les prix en
+    // ligne, frais du paiement en ligne compris ; au comptoir, ces frais
+    // s'en retirent.
+    const prix = prixLocationLibre(gamme, dureeHeures, reglages.locationLibre.grille);
     // Une durée hors grille n'est pas arrondie en silence : elle est
     // refusée. Inventer un prix serait pire que de renvoyer une erreur.
     if (prix === null) throw new DureeNonTarifeeError(dureeHeures);
 
     // Un vélo par personne : le prix et la caution se comptent par vélo.
     sousTotalXof = (prix - fraisRetires) * nombrePersonnes;
-    cautionXof = CAUTION_LOCATION_LIBRE_XOF * nombrePersonnes;
+    cautionXof = reglages.locationLibre.cautionXof * nombrePersonnes;
     lignes.push({
       libelle:
         nombrePersonnes > 1

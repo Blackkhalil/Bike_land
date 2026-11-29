@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
-import { GRILLE_HORAIRE } from "@/data/offres";
 import { estDateISOValide } from "@/lib/dates";
 import { heuresDuJourEnLigne } from "@/lib/ouverture";
 
@@ -30,10 +29,11 @@ export async function POST(requete: Request) {
     return NextResponse.json({ erreur: "Requête invalide." }, { status: 400 });
   }
   const { date, gamme } = analyse.data;
-  const durees = GRILLE_HORAIRE[gamme ?? "CLASSIQUE"].map((palier) => palier.heures);
 
   try {
-    return NextResponse.json(await heuresDuJourEnLigne(date, durees));
+    // Les durées que la grille réglée propose pour la gamme (le Classique
+    // sans gamme dite).
+    return NextResponse.json(await heuresDuJourEnLigne(date, gamme ?? "CLASSIQUE"));
   } catch (erreur) {
     // La base n'a pas répondu : on ne prétend pas que des heures sont
     // libres. Le tunnel garde celles qu'il a, et le serveur tranche à l'envoi.

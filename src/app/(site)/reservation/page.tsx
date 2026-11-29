@@ -13,7 +13,6 @@ import {
   departsComplets,
   DUREE_ROAD_TRIP_HEURES,
   GAMMES,
-  GRILLE_HORAIRE,
   locationLibreEnLigne,
   MESSAGE_LOCATION_LIBRE_FERMEE,
   motifRoadTripGamme,
@@ -25,6 +24,7 @@ import type { CodeOffre } from "@/lib/types";
 import { depot } from "@/lib/db";
 import { aujourdhui, estDateISOValide } from "@/lib/dates";
 import { departsDeLaGamme, heuresDuJourEnLigne, lireOuverture, motifDeRefus } from "@/lib/ouverture";
+import { lireReglages } from "@/lib/reglages";
 import { formatDate } from "@/lib/format";
 import { offresGroupeEnVente } from "@/lib/offres-groupe/vitrine";
 import { lienWhatsApp, site } from "@/lib/site";
@@ -52,7 +52,7 @@ export default async function PageReservation({ searchParams }: { searchParams: 
   // refuse toute duree hors grille.
   const offre: CodeOffre = parametres.offre === "location-libre" ? "location-libre" : "road-trip";
   const heuresBrutes = Number(parametres.heures);
-  const dureeHeures = Number.isInteger(heuresBrutes) ? heuresBrutes : 2;
+  const dureeDemandee = Number.isInteger(heuresBrutes) ? heuresBrutes : 2;
   const personnesBrutes = Number(parametres.personnes);
   const nombrePersonnes =
     Number.isInteger(personnesBrutes) && personnesBrutes > 0 ? Math.min(personnesBrutes, 12) : 1;
@@ -78,21 +78,26 @@ export default async function PageReservation({ searchParams }: { searchParams: 
   // est un composant client, et y appeler `new Date()` donnerait une
   // valeur différente de celle du rendu serveur.
   const maintenant = new Date();
-  const ouverture = await lireOuverture();
+  const [ouverture, reglages] = await Promise.all([lireOuverture(), lireReglages()]);
   // La location libre en ligne, fermée depuis le tableau de bord : le
   // tunnel ne la propose plus, un lien vers elle mène à l'explication.
   const locationLibre = locationLibreEnLigne(ouverture);
 
+  const veloDuLien = !segmentGamme && slug ? await depot.trouverVeloParSlug(slug) : null;
+  const codeGamme = segmentGamme?.toUpperCase() ?? veloDuLien?.gamme;
+  const gamme = GAMMES.find((entree) => entree.code === codeGamme);
+  if (!gamme) redirect("/velos");
+
   // Les heures de location libre du jour, d'après les heures réglées et les
   // sorties en groupe déjà réservées (le week-end, dès 7 h tant qu'aucune
-  // n'est réservée ce matin-là). Le tunnel les reçoit, puis les redemande.
-  const heuresDuJour = await heuresDuJourEnLigne(
-    debut,
-    GRILLE_HORAIRE.CLASSIQUE.map((palier) => palier.heures),
-    maintenant,
-    ouverture,
-  );
+  // n'est réservée ce matin-là), pour les durées que la grille réglée
+  // propose dans la gamme. Le tunnel les reçoit, puis les redemande.
+  const heuresDuJour = await heuresDuJourEnLigne(debut, gamme.code, maintenant, ouverture);
   const departsPour = (heures: number) => heuresDuJour.parDuree[String(heures)] ?? [];
+  // La durée demandée, si la grille réglée la propose dans la gamme ; sinon
+  // la première qu'elle propose.
+  const dureesGamme = reglages.locationLibre.grille[gamme.code].map((palier) => palier.heures);
+  const dureeHeures = dureesGamme.includes(dureeDemandee) ? dureeDemandee : (dureesGamme[0] ?? dureeDemandee);
 
   // Heure de départ. Le road trip part au créneau encadré ; la location
   // libre accepte l'heure passée dans l'URL, à condition qu'elle soit
@@ -117,11 +122,6 @@ export default async function PageReservation({ searchParams }: { searchParams: 
     offre === "location-libre"
       ? motifDeRefus(ouverture, { offre, dateDebut: debut, dateFin: fin, heureDebut })
       : null;
-
-  const veloDuLien = !segmentGamme && slug ? await depot.trouverVeloParSlug(slug) : null;
-  const codeGamme = segmentGamme?.toUpperCase() ?? veloDuLien?.gamme;
-  const gamme = GAMMES.find((entree) => entree.code === codeGamme);
-  if (!gamme) redirect("/velos");
 
   const [points, parc, departs] = await Promise.all([
     depot.listerPointsDeRetrait(),
@@ -173,7 +173,7 @@ export default async function PageReservation({ searchParams }: { searchParams: 
         break;
       }
     }
-    const plusCourte = GRILLE_HORAIRE[gamme.code][0].heures;
+    const plusCourte = reglages.locationLibre.grille[gamme.code][0]?.heures ?? dureeHeures;
     if (!disponible && plusCourte < dureeHeures) {
       for (const heure of departsPour(plusCourte)) {
         if (await gammeLibreA(heure, plusCourte)) {
@@ -371,6 +371,7 @@ export default async function PageReservation({ searchParams }: { searchParams: 
             roadTripEnGroupe={enGroupe}
             heuresInitiales={heuresDuJour}
             locationLibre={locationLibre}
+            reglages={reglages}
           />
         </div>
       ) : (

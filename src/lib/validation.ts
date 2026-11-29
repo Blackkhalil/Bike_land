@@ -12,9 +12,9 @@ import { optionsLocation } from "@/data/catalogue";
 import { creneauOctobreRose, PLACES_MAX_PAR_INSCRIPTION, sortieOctobreRoseDu } from "@/data/octobre-rose";
 import {
   CRENEAUX_ROAD_TRIP,
+  DUREES_LOCATION_LIBRE,
   estSurCommande,
   FERMETURE_COMPTOIR_HEURE,
-  GRILLE_HORAIRE,
   OUVERTURE_COMPTOIR_HEURE,
   SORTIES_SUR_COMMANDE,
 } from "@/data/offres";
@@ -25,9 +25,10 @@ const dateISO = z
   .string()
   .refine(estDateISOValide, { message: "Date attendue au format AAAA-MM-JJ." });
 
-// Les durées publiées sont les mêmes d'une gamme à l'autre : seul le
-// prix change. On prend donc la grille Classique comme référence.
-const DUREES_TARIFEES = GRILLE_HORAIRE.CLASSIQUE.map((palier) => palier.heures);
+// Les durées que la grille peut proposer (de une à quatre heures). Les prix
+// de chaque gamme se règlent dans l'administration : le serveur vérifie
+// ensuite que la durée a un prix dans la gamme (`calculerDevis` refuse sinon).
+const DUREES_TARIFEES = DUREES_LOCATION_LIBRE;
 
 /**
  * Heure de départ, en heure pleine de la journée. Les heures proposées en

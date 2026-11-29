@@ -220,6 +220,18 @@ async function preparer(donnees: EntreeDevisComptoir): Promise<Preparation> {
     };
   }
 
+  // La grille et la caution de la location libre réglées dans
+  // l'administration : une durée sans prix dans la gamme ne se vend pas.
+  const reglages = await lireReglages();
+  if (
+    donnees.offre === "location-libre" &&
+    donnees.dureeHeures !== undefined &&
+    !reglages.locationLibre.grille[velo.gamme].some((palier) => palier.heures === donnees.dureeHeures)
+  ) {
+    const message = `Pas de prix pour ${donnees.dureeHeures} h en ${nomDeGamme(velo.gamme)} : choisissez une autre durée.`;
+    return { refus: NextResponse.json({ erreur: message, champs: { dureeHeures: message } }, { status: 422 }) };
+  }
+
   // Au prix de la plaquette : les espèces ne paient pas les frais du
   // paiement en ligne (cf. FRAIS_PAIEMENT_EN_LIGNE_XOF).
   const parametres = {
@@ -231,7 +243,7 @@ async function preparer(donnees: EntreeDevisComptoir): Promise<Preparation> {
     date: donnees.date,
     especes: true,
   };
-  const brut = calculerDevis(parametres);
+  const brut = calculerDevis(parametres, reglages);
 
   let devisFinal = brut;
   let refusCode: string | undefined;
@@ -239,10 +251,13 @@ async function preparer(donnees: EntreeDevisComptoir): Promise<Preparation> {
     const verification = await depot.verifierCodeParrainage(donnees.codeParrainage, brut.totalXof);
     if (!verification.valide) refusCode = MESSAGES_REFUS[verification.motif];
     else if (verification.remiseXof > 0) {
-      devisFinal = calculerDevis({
-        ...parametres,
-        remise: { code: verification.code.code, montantXof: verification.remiseXof },
-      });
+      devisFinal = calculerDevis(
+        {
+          ...parametres,
+          remise: { code: verification.code.code, montantXof: verification.remiseXof },
+        },
+        reglages,
+      );
     }
   }
 

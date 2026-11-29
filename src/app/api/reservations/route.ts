@@ -160,6 +160,13 @@ async function preparerReservation(corps: unknown): Promise<Preparation> {
   // heures. La transaction qui écrit relit ces sorties.
   const contexte = donnees.offre === "location-libre" ? await contexteLocationLibre(donnees.dateDebut) : null;
   if (contexte && donnees.dureeHeures !== undefined) {
+    // La durée doit avoir un prix dans la grille réglée pour la gamme : une
+    // page ouverte avant un changement de grille peut encore la proposer.
+    const gammeDemandee = donnees.veloId ? (await depot.trouverVeloParId(donnees.veloId))?.gamme : donnees.gamme;
+    if (gammeDemandee && !contexte.reglages.grille[gammeDemandee].some((palier) => palier.heures === donnees.dureeHeures)) {
+      const message = "Cette durée n'est plus proposée pour cette gamme. Choisissez une autre durée.";
+      return { refus: NextResponse.json({ erreur: message, champs: { dureeHeures: message } }, { status: 422 }) };
+    }
     const horsHeures = motifBornesLocation(donnees.dateDebut, donnees.heureDebut, donnees.dureeHeures, contexte.horaires);
     if (horsHeures) {
       return {

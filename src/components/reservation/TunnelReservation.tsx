@@ -15,14 +15,15 @@ import {
   departDejaPasse,
   DUREE_ROAD_TRIP_HEURES as dureeRoadTrip,
   EXIGENCES,
+  exigencesLocationLibre,
   EXPIRATION_PANIER_MINUTES,
   formatHeure,
   GAMMES,
-  GRILLE_HORAIRE,
   OFFRES,
   noteDepartsHorsGamme,
   personnesMinRoadTrip,
   plagesEnClair,
+  prixEntreeLocation,
   prixRoadTripDu,
   roadTripPossible,
   sortieEncadreeDe,
@@ -40,6 +41,7 @@ import { oublierDemande, retenirDemande } from "@/lib/demande-en-attente";
 import { RepriseDemande } from "./RepriseDemande";
 import { SuiviPaiementMomo } from "./SuiviPaiementMomo";
 import { calculerDevis } from "@/lib/tarification";
+import { REGLAGES_PAR_DEFAUT, type ReglagesProduits } from "@/data/reglages";
 import type {
   CodeOffre,
   MoyenPaiement,
@@ -136,6 +138,12 @@ interface Props {
    * de bord, la formule n'est pas proposée : seul le road trip reste.
    */
   locationLibre?: boolean;
+  /**
+   * Les réglages des produits, lus par le serveur : la grille et la caution
+   * de la location libre. Le devis affiché les suit ; le serveur recalcule
+   * tout à l'envoi.
+   */
+  reglages?: ReglagesProduits;
 }
 
 export function TunnelReservation({
@@ -156,8 +164,12 @@ export function TunnelReservation({
   roadTripEnGroupe = false,
   heuresInitiales,
   locationLibre = true,
+  reglages = REGLAGES_PAR_DEFAUT,
 }: Props) {
   const routeur = useRouter();
+  // La location libre réglée dans l'administration : la grille de la gamme et la caution.
+  const locationReglee = reglages.locationLibre;
+  const grilleGamme = locationReglee.grille[gamme];
   const [etape, setEtape] = useState<Etape>(1);
 
   // La sortie encadrée que la gamme réserve en ligne : le road trip du
@@ -413,29 +425,40 @@ export function TunnelReservation({
 
   // Les devis se calculent à chaque rendu : c'est une fonction pure et
   // légère, et le compilateur de React s'occupe de la mémoïsation.
-  const devis = calculerDevis({
-    offre,
-    // La gamme choisie fixe le tarif. Le serveur recalcule tout avant
-    // d'encaisser : ce qui est affiché ici n'engage rien.
-    gamme,
-    // Le jour aussi, en road trip : Gbashi bike, le dimanche, a son prix.
-    date: dateDuPrix,
-    nombrePersonnes: nombreEffectif,
-    dureeHeures: offre === "location-libre" ? dureeHeures : undefined,
-    options: optionsChoisies.map((code) => ({ code, quantite: 1 })),
-    remise: remise ?? undefined,
-  });
+  // La durée tarifée : celle choisie si la grille réglée la propose dans la
+  // gamme, sinon sa première durée (un réglage changé entre-temps).
+  const dureeTarifee = grilleGamme.some((palier) => palier.heures === dureeHeures)
+    ? dureeHeures
+    : (grilleGamme[0]?.heures ?? dureeHeures);
+  const devis = calculerDevis(
+    {
+      offre,
+      // La gamme choisie fixe le tarif. Le serveur recalcule tout avant
+      // d'encaisser : ce qui est affiché ici n'engage rien.
+      gamme,
+      // Le jour aussi, en road trip : Gbashi bike, le dimanche, a son prix.
+      date: dateDuPrix,
+      nombrePersonnes: nombreEffectif,
+      dureeHeures: offre === "location-libre" ? dureeTarifee : undefined,
+      options: optionsChoisies.map((code) => ({ code, quantite: 1 })),
+      remise: remise ?? undefined,
+    },
+    reglages,
+  );
 
   // Le montant avant remise : c'est sur lui que le code s'applique, et
   // c'est donc lui qu'on envoie vérifier.
-  const devisSansRemise = calculerDevis({
-    offre,
-    gamme,
-    date: dateDuPrix,
-    nombrePersonnes: nombreEffectif,
-    dureeHeures: offre === "location-libre" ? dureeHeures : undefined,
-    options: optionsChoisies.map((code) => ({ code, quantite: 1 })),
-  });
+  const devisSansRemise = calculerDevis(
+    {
+      offre,
+      gamme,
+      date: dateDuPrix,
+      nombrePersonnes: nombreEffectif,
+      dureeHeures: offre === "location-libre" ? dureeTarifee : undefined,
+      options: optionsChoisies.map((code) => ({ code, quantite: 1 })),
+    },
+    reglages,
+  );
 
   /**
    * Change de formule, et remet jour et heure en accord avec elle.
@@ -506,7 +529,7 @@ export function TunnelReservation({
           gamme,
           offre,
           nombrePersonnes: nombreEffectif,
-          dureeHeures: offre === "location-libre" ? dureeHeures : undefined,
+          dureeHeures: offre === "location-libre" ? dureeTarifee : undefined,
           dateDebut,
           dateFin,
           heureDebut: heureRetenue,
@@ -775,7 +798,7 @@ export function TunnelReservation({
                               : sortie && sortie.avantPrix === "dès"
                                 ? `dès ${formatXof(sortie.prixMinimum)} / pers.`
                                 : `${formatXof(sortie?.prixMinimum ?? 0)} / pers.`
-                            : `dès ${formatXof(GRILLE_HORAIRE[gamme][0].prixXof)}`}
+                            : `dès ${formatXof(prixEntreeLocation(gamme, locationReglee.grille))}`}
                         </span>
                       </span>
                       <span className="mt-2 text-[0.85rem] leading-relaxed text-gris-cadre">
@@ -800,7 +823,7 @@ export function TunnelReservation({
                   Combien de temps ?
                 </legend>
                 <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  {GRILLE_HORAIRE[gamme].map((palier) => {
+                  {grilleGamme.map((palier) => {
                     const actif = dureeHeures === palier.heures;
                     return (
                       <button
@@ -1030,7 +1053,8 @@ export function TunnelReservation({
                       .filter((c) => c.date === dateDebut && c.heureDebut === heureDebut && c.consigne)
                       .map((c) => c.consigne as string)
                   : []),
-                ...EXIGENCES[offre],
+                // La caution réglée dans l'administration, en location libre.
+                ...(offre === "location-libre" ? exigencesLocationLibre(locationReglee.cautionXof) : EXIGENCES[offre]),
               ].map((exigence) => (
                 <li key={exigence} className="flex gap-2.5">
                   <span aria-hidden="true" className="text-orange-signal">
