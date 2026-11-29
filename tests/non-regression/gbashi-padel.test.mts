@@ -47,14 +47,29 @@ verifier("road trip du samedi inchangé : Premium 3 125, Prestige 3 625", offres
 
 console.log("\n— Le dimanche matin : le road trip, comme le samedi");
 verifier("les deux départs se réservent en ligne", offres.CRENEAUX_ROAD_TRIP.map((c: { code: string; enLigne: boolean }) => [c.code, c.enLigne]), [["samedi-matin", true], ["dimanche-matin", true]]);
-verifier("ouverture par défaut : samedi et dimanche", [...offres.OUVERTURE_PAR_DEFAUT.creneauxActifs], ["samedi-matin", "dimanche-matin"]);
+verifier(
+  "ouverture par défaut : samedi et dimanche, et la location libre en ligne",
+  [...offres.OUVERTURE_PAR_DEFAUT.creneauxActifs],
+  ["samedi-matin", "dimanche-matin", "location-libre-en-ligne"],
+);
 await depot.reglerCreneau("dimanche-matin", true);
 const ouverture = await lireOuverture();
 verifier("réglage en base « dimanche ouvert » (comme en production) : ouvert", ouverture.creneauxActifs.has("dimanche-matin"), true);
 verifier("un dimanche : accepté par le serveur", motifDeRefus(ouverture, { offre: "road-trip", dateDebut: dimanche, dateFin: dimanche, heureDebut: 8 }), null);
 verifier("un samedi : accepté", motifDeRefus(ouverture, { offre: "road-trip", dateDebut: samedi, dateFin: samedi, heureDebut: 8 }), null);
 verifier("location libre le dimanche à 14 h : acceptée", motifDeRefus(ouverture, { offre: "location-libre", dateDebut: dimanche, dateFin: dimanche, heureDebut: 14, dureeHeures: 2 }), null);
-verifier("location libre le dimanche à 9 h : refusée, c'est l'heure du road trip", espaces(motifDeRefus(ouverture, { offre: "location-libre", dateDebut: dimanche, dateFin: dimanche, heureDebut: 9, dureeHeures: 1 })), "Le dimanche, de 8 h à 11 h, c'est l'heure du road trip : la location libre ne peut pas empiéter sur ces heures.");
+// Depuis le 29 novembre 2026, le matin du week-end n'est pris que par une
+// sortie réservée ce jour-là.
+verifier("location libre le dimanche à 9 h, aucune sortie réservée : acceptée", motifDeRefus(ouverture, { offre: "location-libre", dateDebut: dimanche, dateFin: dimanche, heureDebut: 9, dureeHeures: 1 }), null);
+verifier(
+  "location libre le dimanche à 9 h, un road trip réservé de 8 h à 11 h : refusée",
+  espaces(
+    motifDeRefus(ouverture, { offre: "location-libre", dateDebut: dimanche, dateFin: dimanche, heureDebut: 9, dureeHeures: 1 }, [
+      { offre: "road-trip", debutMinute: 480, finMinute: 660 },
+    ]),
+  ),
+  "Ce jour-là, de 8 h à 11 h, nos vélos partent en sortie avec un groupe : la location libre ne peut pas empiéter sur ces heures. Choisissez un départ avant ou après.",
+);
 const { nomDuRoadTrip } = await charger("src/lib/format.ts");
 verifier("un dimanche jusqu'au 8 novembre garde le nom Gbashi bike", [nomDuRoadTrip({ dateDebut: "2026-11-08", heureDebut: 8 }), nomDuRoadTrip({ dateDebut: "2026-10-25", heureDebut: 8 })], ["Gbashi bike", "Gbashi bike"]);
 verifier("un dimanche à partir du 15 novembre : « Road trip »", nomDuRoadTrip({ dateDebut: "2026-11-15", heureDebut: 8 }), "Road trip");

@@ -37,8 +37,13 @@ let jeudi = ajouterJours(aujourdhui(), 2);
 while (new Date(`${jeudi}T12:00:00Z`).getUTCDay() !== 4) jeudi = ajouterJours(jeudi, 1);
 const classiquesLibres = async (jour: string, h: number) =>
   ((await depot.velosLibres(jour, h, h + 2)) as { gamme: string }[]).filter((v) => v.gamme === "CLASSIQUE").length;
+// Ni pendant une sortie en groupe réservée ce jour-là (l'historique de
+// démonstration en place aussi en semaine) : elle prend ses heures à la
+// location libre en ligne.
+const sorties = (await depot.sortiesDuJour(jeudi)) as { debutMinute: number; finMinute: number }[];
+const pendantUneSortie = (h: number) => sorties.some((s) => h * 60 < s.finMinute && (h + 2) * 60 > s.debutMinute);
 let heure = 9;
-while (heure <= 18 && (await classiquesLibres(jeudi, heure)) < 3) heure += 1;
+while (heure <= 18 && ((await classiquesLibres(jeudi, heure)) < 3 || pendantUneSortie(heure))) heure += 1;
 console.log(`     jeudi ${jeudi}, ${heure} h : ${await classiquesLibres(jeudi, heure)} Classique libres`);
 
 const client = { prenom: "Koffi", nom: "Attente", email: "Koffi.Attente@example.com", telephone: "+229 01 97 00 55 01" };
