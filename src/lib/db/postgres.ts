@@ -26,7 +26,7 @@ import type {
 import type { PreuveReduction as LignePreuve } from "@prisma/client";
 import { LIMITE_PREUVES_MAX, limitePreuves, motifDecisionPreuve, PREFIXE_FICHIER_EN_BASE } from "./contrat";
 
-import { aujourdhui, nombreDeJours, versISO, type DateISO } from "../dates";
+import { aujourdhui, listerJours, nombreDeJours, versISO, type DateISO } from "../dates";
 import {
   compterParGamme,
   detailsVenteModifiee,
@@ -41,9 +41,7 @@ import {
   estOffreGroupe,
   estSurCommande,
   EXPIRATION_PANIER_MINUTES,
-  FERMETURE_HEURE,
   motifSortieReservee,
-  OUVERTURE_HEURE,
   panierExpire,
   SORTIES_QUI_BLOQUENT_LA_LOCATION,
   SORTIES_SUR_COMMANDE,
@@ -104,6 +102,7 @@ import {
   detailsReservationGroupe,
   detailsReservationGroupePayee,
   estDateISO,
+  expirationDuPanier,
   creneauOctobreRoseDemande,
   HoraireIndisponibleError,
   journeeIndisponible,
@@ -126,6 +125,7 @@ import {
   reservationRetenue,
   reservationsToucheesParmi,
   RETARD_MAX_MINUTES,
+  sortiePriseApresExpiration,
   velosDeLaGamme,
   velosLibresDeLaGamme,
   resteUneHeureLibre,
@@ -140,6 +140,7 @@ import {
   type ResultatEffacementDemandes,
   type ResultatReservation,
   type ResultatRetard,
+  type SortieDatee,
 } from "./contrat";
 
 /** L'offre telle que la base la range, et telle que le domaine la nomme. */
@@ -484,15 +485,21 @@ function bookingBloquant(): Prisma.BookingWhereInput {
  * location libre en ligne, la règle de `sortieQuiBloque` écrite pour la
  * base : road trip, Road trip en groupe, Gbashi bike ou Gbashi Bike sur
  * réservation, confirmées, en cours, ou en attente d'un paiement qui n'a pas
- * expiré.
+ * expiré. `creeesApres` : seulement celles réservées après cet instant (le
+ * paiement tardif d'une location libre, `sortiePriseApresExpiration`).
  */
-function sortiesQuiBloquentEnBase(date: DateISO): Prisma.BookingWhereInput {
-  const jour = new Date(`${date}T00:00:00Z`);
+function sortiesQuiBloquentEnBase(date: DateISO, creeesApres?: Date): Prisma.BookingWhereInput {
+  return sortiesQuiBloquentEntre(date, date, creeesApres);
+}
+
+/** La même règle, entre deux jours compris : les sorties qui touchent l'un d'eux. */
+function sortiesQuiBloquentEntre(debut: DateISO, fin: DateISO, creeesApres?: Date): Prisma.BookingWhereInput {
   const limite = new Date(Date.now() - EXPIRATION_PANIER_MINUTES * 60_000);
   return {
     offer: { in: SORTIES_QUI_BLOQUENT_LA_LOCATION.map((offre) => OFFRE_EN_BASE[offre]) },
-    startDate: { lte: jour },
-    endDate: { gte: jour },
+    startDate: { lte: new Date(`${fin}T00:00:00Z`) },
+    endDate: { gte: new Date(`${debut}T00:00:00Z`) },
+    ...(creeesApres ? { createdAt: { gt: creeesApres } } : {}),
     OR: [
       { status: { in: ["CONFIRMEE", "EN_COURS"] } },
       { status: "EN_ATTENTE_PAIEMENT", createdAt: { gte: limite } },
@@ -789,16 +796,11 @@ const depotDirect: Depot = {
       prisParVelo.set(jour.bikeId, [...(prisParVelo.get(jour.bikeId) ?? []), journeeIndisponible(versISO(jour.date))]);
     }
 
+    // Les heures de la location libre en ligne réglées dans l'administration :
+    // le premier départ du jour (plus tôt le week-end), le dernier, le retour.
+    const { locationLibre: horaires } = await lireReglagesAvec(lireParametre);
     return bikes
-      .filter((bike) =>
-        resteUneHeureLibre(
-          prisParVelo.get(bike.id) ?? [],
-          filtre.dateDebut!,
-          filtre.dateFin!,
-          OUVERTURE_HEURE,
-          FERMETURE_HEURE,
-        ),
-      )
+      .filter((bike) => resteUneHeureLibre(prisParVelo.get(bike.id) ?? [], filtre.dateDebut!, filtre.dateFin!, horaires))
       .map(versVelo);
   },
 
@@ -1889,6 +1891,9 @@ const depotDirect: Depot = {
               status: true,
               createdAt: true,
               offer: true,
+              startDate: true,
+              startHour: true,
+              endHour: true,
               items: {
                 select: {
                   id: true,
@@ -1915,6 +1920,26 @@ const depotDirect: Depot = {
             existante.status === "EN_ATTENTE_PAIEMENT" &&
             panierExpire(existante.createdAt.toISOString())
           ) {
+            // Une location libre payée en retard : une sortie en groupe
+            // réservée depuis l'expiration de son panier a pris ses heures,
+            // même avec d'autres vélos. Relu ici, dans la transaction qui
+            // confirme : rien n'est confirmé, le paiement est à rembourser.
+            if (existante.offer === OFFRE_EN_BASE["location-libre"]) {
+              const sortiesDepuis = (
+                await tx.booking.findMany({
+                  where: sortiesQuiBloquentEnBase(
+                    versISO(existante.startDate),
+                    new Date(expirationDuPanier(existante.createdAt.toISOString())),
+                  ),
+                  select: selectionSortie,
+                })
+              ).map(versSortieReservee);
+              const priseParUneSortie = sortiePriseApresExpiration(
+                { offre: "location-libre", heureDebut: existante.startHour, heureFin: existante.endHour },
+                sortiesDepuis,
+              );
+              if (priseParUneSortie) throw new ConflitDisponibiliteError(priseParUneSortie);
+            }
             // Une offre de groupe porte ses minutes : ses vélos repris
             // entre-temps se remplacent par d'autres libres sur tout le
             // créneau, relus ici même (décision 6). Plus assez de vélos :
@@ -3071,15 +3096,36 @@ const depotDirect: Depot = {
     };
   },
 
-  async sortiesDuJour(date) {
+  async sortiesDuJour(date, creeesApres) {
     if (!estDateISO(date)) throw new Error("Date attendue au format AAAA-MM-JJ.");
     const lignes = await client().booking.findMany({
-      where: sortiesQuiBloquentEnBase(date),
+      where: sortiesQuiBloquentEnBase(date, creeesApres ? new Date(creeesApres) : undefined),
       select: selectionSortie,
     });
     return lignes
       .map(versSortieReservee)
       .sort((a, b) => a.debutMinute - b.debutMinute || a.finMinute - b.finMinute);
+  },
+
+  async sortiesEntre(debut, fin) {
+    if (!estDateISO(debut) || !estDateISO(fin)) throw new Error("Date attendue au format AAAA-MM-JJ.");
+    const lignes = await avecRepriseConnexion(() =>
+      client().booking.findMany({
+        where: sortiesQuiBloquentEntre(debut, fin),
+        select: { ...selectionSortie, startDate: true, endDate: true },
+      }),
+    );
+    // Une sortie sur plusieurs jours prend ses heures chacun d'eux, comme
+    // `sortiesReserveesEntre` en démonstration.
+    const resultat: SortieDatee[] = [];
+    for (const ligne of lignes) {
+      const premier = versISO(ligne.startDate) < debut ? debut : versISO(ligne.startDate);
+      const dernier = versISO(ligne.endDate) > fin ? fin : versISO(ligne.endDate);
+      for (const date of listerJours(premier, dernier)) resultat.push({ date, ...versSortieReservee(ligne) });
+    }
+    return resultat.sort((a, b) =>
+      a.date !== b.date ? (a.date < b.date ? -1 : 1) : a.debutMinute - b.debutMinute || a.finMinute - b.finMinute,
+    );
   },
 
   /**

@@ -18,9 +18,7 @@ import {
   estOffreGroupe,
   estSurCommande,
   EXPIRATION_PANIER_MINUTES,
-  FERMETURE_HEURE,
   motifSortieReservee,
-  OUVERTURE_HEURE,
   panierExpire,
   SORTIES_SUR_COMMANDE,
 } from "@/data/offres";
@@ -82,6 +80,7 @@ import {
   detailsReservationGroupe,
   detailsReservationGroupePayee,
   estDateISO,
+  expirationDuPanier,
   HoraireIndisponibleError,
   journeeIndisponible,
   limiteJournal,
@@ -103,6 +102,8 @@ import {
   reservationsToucheesParmi,
   resteUneHeureLibre,
   RETARD_MAX_MINUTES,
+  sortiePriseApresExpiration,
+  sortiesReserveesEntre,
   sortiesReserveesParmi,
   velosDeLaGamme,
   velosLibresDeLaGamme,
@@ -423,20 +424,16 @@ export const depotDemo: Depot = {
     if (filtre?.dateDebut && filtre?.dateFin) {
       // « Ce vélo a-t-il encore de la place ce jour-là », et non « est-il
       // intégralement libre » : une sortie du matin laisse l'après-midi.
+      // Les heures comptées sont celles réglées, comme en base.
+      const { locationLibre: horaires } = await lireReglagesAvec(
+        async (cleReglage) => etat().parametresAdmin.get(cleReglage) ?? null,
+      );
       const libres = new Set<string>();
       for (const velo of resultat) {
         // Un vélo à l'atelier ne se propose pas, quelle que soit la date.
         if (velo.statut === "MAINTENANCE") continue;
         const pris = await this.periodesIndisponibles(velo.id);
-        if (
-          resteUneHeureLibre(
-            pris,
-            filtre.dateDebut,
-            filtre.dateFin,
-            OUVERTURE_HEURE,
-            FERMETURE_HEURE,
-          )
-        ) {
+        if (resteUneHeureLibre(pris, filtre.dateDebut, filtre.dateFin, horaires)) {
           libres.add(velo.id);
         }
       }
@@ -1082,6 +1079,14 @@ export const depotDemo: Depot = {
     // Même contrôle qu'en base : un panier expiré ne bloquait plus le vélo,
     // quelqu'un a pu le reprendre. Fait sans attente avant l'écriture.
     if (panierExpire(reservation.creeLe)) {
+      // Une location libre payée en retard : une sortie en groupe réservée
+      // depuis l'expiration de son panier a pris ses heures, même avec
+      // d'autres vélos. Rien n'est confirmé, le paiement est à rembourser.
+      const priseParUneSortie = sortiePriseApresExpiration(
+        reservation,
+        sortiesReserveesParmi(etat().reservations, reservation.dateDebut, Date.now(), expirationDuPanier(reservation.creeLe)),
+      );
+      if (priseParUneSortie) throw new ConflitDisponibiliteError(priseParUneSortie);
       const creneau = {
         debut: reservation.dateDebut,
         fin: reservation.dateFin,
@@ -1844,9 +1849,14 @@ export const depotDemo: Depot = {
     });
   },
 
-  async sortiesDuJour(date) {
+  async sortiesDuJour(date, creeesApres) {
     if (!estDateISO(date)) throw new Error("Date attendue au format AAAA-MM-JJ.");
-    return copie(sortiesReserveesParmi(etat().reservations, date));
+    return copie(sortiesReserveesParmi(etat().reservations, date, Date.now(), creeesApres));
+  },
+
+  async sortiesEntre(debut, fin) {
+    if (!estDateISO(debut) || !estDateISO(fin)) throw new Error("Date attendue au format AAAA-MM-JJ.");
+    return copie(sortiesReserveesEntre(etat().reservations, debut, fin));
   },
 
   async creerReservationGroupe(demande) {
