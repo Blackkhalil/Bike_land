@@ -949,6 +949,19 @@ export function motifHoraireLocation(
 }
 
 /**
+ * Ces heures tombent-elles, ce jour-là, sur un départ du calendrier (le road
+ * trip du week-end) ou sur une sortie Octobre rose ? Pour une sortie qui ne
+ * doit pas croiser ces départs, réservés ou non (Padel bike) : sa règle n'a
+ * pas changé avec celle de la location libre.
+ */
+export function croiseUnDepartDuCalendrier(date: string, heureDebut: number, dureeHeures: number): boolean {
+  const heureFin = heureDebut + dureeHeures;
+  const roadTrip = roadTripsDuJour(date).some((creneau) => heureDebut < creneau.heureFin && heureFin > creneau.heureDebut);
+  // L'instant zéro : seule la sortie Octobre rose compte ici.
+  return roadTrip || motifHoraireLocation(date, heureDebut, dureeHeures, 0) !== null;
+}
+
+/**
  * Ce départ est-il déjà passé, à l'heure du Bénin ? Le jour même, l'heure
  * qui a commencé l'est aussi. Le tunnel s'en sert pour retirer, minute après
  * minute, les heures que le serveur lui a données.

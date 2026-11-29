@@ -16,7 +16,10 @@ import {
   DUREE_ROAD_TRIP_HEURES,
   GRILLE_HORAIRE,
   heuresDepartPossibles,
+  HORAIRES_LOCATION_LIBRE_PAR_DEFAUT,
+  OUVERTURE_HEURE,
   roadTripPossible,
+  roadTripsDuJour,
 } from "@/data/offres";
 import { creneauxSeChevauchent, type CreneauOccupe } from "./contrat";
 import { calculerDevis } from "../tarification";
@@ -426,6 +429,16 @@ export const aujourdHuiDemo = (): DateISO => versISO(new Date());
  * déjà passée aujourd'hui » ne doit pas vider l'historique d'aujourd'hui.
  */
 function tirerHeureDepart(hasard: () => number, dureeHeures: number, date: DateISO): number {
-  const possibles = heuresDepartPossibles(dureeHeures, date, 0);
+  // L'historique garde les heures d'avant le 29 novembre 2026 : dès 8 h, et
+  // le week-end, rien pendant le road trip du calendrier. La démonstration
+  // et les tests qui s'appuient sur elle retrouvent ainsi les mêmes données.
+  const possibles = heuresDepartPossibles(dureeHeures, date, 0, {
+    horaires: { ...HORAIRES_LOCATION_LIBRE_PAR_DEFAUT, premierDepartWeekend: OUVERTURE_HEURE },
+    sorties: roadTripsDuJour(date).map((creneau) => ({
+      offre: "road-trip" as const,
+      debutMinute: creneau.heureDebut * 60,
+      finMinute: creneau.heureFin * 60,
+    })),
+  });
   return possibles[Math.floor(hasard() * possibles.length)] ?? possibles[0];
 }
