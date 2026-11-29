@@ -3,12 +3,15 @@ import Link from "next/link";
 import { Section, TitreSection } from "@/components/ui";
 import {
   COCOS_ROAD_TRIP,
+  DUREES_LOCATION_LIBRE,
   GAMME_LA_PLUS_PRISE,
   GAMMES,
   GRILLE_HORAIRE,
   MESSAGE_LOCATION_LIBRE_FERMEE,
+  prixEntreeLocation,
   sortieEncadreeDe,
   velosEnEtatDe,
+  type GammeVelo,
 } from "@/data/offres";
 import { formatNombre, formatXof } from "@/lib/format";
 import type { Velo } from "@/lib/types";
@@ -45,6 +48,7 @@ export function LesGammes({
   velos,
   offresGroupe = false,
   locationLibre = true,
+  grille = GRILLE_HORAIRE,
 }: {
   velos: Velo[];
   offresGroupe?: boolean;
@@ -54,8 +58,23 @@ export function LesGammes({
    * mène plus à sa réservation.
    */
   locationLibre?: boolean;
+  /** La grille réglée dans l'administration (Réglages des produits). */
+  grille?: Record<GammeVelo, readonly { heures: number; prixXof: number }[]>;
 }) {
-  const durees = GRILLE_HORAIRE.CLASSIQUE.map((palier) => palier.heures);
+  // Les durées qu'au moins une gamme propose, dans l'ordre.
+  const durees = DUREES_LOCATION_LIBRE.filter((heures) =>
+    GAMMES.some((gamme) => grille[gamme.code].some((palier) => palier.heures === heures)),
+  );
+  // La plus longue durée revient-elle, dans chaque gamme, le moins cher à l'heure ?
+  const forfaitLePlusAvantageux = GAMMES.every((gamme) => {
+    const paliers = grille[gamme.code];
+    const dernier = paliers[paliers.length - 1];
+    return (
+      dernier !== undefined &&
+      dernier.heures === durees[durees.length - 1] &&
+      paliers.every((palier) => dernier.prixXof / dernier.heures <= palier.prixXof / palier.heures)
+    );
+  });
 
   return (
     <Section fond="craie" className="py-20 sm:py-28">
@@ -115,7 +134,7 @@ export function LesGammes({
               {locationLibre && (
                 <>
                   <p className="mt-6 font-display text-[2.4rem] font-extrabold leading-none tabular-nums text-orange-sourd">
-                    {formatXof(GRILLE_HORAIRE[gamme.code][0].prixXof)}
+                    {formatXof(prixEntreeLocation(gamme.code, grille))}
                   </p>
                   <p className="mt-1 text-[0.82rem] text-gris-cadre">l&apos;heure, frais compris</p>
                 </>
@@ -207,15 +226,24 @@ export function LesGammes({
             {GAMMES.map((gamme) => (
               <tr key={gamme.code} className="border-b border-noir-piste/10">
                 <td className="py-3 pr-2 font-semibold sm:pr-4">{gamme.nom}</td>
-                {GRILLE_HORAIRE[gamme.code].map((palier) => (
-                  <td key={palier.heures} className="py-3 pr-2 text-right tabular-nums sm:pr-4">
-                    {/* L'unité est dite une fois dans la légende sur
-                        téléphone : répétée dans chaque case, elle faisait
-                        déborder le tableau et cachait les 3 h et 4 h. */}
-                    <span className="sm:hidden">{formatNombre(palier.prixXof)}</span>
-                    <span className="hidden sm:inline">{formatXof(palier.prixXof)}</span>
-                  </td>
-                ))}
+                {durees.map((heures) => {
+                  const prix = grille[gamme.code].find((palier) => palier.heures === heures)?.prixXof;
+                  return (
+                    <td key={heures} className="py-3 pr-2 text-right tabular-nums sm:pr-4">
+                      {/* L'unité est dite une fois dans la légende sur
+                          téléphone : répétée dans chaque case, elle faisait
+                          déborder le tableau et cachait les 3 h et 4 h. */}
+                      {prix === undefined ? (
+                        <span className="text-gris-cadre">–</span>
+                      ) : (
+                        <>
+                          <span className="sm:hidden">{formatNombre(prix)}</span>
+                          <span className="hidden sm:inline">{formatXof(prix)}</span>
+                        </>
+                      )}
+                    </td>
+                  );
+                })}
               </tr>
             ))}
           </tbody>
@@ -223,7 +251,8 @@ export function LesGammes({
       </div>
 
       <p className="mt-5 text-[0.84rem] leading-relaxed text-gris-cadre">
-        Le forfait de {durees[durees.length - 1]} heures est le plus avantageux de chaque ligne.
+        {/* Dit seulement quand la grille réglée le rend vrai pour chaque gamme. */}
+        {forfaitLePlusAvantageux && `Le forfait de ${durees[durees.length - 1]} heures est le plus avantageux de chaque ligne. `}
         La location libre demande une caution, rendue à la restitution du vélo ; le road trip
         n&apos;en demande aucune, la sortie étant encadrée.
       </p>

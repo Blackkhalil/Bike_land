@@ -4,6 +4,7 @@ import {
   PRIX_GBASHI_BIKE_XOF,
   PRIX_ROAD_TRIP_XOF,
   sortieEncadreeDe,
+  type GammeVelo,
 } from "@/data/offres";
 import { formatXof } from "@/lib/format";
 import type { EtatSortieOctobreRose } from "@/lib/ouverture";
@@ -42,10 +43,13 @@ export function adresseComplete(chemin: string): string {
 /** Location à l'heure : l'offre est une mise à disposition, pas une vente. */
 const LOCATION = "http://purl.org/goodrelations/v1#LeaseOut";
 
+/** La grille de la location libre réglée dans l'administration, ou `null` quand elle est fermée en ligne. */
+type GrilleAffichee = Record<GammeVelo, readonly { heures: number; prixXof: number }[]> | null;
+
 /** Du plus petit au plus grand prix affiché sur le site, en FCFA. */
-function fourchetteDePrix(): string {
+function fourchetteDePrix(grille: GrilleAffichee = GRILLE_HORAIRE): string {
   const prix = [
-    ...Object.values(GRILLE_HORAIRE).flatMap((grille) => grille.map((palier) => palier.prixXof)),
+    ...(grille ? Object.values(grille).flatMap((paliers) => paliers.map((palier) => palier.prixXof)) : []),
     ...Object.values(PRIX_ROAD_TRIP_XOF),
     ...Object.values(PRIX_GBASHI_BIKE_XOF),
   ];
@@ -53,7 +57,7 @@ function fourchetteDePrix(): string {
 }
 
 /** L'entreprise, telle que Google peut l'afficher (fiche, logo, contacts). */
-export function entreprise() {
+export function entreprise(grille: GrilleAffichee = GRILLE_HORAIRE) {
   return {
     "@type": "LocalBusiness",
     "@id": ID_ENTREPRISE,
@@ -70,7 +74,7 @@ export function entreprise() {
       addressCountry: "BJ",
     },
     areaServed: { "@type": "City", name: site.adresse.ville },
-    priceRange: fourchetteDePrix(),
+    priceRange: fourchetteDePrix(grille),
     currenciesAccepted: "XOF",
     paymentAccepted: "Mobile Money (MTN, Moov, Celtiis), espèces",
     openingHoursSpecification: {
@@ -85,7 +89,7 @@ export function entreprise() {
 }
 
 /** L'accueil : le site et l'entreprise qui l'édite. */
-export function accueil() {
+export function accueil(grille: GrilleAffichee = GRILLE_HORAIRE) {
   return {
     "@context": "https://schema.org",
     "@graph": [
@@ -97,7 +101,7 @@ export function accueil() {
         inLanguage: "fr-BJ",
         publisher: { "@id": ID_ENTREPRISE },
       },
-      entreprise(),
+      entreprise(grille),
     ],
   };
 }
@@ -124,7 +128,7 @@ export function filDAriane(maillons: { nom: string; chemin: string }[]) {
  * Un vélo du parc, proposé à la location : à l'heure (prix de la première
  * heure) et en road trip (prix par personne du jour le moins cher).
  */
-export function veloALouer(velo: Velo, velosEnEtatDeLaGamme: number) {
+export function veloALouer(velo: Velo, velosEnEtatDeLaGamme: number, grille: GrilleAffichee = GRILLE_HORAIRE) {
   const gamme = GAMMES.find((g) => g.code === velo.gamme);
   const sortie = sortieEncadreeDe(velo.gamme, velosEnEtatDeLaGamme);
   const url = adresseComplete(`/velos/${velo.slug}`);
@@ -159,7 +163,8 @@ export function veloALouer(velo: Velo, velosEnEtatDeLaGamme: number) {
     ...(velo.photo ? { image: adresseComplete(velo.photo) } : {}),
     url,
     offers: [
-      offre("Location à l'heure", GRILLE_HORAIRE[velo.gamme][0].prixXof, "HUR"),
+      // La location à l'heure, tant qu'elle se réserve en ligne, au prix réglé.
+      ...(grille && grille[velo.gamme][0] ? [offre("Location à l'heure", grille[velo.gamme][0].prixXof, "HUR")] : []),
       // Le road trip du samedi, pour un vélo Premium ou Prestige : jamais
       // une offre que le vélo ne fait pas en ligne (Gbashi bike se commande
       // sur WhatsApp).

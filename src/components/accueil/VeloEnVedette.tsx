@@ -1,6 +1,6 @@
 import { BoutonLien } from "@/components/Bouton";
 import { VeloTilt } from "@/components/accueil/VeloTilt";
-import { GRILLE_HORAIRE, PRIX_MINIMUM_HEURE_XOF } from "@/data/offres";
+import { GRILLE_HORAIRE, prixEntreeLocation, prixMinimumLocation, type GammeVelo } from "@/data/offres";
 import { formatXof } from "@/lib/format";
 
 /**
@@ -21,8 +21,16 @@ import { formatXof } from "@/lib/format";
  * détourage ni PNG à canal alpha. C'est ce qui rend le chevauchement
  * possible avec le matériel dont on dispose.
  */
-export function VeloEnVedette({ locationLibre = true }: { locationLibre?: boolean }) {
-  const prixPrestige = GRILLE_HORAIRE.PRESTIGE[0].prixXof;
+export function VeloEnVedette({
+  locationLibre = true,
+  grille = GRILLE_HORAIRE,
+}: {
+  locationLibre?: boolean;
+  /** La grille réglée dans l'administration (Réglages des produits). */
+  grille?: Record<GammeVelo, readonly { heures: number; prixXof: number }[]>;
+}) {
+  const prixPrestige = prixEntreeLocation("PRESTIGE", grille);
+  const prixMinimum = prixMinimumLocation(grille);
 
   return (
     <section className="relative isolate overflow-hidden bg-noir-piste text-craie">
@@ -90,7 +98,7 @@ export function VeloEnVedette({ locationLibre = true }: { locationLibre?: boolea
                 {formatXof(prixPrestige)}
               </span>
               <span className="font-display text-[2rem] font-extrabold leading-none tabular-nums text-orange-signal">
-                {formatXof(PRIX_MINIMUM_HEURE_XOF)}
+                {formatXof(prixMinimum)}
               </span>
               <span className="text-[0.88rem] text-craie/70">l&apos;heure, frais compris</span>
             </p>

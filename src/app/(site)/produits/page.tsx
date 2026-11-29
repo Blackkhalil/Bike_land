@@ -19,23 +19,18 @@ import {
   padelBikeOuvert,
   quandPadel,
 } from "@/data/padel-bike";
-import { formatDureeHeures, REGLAGES_PADEL_PAR_DEFAUT } from "@/data/reglages";
+import { formatDureeHeures, REGLAGES_PAR_DEFAUT } from "@/data/reglages";
 import { lireReglages } from "@/lib/reglages";
 import {
-  CAUTION_LOCATION_LIBRE_XOF,
   CRENEAUX_ROAD_TRIP,
   creneauxDisponibles,
   departsComplets,
-  DUREE_MAX_LOCATION_LIBRE,
-  DERNIER_DEPART_HEURE,
-  FERMETURE_HEURE,
   formatHeure,
   GAMMES,
   gammesDuDepart,
-  GRILLE_HORAIRE,
   locationLibreEnLigne,
   OFFRES,
-  PRIX_MINIMUM_HEURE_XOF,
+  prixMinimumLocation,
   PRIX_GBASHI_BIKE_XOF,
   PRIX_MINIMUM_GBASHI_BIKE_XOF,
   PRIX_MINIMUM_ROAD_TRIP_XOF,
@@ -68,17 +63,12 @@ import { offresGroupeEnVente } from "@/lib/offres-groupe/vitrine";
 import { filDAriane } from "@/lib/donnees-structurees";
 import { metadonneesPage } from "@/lib/seo";
 
-/** L'heure de vélo la moins chère, toutes gammes confondues. */
-const PRIX_HEURE_MINIMUM = Math.min(...Object.values(GRILLE_HORAIRE).map((grille) => grille[0].prixXof));
-
 /** Le prix de Padel bike du moment, réglé dans l'administration. */
 export async function generateMetadata(): Promise<Metadata> {
-  const [padel, ouverture] = await Promise.all([
-    lireReglages()
-      .then((reglages) => reglages.padel)
-      .catch(() => REGLAGES_PADEL_PAR_DEFAUT),
-    lireOuverture(),
-  ]);
+  const [reglagesLus, ouverture] = await Promise.all([lireReglages().catch(() => REGLAGES_PAR_DEFAUT), lireOuverture()]);
+  const padel = reglagesLus.padel;
+  // L'heure de vélo la moins chère, d'après la grille réglée.
+  const PRIX_HEURE_MINIMUM = prixMinimumLocation(reglagesLus.locationLibre.grille);
   const groupe = await offresGroupeEnVente(ouverture);
   // La location à l'heure n'est annoncée que tant qu'elle se réserve en ligne.
   const location = locationLibreEnLigne(ouverture);
@@ -489,7 +479,10 @@ export default async function PageProduits() {
 
   const roadTrip = OFFRES.find((offre) => offre.code === "road-trip");
   const locationLibre = OFFRES.find((offre) => offre.code === "location-libre");
-  const forfait = GRILLE_HORAIRE.CLASSIQUE[GRILLE_HORAIRE.CLASSIQUE.length - 1];
+  // La location libre réglée dans l'administration : heures, caution, grille.
+  const libre = reglages.locationLibre;
+  const forfait = libre.grille.CLASSIQUE[libre.grille.CLASSIQUE.length - 1];
+  const dureeMax = Math.max(...Object.values(libre.grille).flatMap((paliers) => paliers.map((palier) => palier.heures)));
 
   const sommaire = [
     { id: "padel-bike", nom: "Padel bike" },
@@ -956,20 +949,26 @@ export default async function PageProduits() {
             <TitreSection className="mt-5">Location libre</TitreSection>
             <p className="mt-3 font-display text-[1.4rem] leading-tight">{locationLibre?.accroche}</p>
             <p className="mt-5 max-w-md text-[0.98rem] leading-relaxed text-gris-cadre">
-              Vous prenez le vélo et vous roulez où vous voulez, à votre rythme, de 1 à{" "}
-              {DUREE_MAX_LOCATION_LIBRE} heures. Départs jusqu&apos;à {formatHeure(DERNIER_DEPART_HEURE)}, le vélo
-              revient à l&apos;atelier à {formatHeure(FERMETURE_HEURE)} au plus tard.
+              Vous prenez le vélo et vous roulez où vous voulez, à votre rythme, de 1 à {dureeMax}{" "}
+              heures. Départs de {formatHeure(libre.premierDepartSemaine)} à {formatHeure(libre.dernierDepart)} en
+              semaine, dès {formatHeure(libre.premierDepartWeekend)} le samedi et le dimanche, quand aucune sortie en
+              groupe n&apos;est réservée à cette heure-là. Le vélo revient à l&apos;atelier à{" "}
+              {formatHeure(libre.retourAuPlusTard)} au plus tard.
             </p>
             <dl className="mt-8 max-w-md">
               <Repere terme="Tarif">
                 <span className="font-display text-[1.2rem] text-orange-sourd">
-                  dès {formatXof(PRIX_MINIMUM_HEURE_XOF)}
+                  dès {formatXof(prixMinimumLocation(libre.grille))}
                 </span>{" "}
                 l&apos;heure
               </Repere>
-              <Repere terme={`Forfait ${forfait.heures} h`}>dès {formatXof(forfait.prixXof)}, le plus avantageux</Repere>
+              {forfait && (
+                <Repere terme={`Forfait ${forfait.heures} h`}>dès {formatXof(forfait.prixXof)}</Repere>
+              )}
               <Repere terme="Au départ">Pièce d&apos;identité (CIP) et engagement signé</Repere>
-              <Repere terme="Caution">{formatXof(CAUTION_LOCATION_LIBRE_XOF)}, rendue au retour</Repere>
+              <Repere terme="Caution">
+                {libre.cautionXof > 0 ? `${formatXof(libre.cautionXof)}, rendue au retour` : "Aucune"}
+              </Repere>
             </dl>
             <div className="mt-8">
               <LienChoixProduit href="/velos" choix="location-libre" variante="primaire" taille="lg">

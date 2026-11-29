@@ -50,6 +50,7 @@ export function WidgetReservation({
   aucunVelo = false,
   roadTripEnGroupe = false,
   locationLibre = true,
+  prixHeure,
 }: {
   gamme: GammeVelo;
   /** Les heures où plus aucun vélo de la gamme n'est libre (`occupationsDeLaGamme`). */
@@ -74,6 +75,8 @@ export function WidgetReservation({
    * gamme, s'il y en a un, reste proposé.
    */
   locationLibre?: boolean;
+  /** Le prix d'entrée de la gamme, d'après la grille réglée dans l'administration. */
+  prixHeure?: number;
 }) {
   const routeur = useRouter();
   const nom = GAMMES.find((entree) => entree.code === gamme)?.nom ?? gamme;
@@ -209,7 +212,7 @@ export function WidgetReservation({
                         {
                           code: "location-libre" as const,
                           titre: "Location libre",
-                          detail: `dès ${formatXof(GRILLE_HORAIRE[gamme][0].prixXof)} l'heure`,
+                          detail: `dès ${formatXof(prixHeure ?? GRILLE_HORAIRE[gamme][0].prixXof)} l'heure`,
                         },
                       ]
                     : []),

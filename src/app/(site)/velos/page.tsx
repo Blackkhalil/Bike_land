@@ -8,29 +8,38 @@ import { Section, TitreSection } from "@/components/ui";
 import {
   GAMME_LA_PLUS_PRISE,
   GAMMES,
-  GRILLE_HORAIRE,
   locationLibreEnLigne,
   MESSAGE_LOCATION_LIBRE_FERMEE,
+  prixEntreeLocation,
+  prixMinimumLocation,
   sortieEncadreeDe,
   velosEnEtatDe,
 } from "@/data/offres";
+import { REGLAGES_PAR_DEFAUT } from "@/data/reglages";
 import { depot } from "@/lib/db";
 import { filDAriane } from "@/lib/donnees-structurees";
 import { formatXof } from "@/lib/format";
 import { offresGroupeEnVente } from "@/lib/offres-groupe/vitrine";
 import { lireOuverture } from "@/lib/ouverture";
+import { lireReglages } from "@/lib/reglages";
 import { metadonneesPage } from "@/lib/seo";
 
-/** L'heure de vélo la moins chère, toutes gammes confondues. */
-const PRIX_HEURE_MINIMUM = Math.min(...Object.values(GRILLE_HORAIRE).map((grille) => grille[0].prixXof));
-
-export const metadata: Metadata = metadonneesPage({
-  titre: `Vélos à louer à Cotonou dès ${formatXof(PRIX_HEURE_MINIMUM)} l'heure`,
-  description:
-    "Trois gammes de vélos à louer sur la route des Pêches à Cotonou : Classique, Premium et Prestige. " +
-    "Choisissez votre gamme et votre jour, réservez en ligne.",
-  chemin: "/velos",
-});
+/** L'heure de vélo la moins chère, d'après la grille réglée, tant que la location libre se réserve en ligne. */
+export async function generateMetadata(): Promise<Metadata> {
+  const [reglages, ouverture] = await Promise.all([
+    lireReglages().catch(() => REGLAGES_PAR_DEFAUT),
+    lireOuverture(),
+  ]);
+  return metadonneesPage({
+    titre: locationLibreEnLigne(ouverture)
+      ? `Vélos à louer à Cotonou dès ${formatXof(prixMinimumLocation(reglages.locationLibre.grille))} l'heure`
+      : "Nos vélos à Cotonou, route des Pêches",
+    description:
+      "Trois gammes de vélos sur la route des Pêches à Cotonou : Classique, Premium et Prestige. " +
+      "Choisissez votre gamme et votre jour, réservez en ligne.",
+    chemin: "/velos",
+  });
+}
 
 /**
  * Page régénérée au plus une fois par minute : elle compte les vélos de
@@ -51,7 +60,7 @@ export const revalidate = 60;
  * vélos.
  */
 export default async function PageCatalogue() {
-  const [velos, ouverture] = await Promise.all([depot.listerVelos(), lireOuverture()]);
+  const [velos, ouverture, reglages] = await Promise.all([depot.listerVelos(), lireOuverture(), lireReglages()]);
   const groupe = await offresGroupeEnVente(ouverture);
   // La location libre en ligne, fermée depuis le tableau de bord : plus de
   // prix à l'heure ; une gamme sans road trip ne mène plus à sa page.
@@ -146,7 +155,7 @@ export default async function PageCatalogue() {
                       {locationLibre ? (
                         <>
                           <span className="font-display text-[1.9rem] font-extrabold leading-none tabular-nums text-orange-signal">
-                            {formatXof(GRILLE_HORAIRE[gamme.code][0].prixXof)}
+                            {formatXof(prixEntreeLocation(gamme.code, reglages.locationLibre.grille))}
                           </span>
                           <span className="mt-1 block text-[0.8rem] text-craie/60">
                             l&apos;heure

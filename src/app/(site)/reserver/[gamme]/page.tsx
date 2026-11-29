@@ -10,23 +10,24 @@ import { Pastille, Section, TitreSection } from "@/components/ui";
 import {
   creneauxDisponibles,
   departsComplets,
-  DUREE_MAX_LOCATION_LIBRE,
   FERMETURE_HEURE,
   GAMME_LA_PLUS_PRISE,
   GAMMES,
-  GRILLE_HORAIRE,
   locationLibreEnLigne,
   noteDepartsHorsGamme,
   OUVERTURE_HEURE,
+  prixEntreeLocation,
   sortieEncadreeDe,
   velosEnEtatDe,
 } from "@/data/offres";
+import { REGLAGES_PAR_DEFAUT } from "@/data/reglages";
 import { depot } from "@/lib/db";
 import { occupationsDeLaGamme } from "@/lib/db/contrat";
 import { filDAriane } from "@/lib/donnees-structurees";
 import { formatXof } from "@/lib/format";
 import { departsDeLaGamme, joursFermesCommeOccupes, lireOuverture } from "@/lib/ouverture";
 import { offresGroupeEnVente } from "@/lib/offres-groupe/vitrine";
+import { lireReglages } from "@/lib/reglages";
 import { DESCRIPTION_MAX, metadonneesPage, premierQuiTient } from "@/lib/seo";
 
 type Params = Promise<{ gamme: string }>;
@@ -50,7 +51,9 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const gamme = gammeDeLAdresse((await params).gamme);
   if (!gamme) return { title: "Gamme introuvable" };
-  const heure = formatXof(GRILLE_HORAIRE[gamme.code][0].prixXof);
+  // Le prix d'entrée de la grille réglée dans l'administration.
+  const reglages = await lireReglages().catch(() => REGLAGES_PAR_DEFAUT);
+  const heure = formatXof(prixEntreeLocation(gamme.code, reglages.locationLibre.grille));
   // Le road trip encadré du samedi, en groupe de dix au moins : pour une
   // gamme qui a ce prix et assez de vélos en état (le Premium). Sinon (le
   // Classique, le Prestige), la description dit la durée et la machine.
@@ -60,7 +63,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const machine = gamme.machine.charAt(0).toLowerCase() + gamme.machine.slice(1);
   const enSortie = sortie
     ? `, ou en ${quoi} ${sortie.avantPrix} ${prixSortie} par personne`
-    : `, de 1 à ${DUREE_MAX_LOCATION_LIBRE} heures : ${machine}`;
+    : `, de 1 à ${Math.max(...reglages.locationLibre.grille[gamme.code].map((palier) => palier.heures))} heures : ${machine}`;
   const enSortieCourt = sortie ? `, ${quoi} ${sortie.avantPrix} ${prixSortie} par personne` : "";
   return metadonneesPage({
     titre: `Location de vélo ${gamme.nom} à Cotonou`,
@@ -90,7 +93,9 @@ export default async function PageReserverGamme({ params }: { params: Params }) 
   const gamme = gammeDeLAdresse((await params).gamme);
   if (!gamme) notFound();
 
-  const [parc, ouverture] = await Promise.all([depot.listerVelos(), lireOuverture()]);
+  const [parc, ouverture, reglages] = await Promise.all([depot.listerVelos(), lireOuverture(), lireReglages()]);
+  // Le prix d'entrée de la gamme, d'après la grille réglée dans l'administration.
+  const prixHeure = prixEntreeLocation(gamme.code, reglages.locationLibre.grille);
   // Offres de groupe ouvertes (décision 1) : le road trip par gamme ne se
   // réserve plus ici, il passe en groupe, toutes gammes, avec le chatbot.
   const roadTripEnGroupe = (await offresGroupeEnVente(ouverture)) !== null;
@@ -154,7 +159,7 @@ export default async function PageReserverGamme({ params }: { params: Params }) 
               {locationLibre && (
                 <>
                   <strong className="font-display text-[1.6rem] font-extrabold tabular-nums text-orange-signal">
-                    {formatXof(GRILLE_HORAIRE[gamme.code][0].prixXof)}
+                    {formatXof(prixHeure)}
                   </strong>
                   l&apos;heure
                 </>
@@ -226,6 +231,7 @@ export default async function PageReserverGamme({ params }: { params: Params }) 
                   aucunVelo={enEtat.length === 0}
                   roadTripEnGroupe={roadTripEnGroupe}
                   locationLibre={locationLibre}
+                  prixHeure={prixHeure}
                 />
               </Suspense>
             </div>

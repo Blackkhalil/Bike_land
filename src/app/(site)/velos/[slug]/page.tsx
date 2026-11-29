@@ -11,13 +11,15 @@ import { Pastille, Section, TitreSection } from "@/components/ui";
 import { velos as catalogue } from "@/data/catalogue";
 import {
   GAMMES,
-  GRILLE_HORAIRE,
   locationLibreEnLigne,
   MESSAGE_LOCATION_LIBRE_FERMEE,
   noteDepartsHorsGamme,
+  prixEntreeLocation,
   sortieEncadreeDe,
   velosEnEtatDe,
 } from "@/data/offres";
+import { REGLAGES_PAR_DEFAUT } from "@/data/reglages";
+import { lireReglages } from "@/lib/reglages";
 import { DonneesStructurees } from "@/components/DonneesStructurees";
 import { depot } from "@/lib/db";
 import { filDAriane, veloALouer } from "@/lib/donnees-structurees";
@@ -61,7 +63,9 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const libelle = libelleVelo(velo);
   // L'accroche saisie dans l'admin peut finir par un point : on n'en veut qu'un.
   const accroche = velo.accroche.trim().replace(/\.+$/, "");
-  const heure = formatXof(GRILLE_HORAIRE[velo.gamme][0].prixXof);
+  // Le prix d'entrée de la grille réglée dans l'administration.
+  const reglages = await lireReglages().catch(() => REGLAGES_PAR_DEFAUT);
+  const heure = formatXof(prixEntreeLocation(velo.gamme, reglages.locationLibre.grille));
   // Le road trip du samedi, pour un vélo Premium ou Prestige. Un Classique
   // n'a pas de sortie encadrée en ligne : Gbashi bike se commande sur WhatsApp.
   // Offres de groupe ouvertes (décision 1) : plus de road trip par gamme à annoncer.
@@ -106,11 +110,13 @@ export default async function PageVelo({ params }: { params: Params }) {
   const velo = await depot.trouverVeloParSlug(slug);
   if (!velo) notFound();
 
-  const [points, tousLesVelos, ouverture] = await Promise.all([
+  const [points, tousLesVelos, ouverture, reglages] = await Promise.all([
     depot.listerPointsDeRetrait(),
     depot.listerVelos(),
     lireOuverture(),
+    lireReglages(),
   ]);
+  const grille = reglages.locationLibre.grille;
   const groupe = await offresGroupeEnVente(ouverture);
   // La location libre en ligne, fermée depuis le tableau de bord : ni prix à
   // l'heure, ni bouton vers elle ; le road trip de la gamme, s'il y en a un, reste.
@@ -155,7 +161,7 @@ export default async function PageVelo({ params }: { params: Params }) {
             { nom: "Nos vélos", chemin: "/velos" },
             { nom: velo.nom, chemin: `/velos/${velo.slug}` },
           ]),
-          veloALouer(velo, enEtatDeLaGamme),
+          veloALouer(velo, enEtatDeLaGamme, locationLibre ? grille : null),
         ]}
       />
       {/* --- Bandeau produit --- */}
@@ -201,7 +207,7 @@ export default async function PageVelo({ params }: { params: Params }) {
                 {locationLibre ? (
                   <>
                     <strong className="font-display text-[1.5rem] font-extrabold tabular-nums text-noir-piste">
-                      {formatXof(GRILLE_HORAIRE[velo.gamme][0].prixXof)}
+                      {formatXof(prixEntreeLocation(velo.gamme, grille))}
                     </strong>
                     l&apos;heure
                   </>

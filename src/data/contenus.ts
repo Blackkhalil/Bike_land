@@ -129,7 +129,12 @@ export const etapesLocation = [
   },
 ] as const;
 
-export const faq = [
+/**
+ * Les questions fréquentes. La caution de la location libre est celle
+ * réglée dans l'administration : la page qui les affiche la passe.
+ */
+export function questionsFrequentes(cautionXof: number = CAUTION_LOCATION_LIBRE_XOF) {
+  return [
   {
     categorie: "Réservation",
     questions: [
@@ -165,7 +170,7 @@ export const faq = [
       },
       {
         question: "Une caution est-elle demandée ?",
-        reponse: `Pas pour le road trip : la sortie est encadrée par un coordinateur qui remet les vélos et les kits au départ et les récupère à l'arrivée, le matériel reste sous notre responsabilité du début à la fin. Pour la location libre, oui : ${CAUTION_LOCATION_LIBRE_XOF.toLocaleString("fr-FR")} FCFA en espèces, rendus au retour du vélo.`,
+        reponse: `Pas pour le road trip : la sortie est encadrée par un coordinateur qui remet les vélos et les kits au départ et les récupère à l'arrivée, le matériel reste sous notre responsabilité du début à la fin. ${cautionXof > 0 ? `Pour la location libre, oui : ${cautionXof.toLocaleString("fr-FR")} FCFA en espèces, rendus au retour du vélo.` : "Pour la location libre non plus, pour le moment."}`,
       },
       {
         question: "Quand reçois-je ma facture ?",
@@ -205,6 +210,10 @@ export const faq = [
     ],
   },
 ] as const;
+}
+
+/** Les questions fréquentes, avec la caution d'avant tout réglage. */
+export const faq = questionsFrequentes();
 
 /**
  * Chiffres de la page « À propos ».

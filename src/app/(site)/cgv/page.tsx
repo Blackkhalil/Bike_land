@@ -2,15 +2,14 @@ import type { Metadata } from "next";
 
 import { ArticleLegal, PageLegale } from "@/components/PageLegale";
 import {
-  CAUTION_LOCATION_LIBRE_XOF,
-  DUREE_MAX_LOCATION_LIBRE,
   EXPIRATION_PANIER_MINUTES,
   gammesDuDepart,
   PERSONNES_MIN_ROAD_TRIP,
   PRIX_MINIMUM_GBASHI_BIKE_XOF,
   PRIX_MINIMUM_ROAD_TRIP_XOF,
 } from "@/data/offres";
-import { formatHeureMinute, NOMS_JOURS } from "@/data/reglages";
+import { formatHeureMinute, NOMS_JOURS, REGLAGES_PAR_DEFAUT } from "@/data/reglages";
+import { lireReglages } from "@/lib/reglages";
 import { lireReglagesOffresAvec, type ReglagesOffres } from "@/data/reglages-offres";
 import { depot } from "@/lib/db";
 import { formatXof } from "@/lib/format";
@@ -223,13 +222,28 @@ function ConditionsOffresDeGroupe({ reglages, iaActive }: { reglages: ReglagesOf
 }
 
 export default async function PageCGV() {
-  const [groupe, reglagesOffres] = await Promise.all([interrupteurOffresGroupeOuvert(), reglagesEnVigueur()]);
+  const [groupe, reglagesOffres, reglagesProduits] = await Promise.all([
+    interrupteurOffresGroupeOuvert(),
+    reglagesEnVigueur(),
+    lireReglages().catch(() => REGLAGES_PAR_DEFAUT),
+  ]);
+  // La location libre réglée dans l'administration : heures, caution, grille.
+  const libre = reglagesProduits.locationLibre;
+  const dureeMax = Math.max(...Object.values(libre.grille).flatMap((paliers) => paliers.map((palier) => palier.heures)));
+  const heuresLibre = (
+    <>
+      {" "}Elle se réserve en ligne pour un départ de {libre.premierDepartSemaine}{INSECABLE}h à {libre.dernierDepart}
+      {INSECABLE}h du lundi au vendredi, dès {libre.premierDepartWeekend}{INSECABLE}h le samedi et le dimanche, le
+      vélo rendu à {libre.retourAuPlusTard}{INSECABLE}h au plus tard. Elle ne se réserve pas en ligne sur les heures
+      d&apos;une sortie en groupe déjà réservée ce jour-là.
+    </>
+  );
   // La clé de l'agent IA se lit ici, sur le serveur : elle ne quitte jamais le serveur.
   const iaActive = agentIaActif();
   return (
     <PageLegale
       titre="Conditions générales de vente"
-      miseAJour="11 novembre 2026"
+      miseAJour="29 novembre 2026"
       sousTitre="Ce que nous nous engageons à faire, et ce que nous vous demandons en retour. Elles s'appliquent à toute réservation effectuée sur ce site."
     >
       <ArticleLegal titre="Article 1. Objet">
@@ -264,7 +278,7 @@ export default async function PageCGV() {
             offre de groupe (Road trip en groupe, article 12). La{" "}
             <strong>location libre</strong> est la mise à disposition d&apos;un vélo sans
             accompagnement, facturée à l&apos;heure selon la grille publiée sur le site, de une à{" "}
-            {DUREE_MAX_LOCATION_LIBRE} heures.
+            {dureeMax} heures.{heuresLibre}
           </p>
         ) : (
           <p>
@@ -276,7 +290,7 @@ export default async function PageCGV() {
             personne. La{" "}
             <strong>location libre</strong> est la mise à disposition d&apos;un vélo sans
             accompagnement, facturée à l&apos;heure selon la grille publiée sur le site, de une à{" "}
-            {DUREE_MAX_LOCATION_LIBRE} heures.
+            {dureeMax} heures.{heuresLibre}
           </p>
         )}
         <p>
@@ -342,7 +356,7 @@ export default async function PageCGV() {
         <p>
           <strong>Location libre.</strong> Le vélo quittant la garde de {site.nom}, le locataire
           remet au départ une caution de{" "}
-          <span className="whitespace-nowrap">{formatXof(CAUTION_LOCATION_LIBRE_XOF)}</span>, restituée
+          <span className="whitespace-nowrap">{formatXof(libre.cautionXof)}</span>, restituée
           intégralement lors de la restitution du vélo en bon état. Le locataire présente en
           outre une pièce d&apos;identité en cours de validité, qui lui est rendue au retour du
           vélo et dont aucune copie n&apos;est conservée, et signe un engagement de restitution.

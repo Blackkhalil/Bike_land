@@ -4,7 +4,9 @@ import Image from "next/image";
 import { BoutonLien } from "@/components/Bouton";
 import { Section, TitreSection } from "@/components/ui";
 import { chiffresCles } from "@/data/contenus";
+import { REGLAGES_PAR_DEFAUT } from "@/data/reglages";
 import { depot } from "@/lib/db";
+import { lireReglages } from "@/lib/reglages";
 import { site } from "@/lib/site";
 import { DonneesStructurees } from "@/components/DonneesStructurees";
 import { filDAriane } from "@/lib/donnees-structurees";
@@ -43,11 +45,24 @@ const valeursDuParc = (nombreDeVelos: number) => [
 ];
 
 export default async function PageAPropos() {
-  const [points, velos] = await Promise.all([depot.listerPointsDeRetrait(), depot.listerVelos()]);
-  // Le parc réel, et non un chiffre écrit une fois pour toutes.
+  const [points, velos, reglages] = await Promise.all([
+    depot.listerPointsDeRetrait(),
+    depot.listerVelos(),
+    lireReglages().catch(() => REGLAGES_PAR_DEFAUT),
+  ]);
+  // Le parc réel, et non un chiffre écrit une fois pour toutes ; le prix de
+  // la première heure en Classique, celui de la grille réglée.
   const valeurs = valeursDuParc(velos.length);
-  const chiffres = chiffresCles.map((chiffre) =>
-    chiffre.unite === "vélos" ? { ...chiffre, valeur: String(velos.length) } : chiffre,
+  const premiereHeure = reglages.locationLibre.grille.CLASSIQUE.find((palier) => palier.heures === 1)?.prixXof;
+  const chiffres: { valeur: string; unite: string; detail: string }[] = chiffresCles.flatMap(
+    (chiffre): { valeur: string; unite: string; detail: string }[] =>
+      chiffre.unite === "vélos"
+        ? [{ ...chiffre, valeur: String(velos.length) }]
+        : chiffre.unite === "FCFA"
+          ? premiereHeure === undefined
+            ? []
+            : [{ ...chiffre, valeur: premiereHeure.toLocaleString("fr-FR") }]
+          : [{ ...chiffre }],
   );
 
   return (
