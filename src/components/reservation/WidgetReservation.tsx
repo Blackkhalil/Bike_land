@@ -19,7 +19,7 @@ import { CLE_CHOIX_PRODUIT } from "@/data/produits";
 import { formatDate, formatXof } from "@/lib/format";
 import type { CodeOffre } from "@/lib/types";
 import type { DateISO } from "@/lib/dates";
-import { Calendrier, type PeriodeOccupee } from "./Calendrier";
+import { Calendrier } from "./Calendrier";
 import type { CreneauProposable } from "./TunnelReservation";
 import { DepartComplet, departsDansLOrdre, premierDepart } from "./DepartComplet";
 import { NoteHoraires, useReservationsOuvertes } from "./NoteHoraires";
@@ -43,7 +43,8 @@ import { site } from "@/lib/site";
  */
 export function WidgetReservation({
   gamme,
-  periodesOccupees,
+  joursPleins,
+  joursEntames,
   creneaux,
   complets,
   velosEnEtat,
@@ -53,8 +54,13 @@ export function WidgetReservation({
   prixHeure,
 }: {
   gamme: GammeVelo;
-  /** Les heures où plus aucun vélo de la gamme n'est libre (`occupationsDeLaGamme`). */
-  periodesOccupees: PeriodeOccupee[];
+  /**
+   * Les jours sans plus aucun départ de location libre en ligne dans la
+   * gamme, et ceux qui en ont perdu, calculés par le serveur sur les heures
+   * réglées et les sorties réservées (`calendrierDeLaGamme`).
+   */
+  joursPleins: DateISO[];
+  joursEntames: DateISO[];
   /** Les départs encadrés, calculés côté serveur : le samedi, aujourd'hui. */
   creneaux: CreneauProposable[];
   /** Les départs fermés par l'exploitant, montrés « Sold out » (voir `departsComplets`). */
@@ -306,7 +312,8 @@ export function WidgetReservation({
               <p className="text-[0.95rem] font-semibold">Quel jour voulez-vous rouler ?</p>
               <div className="mt-4">
                 <Calendrier
-                  periodesOccupees={periodesOccupees}
+                  joursPleins={joursPleins}
+                  joursEntames={joursEntames}
                   debut={jour}
                   fin={null}
                   nombreDeMois={1}

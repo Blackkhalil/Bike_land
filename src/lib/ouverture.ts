@@ -37,13 +37,12 @@ import {
   CODE_LOCATION_LIBRE,
   CRENEAUX_ROAD_TRIP,
   creneauxDisponibles,
+  DUREE_MAX_LOCATION_LIBRE,
   estJourFerme,
-  FERMETURE_HEURE,
   heuresLocationDuJour,
   locationLibreEnLigne,
   motifDepartSurCommande,
   motifHoraireLocation,
-  OUVERTURE_HEURE,
   personnesMinRoadTrip,
   roadTripPossible,
   roadTripsDuJour,
@@ -59,7 +58,8 @@ import type { ReglagesLocationLibre } from "@/data/reglages";
 import { lireReglages } from "@/lib/reglages";
 import { CODE_INTERRUPTEUR_OFFRES } from "@/data/reglages-offres";
 import { depot } from "@/lib/db";
-import { listerJours, type DateISO } from "@/lib/dates";
+import { joursDuCalendrier, occupationsDeLaGamme, type JoursDuCalendrier } from "@/lib/db/contrat";
+import { ajouterJours, aujourdhui, listerJours, type DateISO } from "@/lib/dates";
 import { formatDate, formatDateAvecJour } from "@/lib/format";
 import { estEnAttente } from "@/lib/reservations";
 import type { CodeOffre, JourFerme, Velo } from "@/lib/types";
@@ -306,13 +306,48 @@ export async function creneauxOuverts(maintenant = new Date()) {
 
 /**
  * Les jours fermés à la location libre, sous la forme que comprend le
- * calendrier : une journée entière occupée. Le calendrier les barre
- * alors comme un jour complet, sans rien lui apprendre de nouveau.
+ * calendrier : une journée entière occupée, de minuit à minuit, quelles que
+ * soient les heures réglées. Le calendrier les barre alors comme un jour
+ * complet, sans rien lui apprendre de nouveau.
  */
 export function joursFermesCommeOccupes(ouverture: Ouverture) {
   return ouverture.joursFermes
     .filter((j) => j.formule !== "road-trip")
-    .map((j) => ({ debut: j.date, fin: j.date, heureDebut: OUVERTURE_HEURE, heureFin: FERMETURE_HEURE }));
+    .map((j) => ({ debut: j.date, fin: j.date, heureDebut: 0, heureFin: 24 }));
+}
+
+/**
+ * Combien de jours le calendrier d'une gamme regarde devant lui pour les
+ * sorties en groupe réservées : deux années, bien plus loin que ce qu'on
+ * réserve en pratique.
+ */
+const JOURS_DU_CALENDRIER = 731;
+
+/**
+ * Les jours du calendrier d'une gamme : ceux où plus aucun départ de
+ * location libre en ligne n'est possible (barrés), et ceux qui en ont perdu
+ * (« Partiellement réservé »). Ils se comptent sur toute la journée, avec
+ * les heures réglées dans l'administration (le départ dès 7 h le week-end,
+ * le dernier départ, le retour) et les sorties en groupe réservées, qui
+ * prennent leurs heures (`joursDuCalendrier`). `enEtat` : les vélos de la
+ * gamme en état de rouler.
+ */
+export async function calendrierDeLaGamme(
+  gamme: GammeVelo,
+  enEtat: readonly { id: string }[],
+  ouverture: Ouverture,
+  reglages: ReglagesLocationLibre,
+  aujourdhuiIci: DateISO = aujourdhui(),
+): Promise<JoursDuCalendrier> {
+  const [creneauxParVelo, sorties] = await Promise.all([
+    Promise.all(enEtat.map((velo) => depot.periodesIndisponibles(velo.id))),
+    depot.sortiesEntre(aujourdhuiIci, ajouterJours(aujourdhuiIci, JOURS_DU_CALENDRIER)),
+  ]);
+  const occupees = [...occupationsDeLaGamme(creneauxParVelo, 0, 24), ...joursFermesCommeOccupes(ouverture)];
+  // La plus courte durée que la grille réglée propose dans la gamme : un jour
+  // n'est plein que si même elle ne trouve plus de départ.
+  const dureeMin = Math.min(...reglages.grille[gamme].map((palier) => palier.heures), DUREE_MAX_LOCATION_LIBRE);
+  return joursDuCalendrier(occupees, sorties, reglages, dureeMin);
 }
 
 const JOURS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];

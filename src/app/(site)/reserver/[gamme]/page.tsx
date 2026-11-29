@@ -10,22 +10,19 @@ import { Pastille, Section, TitreSection } from "@/components/ui";
 import {
   creneauxDisponibles,
   departsComplets,
-  FERMETURE_HEURE,
   GAMME_LA_PLUS_PRISE,
   GAMMES,
   locationLibreEnLigne,
   noteDepartsHorsGamme,
-  OUVERTURE_HEURE,
   prixEntreeLocation,
   sortieEncadreeDe,
   velosEnEtatDe,
 } from "@/data/offres";
 import { REGLAGES_PAR_DEFAUT } from "@/data/reglages";
 import { depot } from "@/lib/db";
-import { occupationsDeLaGamme } from "@/lib/db/contrat";
 import { filDAriane } from "@/lib/donnees-structurees";
 import { formatXof } from "@/lib/format";
-import { departsDeLaGamme, joursFermesCommeOccupes, lireOuverture } from "@/lib/ouverture";
+import { calendrierDeLaGamme, departsDeLaGamme, lireOuverture } from "@/lib/ouverture";
 import { offresGroupeEnVente } from "@/lib/offres-groupe/vitrine";
 import { lireReglages } from "@/lib/reglages";
 import { DESCRIPTION_MAX, metadonneesPage, premierQuiTient } from "@/lib/seo";
@@ -105,13 +102,15 @@ export default async function PageReserverGamme({ params }: { params: Params }) 
   const deLaGamme = parc.filter((velo) => velo.gamme === gamme.code);
   const enEtat = deLaGamme.filter((velo) => velo.statut !== "MAINTENANCE" && velo.statut !== "RETIRE");
 
-  // Le calendrier ne barre un jour que si tous les vélos de la gamme sont
-  // pris en même temps, ou si le jour est fermé depuis le tableau de bord.
-  const creneauxParVelo = await Promise.all(enEtat.map((velo) => depot.periodesIndisponibles(velo.id)));
-  const periodesOccupees = [
-    ...occupationsDeLaGamme(creneauxParVelo, OUVERTURE_HEURE, FERMETURE_HEURE),
-    ...joursFermesCommeOccupes(ouverture),
-  ];
+  // Le calendrier ne barre un jour que s'il n'y reste aucun départ de
+  // location libre en ligne : tous les vélos de la gamme pris sur toutes les
+  // heures proposées ce jour-là (dès 7 h le week-end, jusqu'au dernier départ
+  // réglé), une sortie en groupe réservée sur celles qui restent, ou le jour
+  // fermé depuis le tableau de bord.
+  const calendrier =
+    locationLibre && enEtat.length > 0
+      ? await calendrierDeLaGamme(gamme.code, enEtat, ouverture, reglages.locationLibre)
+      : { pleins: [], entames: [] };
 
   // Les départs encadrés : complets pour la gamme, ils s'affichent « Sold out ».
   const maintenant = new Date();
@@ -227,7 +226,8 @@ export default async function PageReserverGamme({ params }: { params: Params }) 
                   velosEnEtat={enEtat.length}
                   creneaux={departs.creneaux}
                   complets={departs.complets}
-                  periodesOccupees={periodesOccupees}
+                  joursPleins={calendrier.pleins}
+                  joursEntames={calendrier.entames}
                   aucunVelo={enEtat.length === 0}
                   roadTripEnGroupe={roadTripEnGroupe}
                   locationLibre={locationLibre}
