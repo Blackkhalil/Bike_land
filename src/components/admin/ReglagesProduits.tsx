@@ -212,11 +212,13 @@ function CarteLocationLibre({
     }
   };
 
+  // min-w-0 sur la carte : la grille des prix défile dans son cadre, sans
+  // élargir la page sur téléphone.
   return (
     <section
       id="reglages-location-libre"
       aria-labelledby="titre-reglages-location-libre"
-      className="scroll-mt-24 rounded-[var(--radius-carte)] border border-noir-piste/8 bg-white p-6"
+      className="min-w-0 scroll-mt-24 rounded-[var(--radius-carte)] border border-noir-piste/8 bg-white p-6"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <h2 id="titre-reglages-location-libre" className="text-[1.05rem] font-semibold">
