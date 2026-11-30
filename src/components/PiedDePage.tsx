@@ -13,6 +13,10 @@ import { navigationLegale, navigationPrincipale, navigationSecondaire, site } fr
  * graphique, pas un titre, et elle joue le rôle de bloc plein que le
  * brief §2 recherche. Elle passe simplement en casse phrase et perd son
  * grain décoratif.
+ *
+ * Les lignes des listes sont espacées pour que chaque lien reçoive une zone
+ * tactile de 45 px (`cible-elargie` agrandie) sans chevaucher celle de son
+ * voisin.
  */
 export async function PiedDePage() {
   const annee = new Date().getFullYear();
@@ -41,10 +45,10 @@ export async function PiedDePage() {
 
           <nav aria-label="Explorer">
             <p className="etiquette text-craie/70">Explorer</p>
-            <ul className="mt-5 space-y-3">
+            <ul className="mt-5 space-y-6">
               {navigationPrincipale.map((lien) => (
                 <li key={lien.href}>
-                  <Link href={lien.href} className="lien-souligne cible-elargie text-[0.95rem] text-craie/85">
+                  <Link href={lien.href} className="lien-souligne cible-elargie text-[0.95rem] text-craie/85 after:-inset-y-[13px]">
                     {lien.libelle}
                   </Link>
                 </li>
@@ -54,10 +58,10 @@ export async function PiedDePage() {
 
           <nav aria-label="Informations">
             <p className="etiquette text-craie/70">Informations</p>
-            <ul className="mt-5 space-y-3">
+            <ul className="mt-5 space-y-6">
               {navigationSecondaire.map((lien) => (
                 <li key={lien.href}>
-                  <Link href={lien.href} className="lien-souligne cible-elargie text-[0.95rem] text-craie/85">
+                  <Link href={lien.href} className="lien-souligne cible-elargie text-[0.95rem] text-craie/85 after:-inset-y-[13px]">
                     {lien.libelle}
                   </Link>
                 </li>
@@ -67,14 +71,14 @@ export async function PiedDePage() {
 
           <div>
             <p className="etiquette text-craie/70">Nous joindre</p>
-            <ul className="mt-5 space-y-3 text-[0.95rem] text-craie/85">
+            <ul className="mt-5 space-y-6 text-[0.95rem] text-craie/85">
               <li>
-                <a href={`tel:${site.telephoneLien}`} className="lien-souligne cible-elargie">
+                <a href={`tel:${site.telephoneLien}`} className="lien-souligne cible-elargie after:-inset-y-[13px]">
                   {site.telephone}
                 </a>
               </li>
               <li>
-                <a href={`mailto:${site.email}`} className="lien-souligne cible-elargie">
+                <a href={`mailto:${site.email}`} className="lien-souligne cible-elargie after:-inset-y-[13px]">
                   {site.email}
                 </a>
               </li>
@@ -99,15 +103,18 @@ export async function PiedDePage() {
           </div>
         </div>
 
-        <div className="mt-14 flex flex-col gap-4 border-t border-craie/15 pt-7 text-[0.8rem] text-craie/50 sm:flex-row sm:items-center sm:justify-between">
+        {/* Côte à côte dès 1024 px seulement : plus tôt, les liens légaux
+            s'empilaient dans une colonne étroite, ou « Protection des
+            données » tombait seul sur une seconde ligne. */}
+        <div className="mt-14 flex flex-col gap-4 border-t border-craie/15 pt-7 text-[0.8rem] text-craie/50 lg:flex-row lg:items-center lg:justify-between">
           <p>
-            © {annee} {site.nom}. Tous droits réservés. Textes, photos et vidéos protégés : toute
+            © {annee} {site.nom}. Tous droits réservés. Textes, photos et vidéos protégés&nbsp;: toute
             reproduction ou copie est interdite sans notre autorisation écrite.
           </p>
-          <ul className="flex flex-wrap gap-x-6 gap-y-5">
+          <ul className="flex flex-wrap gap-x-6 gap-y-7 lg:shrink-0">
             {navigationLegale.map((lien) => (
               <li key={lien.href}>
-                <Link href={lien.href} className="lien-souligne cible-elargie">
+                <Link href={lien.href} className="lien-souligne cible-elargie whitespace-nowrap after:-inset-y-[15px]">
                   {lien.libelle}
                 </Link>
               </li>

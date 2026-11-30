@@ -87,7 +87,7 @@ export default async function PageAPropos() {
           pas une plateforme
         </TitreSection>
         <p className="mt-6 max-w-2xl text-[1.02rem] leading-relaxed text-craie/70">
-          Bike Land est né d&apos;un constat simple : il est plus facile de louer une voiture à
+          Bike Land est né d&apos;un constat simple&nbsp;: il est plus facile de louer une voiture à
           Cotonou qu&apos;un vélo en état de tenir la route des Pêches. Nous avons ouvert
           l&apos;atelier que nous aurions voulu trouver.
         </p>
@@ -122,7 +122,9 @@ export default async function PageAPropos() {
         </dl>
       </Section>
 
-      <Section fond="craie" className="py-20">
+      {/* Les sections craie qui se suivent n'ajoutent pas de marge en haut :
+          deux marges de 80 px laissaient un trou de 160 px. */}
+      <Section fond="craie" className="pb-20">
         <div className="grid gap-12 lg:grid-cols-12 lg:gap-10">
           <div className="lg:col-span-5">
             <TitreSection>
@@ -134,7 +136,7 @@ export default async function PageAPropos() {
           <div className="lg:col-span-7">
             <ol className="border-t border-noir-piste/12">
               {valeurs.map((valeur, index) => (
-                <li key={valeur.titre} className="reveal border-b border-noir-piste/12 py-7">
+                <li key={valeur.titre} className="border-b border-noir-piste/12 py-7">
                   <div className="flex items-baseline gap-4">
                     <span className="font-display text-[0.75rem] font-bold tabular-nums text-orange-sourd">
                       0{index + 1}
@@ -155,7 +157,7 @@ export default async function PageAPropos() {
         </div>
       </Section>
 
-      <Section fond="craie" className="py-20">
+      <Section fond="craie" className="pb-20">
         <TitreSection>Notre point de départ</TitreSection>
         <p className="mt-4 max-w-lg text-[0.95rem] leading-relaxed text-gris-cadre">
           Un seul point pour l&apos;instant, le temps de bien connaître chaque vélo. D&apos;autres

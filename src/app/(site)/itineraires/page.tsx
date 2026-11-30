@@ -46,14 +46,14 @@ export default function PageItineraires() {
       <Section fond="craie" className="pb-24 pt-12 sm:pt-16">
         <div className="grid gap-x-8 gap-y-16 md:grid-cols-2">
           {itineraires.map((itineraire) => (
-            <CarteItineraire key={itineraire.slug} itineraire={itineraire} className="reveal" />
+            <CarteItineraire key={itineraire.slug} itineraire={itineraire} />
           ))}
         </div>
       </Section>
 
       <Section fond="noir-releve" className="py-20">
         <div className="mx-auto max-w-2xl text-center">
-          <TitreSection>Un itinéraire sur mesure ?</TitreSection>
+          <TitreSection>Un itinéraire sur mesure&nbsp;?</TitreSection>
           <p className="mt-5 text-[0.98rem] leading-relaxed text-craie/70">
             Dites-nous combien de jours vous avez, votre niveau et ce que vous voulez voir. Nous
             traçons le parcours et nous préparons le vélo qui va avec.

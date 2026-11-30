@@ -38,7 +38,7 @@ export default async function PageCommentCaMarche() {
           au départ, <span className="whitespace-nowrap">en cinq étapes</span>
         </TitreSection>
         <p className="mt-6 max-w-2xl text-[1.02rem] leading-relaxed text-craie/70">
-          Nous avons retiré tout ce qui pouvait l&apos;être : pas de compte à créer, pas de
+          Nous avons retiré tout ce qui pouvait l&apos;être&nbsp;: pas de compte à créer, pas de
           dossier à constituer, pas de photocopie de passeport. Il reste le vélo et la route.
         </p>
       </Section>
@@ -48,9 +48,9 @@ export default async function PageCommentCaMarche() {
           {etapesLocation(locationLibre).map((etape) => (
             <li
               key={etape.numero}
-              className="reveal grid gap-4 border-b border-noir-piste/12 py-9 sm:grid-cols-12 sm:gap-8"
+              className="grid gap-4 border-b border-noir-piste/12 py-9 sm:grid-cols-12 sm:gap-8"
             >
-              <p className="font-display text-[2.2rem] font-extrabold leading-none tabular-nums text-orange-sourd/70 sm:col-span-2">
+              <p className="font-display text-[2.2rem] font-extrabold leading-none tabular-nums text-orange-sourd sm:col-span-2">
                 {etape.numero}
               </p>
               <h2 className="font-display text-[1.25rem] font-bold uppercase leading-tight tracking-[-0.01em] sm:col-span-4">
@@ -64,7 +64,7 @@ export default async function PageCommentCaMarche() {
         </ol>
       </Section>
 
-      <Section fond="craie" className="py-20">
+      <Section fond="craie" className="pb-20">
         <div className="grid items-center gap-12 lg:grid-cols-2 lg:gap-16">
           <div>
             <TitreSection>
@@ -74,7 +74,7 @@ export default async function PageCommentCaMarche() {
             </TitreSection>
             <p className="mt-6 max-w-md text-[0.98rem] leading-relaxed text-gris-cadre">
               Au Bénin, le Mobile Money est le moyen de paiement du quotidien. C&apos;est donc le
-              seul que nous acceptons en ligne : MTN MoMo, Moov Money ou Celtiis Cash, depuis votre
+              seul que nous acceptons en ligne&nbsp;: MTN MoMo, Moov Money ou Celtiis Cash, depuis votre
               téléphone, sans carte ni compte à créer. Au comptoir, les espèces sont aussi acceptées.
             </p>
             <ul className="mt-8 space-y-0">
@@ -83,8 +83,8 @@ export default async function PageCommentCaMarche() {
                   key={moyen.code}
                   className="flex items-baseline justify-between gap-4 border-b border-noir-piste/12 py-4 first:border-t"
                 >
-                  <span className="font-semibold">{moyen.libelle}</span>
-                  <span className="text-[0.85rem] text-gris-cadre">{moyen.detail}</span>
+                  <span className="whitespace-nowrap font-semibold">{moyen.libelle}</span>
+                  <span className="text-right text-[0.85rem] text-gris-cadre">{moyen.detail}</span>
                 </li>
               ))}
             </ul>
@@ -94,8 +94,10 @@ export default async function PageCommentCaMarche() {
             </p>
           </div>
 
+          {/* Sous 1024 px, l'illustration reste à sa taille : en pleine
+              largeur, elle faisait 704 × 427 px sur tablette. */}
           <div
-            className="grid place-items-center overflow-hidden rounded-[var(--radius-bloc)] px-8 py-16"
+            className="mx-auto grid w-full max-w-sm place-items-center overflow-hidden rounded-[var(--radius-bloc)] px-8 py-10 lg:max-w-none lg:py-16"
             style={{ background: "#e0dcd3" }}
           >
             <VeloIllustration
@@ -107,8 +109,10 @@ export default async function PageCommentCaMarche() {
         </div>
       </Section>
 
-      <Section fond="craie" className="py-20">
-        <div className="grid gap-12 lg:grid-cols-3">
+      {/* Trois colonnes dès 768 px : les trois listes courtes s'empilaient
+          sur toute la largeur de la tablette. */}
+      <Section fond="craie" className="pb-20">
+        <div className="grid gap-12 md:grid-cols-3 md:gap-8 lg:gap-12">
           {[
             {
               titre: "Ce qui est compris",
@@ -138,7 +142,7 @@ export default async function PageCommentCaMarche() {
               ],
             },
           ].map((bloc) => (
-            <div key={bloc.titre} className="reveal">
+            <div key={bloc.titre}>
               <h2 className="font-display text-[1.15rem] font-bold uppercase tracking-tight">
                 {bloc.titre}
               </h2>
