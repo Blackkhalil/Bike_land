@@ -95,10 +95,11 @@ export default async function PageCodesPromoAdmin() {
           </p>
         ) : (
           <>
-            {/* Sur téléphone, une fiche par partenaire : le tableau fait
-                670 px de large et obligeait à le faire glisser pour lire
-                la commission, qui est pourtant la colonne qui compte. */}
-            <ul className="mt-4 grid gap-3 md:hidden">
+            {/* Une fiche par partenaire, deux par ligne sur tablette : le
+                tableau fait 670 px de large et obligeait à le faire glisser
+                pour lire la commission, qui est pourtant la colonne qui
+                compte. Avec la barre latérale, il ne tient qu'à partir de xl. */}
+            <ul className="mt-4 grid gap-3 md:grid-cols-2 xl:hidden">
               {statistiques.map((ligne) => (
                 <li
                   key={ligne.partenaire.id}
@@ -113,37 +114,37 @@ export default async function PageCodesPromoAdmin() {
                   )}
                   <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2.5 text-[0.84rem]">
                     <div>
-                      <dt className="text-[0.74rem] text-gris-cadre">Commission due</dt>
+                      <dt className="text-[0.75rem] text-gris-cadre">Commission due</dt>
                       <dd className="font-semibold tabular-nums text-orange-sourd">
                         {ligne.commissionDueXof > 0 ? formatXof(ligne.commissionDueXof) : "aucune"}
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-[0.74rem] text-gris-cadre">Clients apportés</dt>
+                      <dt className="text-[0.75rem] text-gris-cadre">Clients apportés</dt>
                       <dd className="font-semibold tabular-nums">{formatNombre(ligne.utilisations)}</dd>
                     </div>
                     <div>
-                      <dt className="text-[0.74rem] text-gris-cadre">Chiffre apporté</dt>
+                      <dt className="text-[0.75rem] text-gris-cadre">Chiffre apporté</dt>
                       <dd className="tabular-nums">
                         {ligne.chiffreAffairesXof > 0 ? formatXof(ligne.chiffreAffairesXof) : "aucun"}
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-[0.74rem] text-gris-cadre">Réductions</dt>
+                      <dt className="text-[0.75rem] text-gris-cadre">Réductions</dt>
                       <dd className="tabular-nums text-gris-cadre">
                         {ligne.reductionsAccordeesXof > 0
-                          ? `− ${formatXof(ligne.reductionsAccordeesXof)}`
+                          ? `− ${formatXof(ligne.reductionsAccordeesXof)}`
                           : "aucune"}
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-[0.74rem] text-gris-cadre">Codes</dt>
+                      <dt className="text-[0.75rem] text-gris-cadre">Codes</dt>
                       <dd className="break-all font-mono text-[0.78rem]">
                         {ligne.codes.length > 0 ? ligne.codes.join(", ") : "aucun"}
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-[0.74rem] text-gris-cadre">Dernière fois</dt>
+                      <dt className="text-[0.75rem] text-gris-cadre">Dernière fois</dt>
                       <dd className="text-gris-cadre">
                         {ligne.derniereUtilisation ? formatDate(ligne.derniereUtilisation) : "jamais"}
                       </dd>
@@ -153,10 +154,10 @@ export default async function PageCodesPromoAdmin() {
               ))}
             </ul>
 
-            <div className="mt-4 hidden overflow-x-auto md:block">
+            <div className="mt-4 hidden overflow-x-auto xl:block">
               <table className="w-full min-w-[42rem] border-collapse text-left text-[0.88rem]">
                 <thead>
-                  <tr className="border-b border-noir-piste/20 text-[0.74rem] uppercase tracking-[0.06em] text-gris-cadre">
+                  <tr className="border-b border-noir-piste/20 text-[0.75rem] uppercase tracking-[0.06em] text-gris-cadre">
                     <th className="py-2 pr-4 font-semibold">Partenaire</th>
                     <th className="py-2 pr-4 font-semibold">Codes</th>
                     <th className="py-2 pr-4 text-right font-semibold">Clients apportés</th>
@@ -190,7 +191,7 @@ export default async function PageCodesPromoAdmin() {
                       </td>
                       <td className="py-3 pr-4 text-right tabular-nums text-gris-cadre">
                         {ligne.reductionsAccordeesXof > 0
-                          ? `− ${formatXof(ligne.reductionsAccordeesXof)}`
+                          ? `− ${formatXof(ligne.reductionsAccordeesXof)}`
                           : "aucune"}
                       </td>
                       <td className="py-3 pr-4 text-right font-semibold tabular-nums">

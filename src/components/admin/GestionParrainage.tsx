@@ -46,10 +46,12 @@ export function GestionParrainage({
   const rafraichir = () => demarrerTransition(() => routeur.refresh());
 
   return (
-    <div className="mt-10 grid gap-6 *:min-w-0 lg:grid-cols-2">
+    // Les deux formulaires côte à côte seulement dès xl : de 1 024 à 1 280 px,
+    // avec la barre latérale, leurs champs tombaient à 140 px.
+    <div className="mt-10 grid gap-6 *:min-w-0 xl:grid-cols-2 xl:items-start">
       <FormulairePartenaire onCree={rafraichir} />
       <FormulaireCode partenaires={partenaires} onCree={rafraichir} />
-      <div className="lg:col-span-2">
+      <div className="xl:col-span-2">
         <ListePartenaires
           partenaires={partenaires}
           codes={codes}
@@ -58,7 +60,7 @@ export function GestionParrainage({
           enCours={enCours}
         />
       </div>
-      <div className="lg:col-span-2">
+      <div className="xl:col-span-2">
         <ListeCodes codes={codes} onChange={rafraichir} enCours={enCours} />
       </div>
     </div>
@@ -122,7 +124,7 @@ function FormulairePartenaire({ onCree }: { onCree: () => void }) {
         type="button"
         onClick={envoyer}
         disabled={envoi || nom.trim().length < 2}
-        className="mt-5 rounded-[var(--radius-bouton)] bg-noir-piste px-5 py-2.5 text-[0.88rem] font-semibold text-craie transition-opacity hover:opacity-85 disabled:opacity-40"
+        className="mt-5 min-h-11 rounded-[var(--radius-bouton)] bg-noir-piste px-5 py-2.5 text-[0.88rem] font-semibold text-craie transition-opacity hover:opacity-85 disabled:opacity-40"
       >
         {envoi ? "Enregistrement…" : "Enregistrer le partenaire"}
       </button>
@@ -269,7 +271,7 @@ function FormulaireCode({
         type="button"
         onClick={envoyer}
         disabled={envoi || code.trim().length < 3}
-        className="mt-5 rounded-[var(--radius-bouton)] bg-orange-signal px-5 py-2.5 text-[0.88rem] font-semibold text-noir-piste transition-opacity hover:opacity-85 disabled:opacity-40"
+        className="mt-5 min-h-11 rounded-[var(--radius-bouton)] bg-orange-signal px-5 py-2.5 text-[0.88rem] font-semibold text-noir-piste transition-opacity hover:opacity-85 disabled:opacity-40"
       >
         {envoi ? "Création…" : "Créer le code"}
       </button>
@@ -371,10 +373,11 @@ function ListePartenaires({
       )}
       {succes && <p className="mt-4 text-[0.86rem] text-vert-lagune">{succes}</p>}
 
-      {/* Sur téléphone, une fiche par partenaire, ses actions en bas, à
-          portée de pouce. Dans le tableau, elles tombaient hors de
-          l'écran, au bout d'une ligne qu'il fallait faire glisser. */}
-      <ul className="mt-4 grid gap-3 md:hidden">
+      {/* Une fiche par partenaire (deux par ligne sur tablette), ses actions
+          en bas, à portée de pouce. Dans le tableau, elles tombaient hors de
+          l'écran, au bout d'une ligne qu'il fallait faire glisser : avec la
+          barre latérale, il ne tient qu'à partir de xl. */}
+      <ul className="mt-4 grid gap-3 md:grid-cols-2 xl:hidden">
         {partenaires.map((partenaire) => {
           const nombreCodes = codes.filter((c) => c.partenaireId === partenaire.id).length;
           const clients = clientsParPartenaire[partenaire.id] ?? 0;
@@ -392,7 +395,7 @@ function ListePartenaires({
                   </p>
                 </div>
                 <span
-                  className={`shrink-0 rounded-full px-2.5 py-1 text-[0.72rem] font-semibold ${
+                  className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${
                     partenaire.actif
                       ? "bg-vert-lagune/15 text-vert-lagune"
                       : "bg-craie-ombre text-noir-piste"
@@ -465,10 +468,10 @@ function ListePartenaires({
         })}
       </ul>
 
-      <div className="mt-4 hidden overflow-x-auto md:block">
+      <div className="mt-4 hidden overflow-x-auto xl:block">
         <table className="w-full min-w-[44rem] border-collapse text-left text-[0.86rem]">
           <thead>
-            <tr className="border-b border-noir-piste/20 text-[0.74rem] uppercase tracking-[0.06em] text-gris-cadre">
+            <tr className="border-b border-noir-piste/20 text-[0.75rem] uppercase tracking-[0.06em] text-gris-cadre">
               <th className="py-2 pr-4 font-semibold">Partenaire</th>
               <th className="py-2 pr-4 font-semibold">Contact</th>
               <th className="py-2 pr-4 text-right font-semibold">Codes</th>
@@ -490,7 +493,7 @@ function ListePartenaires({
                   <td className="py-3 pr-4 text-right tabular-nums">{clients}</td>
                   <td className="py-3 pr-4">
                     <span
-                      className={`rounded-full px-2.5 py-1 text-[0.72rem] font-semibold ${
+                      className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
                         partenaire.actif
                           ? "bg-vert-lagune/15 text-vert-lagune"
                           : "bg-craie-ombre text-noir-piste"
@@ -649,8 +652,9 @@ function ListeCodes({
         </p>
       )}
 
-      {/* Sur téléphone, une fiche par code, les actions en bas. */}
-      <ul className="mt-4 grid gap-3 md:hidden">
+      {/* Une fiche par code (deux par ligne sur tablette), les actions en
+          bas ; le tableau seulement dès xl. */}
+      <ul className="mt-4 grid gap-3 md:grid-cols-2 xl:hidden">
         {codes.map((code) => {
           const occupe = action === code.code || enCours;
           return (
@@ -666,7 +670,7 @@ function ListeCodes({
                   </p>
                 </div>
                 <span
-                  className={`shrink-0 rounded-full px-2.5 py-1 text-[0.72rem] font-semibold ${
+                  className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${
                     code.actif
                       ? "bg-vert-lagune/15 text-vert-lagune"
                       : "bg-craie-ombre text-noir-piste"
@@ -677,7 +681,7 @@ function ListeCodes({
               </div>
               <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-[0.82rem]">
                 <div>
-                  <dt className="text-[0.74rem] text-gris-cadre">Utilisations</dt>
+                  <dt className="text-[0.75rem] text-gris-cadre">Utilisations</dt>
                   <dd className="tabular-nums">
                     {code.utilisations}
                     {code.utilisationsMax !== undefined && (
@@ -686,7 +690,7 @@ function ListeCodes({
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-[0.74rem] text-gris-cadre">Validité</dt>
+                  <dt className="text-[0.75rem] text-gris-cadre">Validité</dt>
                   <dd>
                     {code.debuteLe || code.finitLe ? (
                       <>
@@ -727,13 +731,14 @@ function ListeCodes({
         })}
       </ul>
 
-      <div className="mt-4 hidden overflow-x-auto md:block">
+      {/* Pas de colonne « Réduction » : la même pour tous les codes, elle
+          est déjà dite au-dessus. */}
+      <div className="mt-4 hidden overflow-x-auto xl:block">
         <table className="w-full min-w-[46rem] border-collapse text-left text-[0.86rem]">
           <thead>
-            <tr className="border-b border-noir-piste/20 text-[0.74rem] uppercase tracking-[0.06em] text-gris-cadre">
+            <tr className="border-b border-noir-piste/20 text-[0.75rem] uppercase tracking-[0.06em] text-gris-cadre">
               <th className="py-2 pr-4 font-semibold">Code</th>
               <th className="py-2 pr-4 font-semibold">Partenaire</th>
-              <th className="py-2 pr-4 font-semibold">Réduction</th>
               <th className="py-2 pr-4 font-semibold">Validité</th>
               <th className="py-2 pr-4 text-right font-semibold">Utilisations</th>
               <th className="py-2 pr-4 font-semibold">État</th>
@@ -747,8 +752,7 @@ function ListeCodes({
                   {code.code}
                 </td>
                 <td className="py-3 pr-4">{code.partenaireNom || "non rattaché"}</td>
-                <td className="py-3 pr-4 whitespace-nowrap">{libelleReduction()}</td>
-                <td className="py-3 pr-4 text-[0.8rem] whitespace-nowrap">
+                <td className="py-3 pr-4 text-[0.8rem]">
                   {code.debuteLe || code.finitLe ? (
                     <>
                       {code.debuteLe ? formatDate(code.debuteLe) : "dès maintenant"}
@@ -767,7 +771,7 @@ function ListeCodes({
                 </td>
                 <td className="py-3 pr-4">
                   <span
-                    className={`rounded-full px-2.5 py-1 text-[0.72rem] font-semibold ${
+                    className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
                       code.actif
                         ? "bg-vert-lagune/15 text-vert-lagune"
                         : "bg-craie-ombre text-noir-piste"
