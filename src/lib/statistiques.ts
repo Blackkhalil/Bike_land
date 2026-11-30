@@ -17,7 +17,7 @@ import {
   periodesSeChevauchent,
   type DateISO,
 } from "./dates";
-import { OFFRES, OFFRES_GROUPE } from "@/data/offres";
+import { OFFRES, OFFRES_GROUPE, heureAuBenin } from "@/data/offres";
 import { libelleMoyen } from "./format";
 import { fraisEncaissement } from "./paiement";
 import { estPayee, estVenteEspeces, paiementPrincipal, seulementPayees } from "./reservations";
@@ -173,6 +173,28 @@ export function periodePrecedente(periode: Periode, reference = aujourdhui()): P
     fin,
     libelle: "Période précédente",
   };
+}
+
+/**
+ * Vrai si les vélos de la réservation sont dehors en ce moment, à l'heure
+ * de Cotonou : départ enregistré sans retour (EN_COURS), ou réservation
+ * confirmée dont le créneau est en cours, quand le départ n'a pas été
+ * enregistré. Une location terminée, ou prévue plus tard dans la journée,
+ * ne retire aucun vélo des « Vélos disponibles » (demande du responsable,
+ * 30 novembre 2026 : deux locations du matin, rendues, laissaient 14 vélos
+ * sur 17).
+ */
+export function estSortieEnCeMoment(
+  reservation: Pick<Reservation, "statut" | "dateDebut" | "dateFin" | "heureDebut" | "heureFin">,
+  ici: { date: DateISO; heure: number } = heureAuBenin(),
+): boolean {
+  if (reservation.statut === "EN_COURS") return true;
+  if (reservation.statut !== "CONFIRMEE") return false;
+  if (reservation.dateDebut > ici.date || reservation.dateFin < ici.date) return false;
+  // Sur plusieurs jours : dehors du départ du premier jour au retour du dernier.
+  const parti = reservation.dateDebut < ici.date || ici.heure >= reservation.heureDebut;
+  const pasRentre = reservation.dateFin > ici.date || ici.heure < reservation.heureFin;
+  return parti && pasRentre;
 }
 
 export function calculerStatistiques(
@@ -390,9 +412,12 @@ export function calculerStatistiques(
     }))
     .sort((a, b) => b.valeur - a.valeur);
 
+  // Dehors en ce moment seulement : une location rendue ce matin, ou prévue
+  // ce soir, laisse son vélo dans les disponibles.
+  const ici = heureAuBenin();
   const enLocation = new Set(
     reservations
-      .filter((r) => estPayee(r) && r.dateDebut <= maintenant && r.dateFin >= maintenant)
+      .filter((r) => estSortieEnCeMoment(r, ici))
       .flatMap((r) => r.lignes.map((ligne) => ligne.veloId)),
   );
   const velosEnEntretien = velos.filter((velo) => velo.statut === "MAINTENANCE").length;
