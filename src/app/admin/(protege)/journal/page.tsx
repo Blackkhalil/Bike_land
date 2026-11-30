@@ -94,8 +94,13 @@ export default async function PageJournal({ searchParams }: { searchParams: Rech
           Filtrer
         </button>
         {filtre && (
-          <Link href="/admin/journal" className="lien-souligne cible-elargie px-2 text-[0.82rem] font-semibold">
-            Tout voir
+          // Zone de 44 px au doigt, à la hauteur des filtres à la souris ; le
+          // soulignement, toujours visible au doigt, reste collé au texte.
+          <Link
+            href="/admin/journal"
+            className="inline-flex min-h-11 items-center px-2 text-[0.82rem] font-semibold pointer-fine:min-h-9"
+          >
+            <span className="lien-souligne">Tout voir</span>
           </Link>
         )}
       </form>
