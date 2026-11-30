@@ -8,11 +8,13 @@ import { IndisponibilitesVelos } from "@/components/admin/IndisponibilitesVelos"
 import { VeloIllustration } from "@/components/VeloIllustration";
 import { Pastille } from "@/components/ui";
 import { libellesStatut } from "@/data/catalogue";
+import { REGLAGES_PAR_DEFAUT } from "@/data/reglages";
 import { exigerSessionAdmin } from "@/lib/admin";
 import { seulementPayees } from "@/lib/reservations";
 import { depot } from "@/lib/db";
 import { aujourdhui } from "@/lib/dates";
 import { formatDate, formatNombre, formatXof, resumeOffre } from "@/lib/format";
+import { lireReglages } from "@/lib/reglages";
 import type { StatutVelo } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Parc de vélos" };
@@ -36,7 +38,7 @@ const tons: Record<StatutVelo, "succes" | "info" | "alerte" | "neutre"> = {
  *
  *  - **Aucun montant n'est porté par le vélo.** Ni prix, ni caution. Le
  *    tarif vient de la formule et la caution est un forfait unique de la
- *    location libre (cf. `src/data/offres.ts`). L'ancienne ligne
+ *    location libre, réglés dans Réglages des produits (src/data/reglages.ts). L'ancienne ligne
  *    « valeur de remplacement » affichait une caution par machine héritée
  *    d'un modèle abandonné : elle laissait croire que le vélo choisi
  *    changeait la note.
@@ -56,13 +58,17 @@ const tons: Record<StatutVelo, "succes" | "info" | "alerte" | "neutre"> = {
 export default async function PageParcAdmin() {
   await exigerSessionAdmin();
   const jour = aujourdhui();
-  const [velos, reservations, points, indisponibilites] = await Promise.all([
+  const [velos, reservations, points, indisponibilites, reglages] = await Promise.all([
     depot.listerVelos({ inclureRetires: true }),
     depot.listerReservations(),
     depot.listerPointsDeRetrait(),
     // Les vélos indisponibles d'aujourd'hui et des jours à venir.
     depot.listerIndisponibilites({ depuis: jour }),
+    // La grille de la location libre réglée dans Réglages des produits : les
+    // prix annoncés sous chaque vélo et dans le formulaire d'ajout.
+    lireReglages().catch(() => REGLAGES_PAR_DEFAUT),
   ]);
+  const grille = reglages.locationLibre.grille;
 
   // Les revenus et sorties par vélo ne comptent que le payé.
   const actives = seulementPayees(reservations);
@@ -237,7 +243,7 @@ export default async function PageParcAdmin() {
                 </dl>
               </div>
 
-              <ControlesVelo velo={velo} />
+              <ControlesVelo velo={velo} grille={grille} />
 
               <div className="mt-5 flex flex-wrap gap-3 border-t border-noir-piste/10 pt-4 text-[0.82rem]">
                 <Link
@@ -258,7 +264,7 @@ export default async function PageParcAdmin() {
         })}
       </div>
 
-      <FormulaireNouveauVelo points={points} />
+      <FormulaireNouveauVelo points={points} grille={grille} />
 
       <p className="mt-8 rounded-[var(--radius-carte)] border border-noir-piste/12 p-6 text-[0.85rem] leading-relaxed text-gris-cadre">
         Pour sortir un vélo du parc, passez-le en{" "}

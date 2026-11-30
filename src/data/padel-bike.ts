@@ -18,7 +18,7 @@
  * Bénin, sans redéploiement. Le comptoir, lui, vend déjà.
  */
 
-import { heureAuBenin, motifHoraireLocation } from "@/data/offres";
+import { croiseUnDepartDuCalendrier, heureAuBenin } from "@/data/offres";
 import { blocPadel, formatHeureMinute, minutesDe, programmeEnClair, type ReglagesPadel } from "@/data/reglages";
 import { ajouterJours, DECALAGE_BENIN_MS, type DateISO } from "@/lib/dates";
 import { formatDateAvecJour } from "@/lib/format";
@@ -71,9 +71,9 @@ export function cloturePadel(reglages: Pick<ReglagesPadel, "depart" | "clotureHe
 /** Ce jour-là, les vélos sont-ils pris par une autre sortie (road trip, Octobre rose) aux heures de Padel bike ? */
 function departEnConflit(reglages: ReglagesPadel, date: DateISO): boolean {
   const bloc = blocPadel(reglages);
-  // L'instant zéro : seuls les chevauchements comptent ici, le délai de
-  // réservation se vérifie à part.
-  return motifHoraireLocation(date, bloc.heureDebut, bloc.heureFin - bloc.heureDebut, 0) !== null;
+  // Seuls les chevauchements comptent ici, le délai de réservation se
+  // vérifie à part.
+  return croiseUnDepartDuCalendrier(date, bloc.heureDebut, bloc.heureFin - bloc.heureDebut);
 }
 
 /** Ce jour est-il programmé : un jour de chaque semaine coché, ou une date ajoutée ? */

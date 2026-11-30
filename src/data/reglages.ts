@@ -17,8 +17,21 @@
 
 import { z } from "zod";
 
-import { DUREE_PADEL_HEURES, PRIX_PADEL_BIKE_XOF } from "@/data/offres";
+import {
+  CAUTION_LOCATION_LIBRE_XOF,
+  DERNIERE_HEURE_REGLABLE,
+  DUREE_PADEL_HEURES,
+  DUREES_LOCATION_LIBRE,
+  GRILLE_HORAIRE,
+  HORAIRES_LOCATION_LIBRE_PAR_DEFAUT,
+  PRIX_PADEL_BIKE_XOF,
+  type GammeVelo,
+  type HorairesLocationLibre,
+} from "@/data/offres";
 import { estDateISOValide, type DateISO } from "@/lib/dates";
+
+/** L'espace insécable, avant « : » dans les messages. */
+const INSECABLE = String.fromCharCode(0xa0);
 
 /* ------------------------------------------------------------ Horaires */
 
@@ -151,7 +164,7 @@ export const schemaReglagesPadel = z
     prixXof: z
       .number({ invalid_type_error: "Prix attendu en francs CFA." })
       .int("Prix en francs entiers.")
-      .min(200, "200 F au moins : le Mobile Money n'encaisse pas moins.")
+      .min(200, `200 F au moins${INSECABLE}: le Mobile Money n'encaisse pas moins.`)
       .max(1_000_000),
     depart: heureMinute,
     retour: heureMinute,
@@ -208,19 +221,112 @@ export function blocPadel(reglages: Pick<ReglagesPadel, "depart" | "retour">): {
   };
 }
 
+/* ------------------------------------------------------- Location libre */
+
+/** Un palier de la grille : une durée, en heures, et son prix en ligne. */
+export interface PalierLocation {
+  heures: number;
+  prixXof: number;
+}
+
+/**
+ * La location libre, telle que l'exploitant la règle (demande du
+ * 29 novembre 2026) : les heures en ligne, la caution et la grille des prix.
+ * Son ouverture en ligne n'est pas ici : c'est l'interrupteur du tableau de
+ * bord (`CODE_LOCATION_LIBRE`), que la page Réglages des produits montre et
+ * règle aussi.
+ */
+export interface ReglagesLocationLibre extends HorairesLocationLibre {
+  /** La caution par vélo, remise en espèces au départ, rendue au retour. */
+  cautionXof: number;
+  /**
+   * Les prix en ligne de chaque gamme, par durée, les frais du paiement en
+   * ligne compris (`FRAIS_PAIEMENT_EN_LIGNE_XOF`) : au comptoir, en espèces,
+   * ils s'en retirent. Une durée absente d'une gamme ne s'y propose pas ;
+   * celle d'une heure est obligatoire (`MESSAGE_PRIX_UNE_HEURE`).
+   */
+  grille: Record<GammeVelo, PalierLocation[]>;
+}
+
+/** Avant tout réglage : les heures, la caution et la grille d'avant le 29 novembre, 7 h le week-end. */
+export const REGLAGES_LOCATION_LIBRE_PAR_DEFAUT: ReglagesLocationLibre = {
+  ...HORAIRES_LOCATION_LIBRE_PAR_DEFAUT,
+  cautionXof: CAUTION_LOCATION_LIBRE_XOF,
+  grille: GRILLE_HORAIRE,
+};
+
+const heurePleine = z
+  .number({ invalid_type_error: `Heure attendue, de 0 à ${DERNIERE_HEURE_REGLABLE}.` })
+  .int("Heure pleine, par exemple 7, 8 ou 20.")
+  .min(0, `De 0 à ${DERNIERE_HEURE_REGLABLE}.`)
+  .max(DERNIERE_HEURE_REGLABLE, `De 0 à ${DERNIERE_HEURE_REGLABLE}.`);
+
+/**
+ * Le prix d'une heure manque dans une gamme. Il est obligatoire : c'est le
+ * prix « à l'heure » que le site annonce partout (« dès 1 125 F l'heure »),
+ * et que les données pour Google déclarent à l'heure. Les autres durées
+ * peuvent manquer : elles ne se proposent pas dans la gamme.
+ */
+export const MESSAGE_PRIX_UNE_HEURE = "Le prix d'une heure est obligatoire, c'est le prix à l'heure que le site annonce.";
+
+const paliers = z
+  .array(
+    z.object({
+      heures: z.number().int().refine((heures) => DUREES_LOCATION_LIBRE.includes(heures), "Durée non proposée."),
+      prixXof: z
+        .number({ invalid_type_error: "Prix attendu en francs CFA." })
+        .int("Prix en francs entiers.")
+        .min(200, "200 F au moins, le Mobile Money n'encaisse pas moins.")
+        .max(1_000_000, "1 000 000 F au plus."),
+    }),
+  )
+  .min(1, "Un prix au moins par gamme.")
+  .refine((liste) => new Set(liste.map((palier) => palier.heures)).size === liste.length, "Une durée en double.")
+  .refine((liste) => liste.some((palier) => palier.heures === 1), MESSAGE_PRIX_UNE_HEURE)
+  .transform((liste) => [...liste].sort((a, b) => a.heures - b.heures));
+
+export const schemaReglagesLocationLibre = z
+  .object({
+    premierDepartSemaine: heurePleine,
+    premierDepartWeekend: heurePleine,
+    dernierDepart: heurePleine,
+    retourAuPlusTard: heurePleine,
+    cautionXof: z
+      .number({ invalid_type_error: "Caution attendue en francs CFA." })
+      .int("Caution en francs entiers.")
+      .min(0, "Zéro au moins.")
+      .max(1_000_000, "1 000 000 F au plus."),
+    grille: z.object({ CLASSIQUE: paliers, PREMIUM: paliers, PRESTIGE: paliers }),
+  })
+  .refine((r) => r.premierDepartSemaine < r.dernierDepart, {
+    message: "Le premier départ doit précéder le dernier.",
+    path: ["premierDepartSemaine"],
+  })
+  .refine((r) => r.premierDepartWeekend < r.dernierDepart, {
+    message: "Le premier départ doit précéder le dernier.",
+    path: ["premierDepartWeekend"],
+  })
+  .refine((r) => r.dernierDepart < r.retourAuPlusTard, {
+    message: "Le retour doit suivre le dernier départ.",
+    path: ["retourAuPlusTard"],
+  });
+
 /* ------------------------------------------------------ Tous les produits */
 
 export interface ReglagesProduits {
   padel: ReglagesPadel;
+  locationLibre: ReglagesLocationLibre;
 }
 
 export const REGLAGES_PAR_DEFAUT: ReglagesProduits = {
   padel: REGLAGES_PADEL_PAR_DEFAUT,
+  locationLibre: REGLAGES_LOCATION_LIBRE_PAR_DEFAUT,
 };
 
 /** Les clés de ParametreAdmin sous lesquelles chaque produit range ses réglages. */
 export const CLES_REGLAGES = {
   padel: "reglages:padel-bike",
+  locationLibre: "reglages:location-libre",
 } as const satisfies Record<keyof ReglagesProduits, string>;
 
 /**
@@ -247,8 +353,14 @@ function fusionner<T>(schema: z.ZodType<T, z.ZodTypeDef, unknown>, defaut: T, br
  * vendre au prix par défaut.
  */
 export async function lireReglagesAvec(lire: (cle: string) => Promise<string | null>): Promise<ReglagesProduits> {
-  const padel = await lire(CLES_REGLAGES.padel);
+  const [padel, locationLibre] = await Promise.all([lire(CLES_REGLAGES.padel), lire(CLES_REGLAGES.locationLibre)]);
   return {
     padel: fusionner(schemaReglagesPadel, REGLAGES_PADEL_PAR_DEFAUT, padel, CLES_REGLAGES.padel),
+    locationLibre: fusionner(
+      schemaReglagesLocationLibre,
+      REGLAGES_LOCATION_LIBRE_PAR_DEFAUT,
+      locationLibre,
+      CLES_REGLAGES.locationLibre,
+    ),
   };
 }

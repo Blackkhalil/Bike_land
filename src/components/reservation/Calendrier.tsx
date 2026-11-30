@@ -2,8 +2,7 @@
 
 import { useMemo, useState } from "react";
 
-import { ajouterJours, aujourdhui, listerJours, versISO, type DateISO } from "@/lib/dates";
-import { FERMETURE_HEURE, OUVERTURE_HEURE } from "@/data/offres";
+import { ajouterJours, aujourdhui, versISO, type DateISO } from "@/lib/dates";
 
 /**
  * Calendrier de sélection du jour de location.
@@ -15,25 +14,27 @@ import { FERMETURE_HEURE, OUVERTURE_HEURE } from "@/data/offres";
  * que lorsqu'il est réellement plein. Une sortie de 8 h à 11 h laisse le
  * vélo libre l'après-midi : le barrer serait refuser une location qui
  * peut parfaitement avoir lieu.
+ *
+ * Les jours pleins et entamés viennent du serveur (`calendrierDeLaGamme`,
+ * src/lib/ouverture.ts) : lui seul connaît les heures réglées dans
+ * l'administration (le départ dès 7 h le week-end, le dernier départ, le
+ * retour) et les sorties en groupe réservées, qui prennent leurs heures.
  */
-
-export interface PeriodeOccupee {
-  debut: DateISO;
-  fin: DateISO;
-  heureDebut: number;
-  heureFin: number;
-}
 
 const JOURS = ["L", "M", "M", "J", "V", "S", "D"];
 
 export function Calendrier({
-  periodesOccupees,
+  joursPleins: pleins,
+  joursEntames: entames,
   debut,
   fin,
   onChange,
   nombreDeMois = 2,
 }: {
-  periodesOccupees: PeriodeOccupee[];
+  /** Plus aucun départ de location libre en ligne : barrés « Journée complète ». */
+  joursPleins: readonly DateISO[];
+  /** Des départs restent, moins que d'habitude : « Partiellement réservé ». */
+  joursEntames: readonly DateISO[];
   debut: DateISO | null;
   fin: DateISO | null;
   onChange: (debut: DateISO | null, fin: DateISO | null) => void;
@@ -43,37 +44,9 @@ export function Calendrier({
   const [moisAffiche, setMoisAffiche] = useState(() => premierJour.slice(0, 7));
   const [survol, setSurvol] = useState<DateISO | null>(null);
 
-  /**
-   * Pour chaque jour touché par une réservation, les heures déjà prises.
-   *
-   * On raisonne sur une grille d'heures plutôt que sur un simple drapeau :
-   * c'est ce qui permet de distinguer « il reste de la place » de « la
-   * journée est pleine ».
-   */
-  const heuresPrises = useMemo(() => {
-    const parJour = new Map<DateISO, boolean[]>();
-    for (const periode of periodesOccupees) {
-      for (const jour of listerJours(periode.debut, periode.fin)) {
-        const grille =
-          parJour.get(jour) ?? new Array(FERMETURE_HEURE - OUVERTURE_HEURE).fill(false);
-        for (let h = periode.heureDebut; h < periode.heureFin; h += 1) {
-          const index = h - OUVERTURE_HEURE;
-          if (index >= 0 && index < grille.length) grille[index] = true;
-        }
-        parJour.set(jour, grille);
-      }
-    }
-    return parJour;
-  }, [periodesOccupees]);
-
-  /** Jours dont plus aucune heure n'est libre : eux seuls sont barrés. */
-  const joursPleins = useMemo(() => {
-    const ensemble = new Set<DateISO>();
-    for (const [jour, grille] of heuresPrises) {
-      if (grille.every(Boolean)) ensemble.add(jour);
-    }
-    return ensemble;
-  }, [heuresPrises]);
+  /** Jours où plus aucun départ n'est possible : eux seuls sont barrés. */
+  const joursPleins = useMemo(() => new Set<DateISO>(pleins), [pleins]);
+  const joursEntames = useMemo(() => new Set<DateISO>(entames), [entames]);
 
   const mois = useMemo(
     () => Array.from({ length: nombreDeMois }, (_, decalage) => decalerMois(moisAffiche, decalage)),
@@ -137,7 +110,7 @@ export function Calendrier({
                 const plein = joursPleins.has(jour);
                 // Journée entamée mais pas pleine : on la propose quand
                 // même, en signalant qu'il y reste moins de choix.
-                const entame = !plein && heuresPrises.has(jour);
+                const entame = !plein && joursEntames.has(jour);
                 const estDebut = jour === debut;
                 const estFin = jour === fin;
                 const dansPlage =

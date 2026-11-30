@@ -10,7 +10,10 @@
  * précis se ferment quand ils sont complets, pour une formule ou pour
  * toutes. L'interrupteur « Offres de groupe » (`CODE_INTERRUPTEUR_OFFRES`)
  * se règle de la même façon, mais il est désactivé tant que personne ne l'a
- * ouvert (`offresGroupeActives`).
+ * ouvert (`offresGroupeActives`). La location libre en ligne
+ * (`CODE_LOCATION_LIBRE`) s'ouvre et se ferme comme Padel bike, ouverte tant
+ * que personne ne l'a fermée (`locationLibreEnLigne`) ; le comptoir la vend
+ * dans tous les cas.
  *
  * Tout ce qui propose ou accepte une réservation passe par ce module : le
  * widget de la fiche vélo, le tunnel, et surtout le serveur, qui refuse
@@ -31,24 +34,32 @@ import {
 } from "@/data/octobre-rose";
 import {
   clotureRoadTrip,
+  CODE_LOCATION_LIBRE,
   CRENEAUX_ROAD_TRIP,
   creneauxDisponibles,
+  DUREE_MAX_LOCATION_LIBRE,
   estJourFerme,
-  FERMETURE_HEURE,
+  heuresLocationDuJour,
+  locationLibreEnLigne,
   motifDepartSurCommande,
   motifHoraireLocation,
-  OUVERTURE_HEURE,
   personnesMinRoadTrip,
   roadTripPossible,
   roadTripsDuJour,
   velosEnEtatDe,
   type GammeVelo,
+  type HeuresLocationDuJour,
+  type HorairesLocationLibre,
   type OuvertureCreneaux,
+  type SortieReservee,
 } from "@/data/offres";
 import { CODE_PADEL_BIKE } from "@/data/padel-bike";
+import type { ReglagesLocationLibre } from "@/data/reglages";
+import { lireReglages } from "@/lib/reglages";
 import { CODE_INTERRUPTEUR_OFFRES } from "@/data/reglages-offres";
 import { depot } from "@/lib/db";
-import { listerJours, type DateISO } from "@/lib/dates";
+import { joursDuCalendrier, occupationsDeLaGamme, type JoursDuCalendrier } from "@/lib/db/contrat";
+import { ajouterJours, aujourdhui, listerJours, type DateISO } from "@/lib/dates";
 import { formatDate, formatDateAvecJour } from "@/lib/format";
 import { estEnAttente } from "@/lib/reservations";
 import type { CodeOffre, JourFerme, Velo } from "@/lib/types";
@@ -82,6 +93,8 @@ export async function lireOuverture(): Promise<Ouverture> {
   }
   // Padel bike, ouvert tant que l'exploitant ne l'a pas fermé.
   if (brut.creneaux[CODE_PADEL_BIKE] ?? true) actifs.push(CODE_PADEL_BIKE);
+  // La location libre en ligne, de même : ouverte sans ligne en base.
+  if (brut.creneaux[CODE_LOCATION_LIBRE] ?? true) actifs.push(CODE_LOCATION_LIBRE);
   // Les offres de groupe, au contraire, fermées tant que l'exploitant ne les
   // a pas ouvertes : seule une ligne « actif » en base les montre.
   if (brut.creneaux[CODE_INTERRUPTEUR_OFFRES] === true) actifs.push(CODE_INTERRUPTEUR_OFFRES);
@@ -293,13 +306,48 @@ export async function creneauxOuverts(maintenant = new Date()) {
 
 /**
  * Les jours fermés à la location libre, sous la forme que comprend le
- * calendrier : une journée entière occupée. Le calendrier les barre
- * alors comme un jour complet, sans rien lui apprendre de nouveau.
+ * calendrier : une journée entière occupée, de minuit à minuit, quelles que
+ * soient les heures réglées. Le calendrier les barre alors comme un jour
+ * complet, sans rien lui apprendre de nouveau.
  */
 export function joursFermesCommeOccupes(ouverture: Ouverture) {
   return ouverture.joursFermes
     .filter((j) => j.formule !== "road-trip")
-    .map((j) => ({ debut: j.date, fin: j.date, heureDebut: OUVERTURE_HEURE, heureFin: FERMETURE_HEURE }));
+    .map((j) => ({ debut: j.date, fin: j.date, heureDebut: 0, heureFin: 24 }));
+}
+
+/**
+ * Combien de jours le calendrier d'une gamme regarde devant lui pour les
+ * sorties en groupe réservées : deux années, bien plus loin que ce qu'on
+ * réserve en pratique.
+ */
+const JOURS_DU_CALENDRIER = 731;
+
+/**
+ * Les jours du calendrier d'une gamme : ceux où plus aucun départ de
+ * location libre en ligne n'est possible (barrés), et ceux qui en ont perdu
+ * (« Partiellement réservé »). Ils se comptent sur toute la journée, avec
+ * les heures réglées dans l'administration (le départ dès 7 h le week-end,
+ * le dernier départ, le retour) et les sorties en groupe réservées, qui
+ * prennent leurs heures (`joursDuCalendrier`). `enEtat` : les vélos de la
+ * gamme en état de rouler.
+ */
+export async function calendrierDeLaGamme(
+  gamme: GammeVelo,
+  enEtat: readonly { id: string }[],
+  ouverture: Ouverture,
+  reglages: ReglagesLocationLibre,
+  aujourdhuiIci: DateISO = aujourdhui(),
+): Promise<JoursDuCalendrier> {
+  const [creneauxParVelo, sorties] = await Promise.all([
+    Promise.all(enEtat.map((velo) => depot.periodesIndisponibles(velo.id))),
+    depot.sortiesEntre(aujourdhuiIci, ajouterJours(aujourdhuiIci, JOURS_DU_CALENDRIER)),
+  ]);
+  const occupees = [...occupationsDeLaGamme(creneauxParVelo, 0, 24), ...joursFermesCommeOccupes(ouverture)];
+  // La plus courte durée que la grille réglée propose dans la gamme : un jour
+  // n'est plein que si même elle ne trouve plus de départ.
+  const dureeMin = Math.min(...reglages.grille[gamme].map((palier) => palier.heures), DUREE_MAX_LOCATION_LIBRE);
+  return joursDuCalendrier(occupees, sorties, reglages, dureeMin);
 }
 
 const JOURS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
@@ -309,9 +357,13 @@ const JOURS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "s
  * peut. C'est la vérification du serveur, appelée avant toute écriture.
  *
  * Avec la durée, l'heure de départ d'une location libre est vérifiée
- * aussi : pas pendant le road trip du week-end, pas dans le passé. La page
- * de réservation l'appelle sans durée, le tunnel recalculant les heures
- * proposées à chaque changement de durée.
+ * aussi : pas pendant une sortie en groupe réservée ce jour-là (`sorties`,
+ * lues dans la base par le serveur), pas dans le passé. La page de
+ * réservation l'appelle sans durée, le tunnel recalculant les heures
+ * proposées à chaque changement de durée. Les heures du jour (premier et
+ * dernier départ, retour) se vérifient à part (`motifBornesLocation`), et
+ * l'interrupteur de la location libre en ligne aussi
+ * (`locationLibreEnLigne`).
  *
  * Elle ne connaît pas la gamme : qu'une gamme roule ou non ce départ (le
  * Classique, pas le samedi) se vérifie à part, avec `motifRoadTripGamme`,
@@ -326,6 +378,7 @@ export function motifDeRefus(
     heureDebut: number;
     dureeHeures?: number;
   },
+  sorties: readonly SortieReservee[] = [],
 ): string | null {
   if (demande.offre === "octobre-rose") {
     // Le jour désigne la sortie : chacune a son heure limite et son réglage.
@@ -370,9 +423,51 @@ export function motifDeRefus(
     }
   }
   if (demande.dureeHeures !== undefined) {
-    return motifHoraireLocation(demande.dateDebut, demande.heureDebut, demande.dureeHeures);
+    return motifHoraireLocation(demande.dateDebut, demande.heureDebut, demande.dureeHeures, new Date(), sorties);
   }
   return null;
+}
+
+/**
+ * Ce qu'il faut pour proposer et vérifier les heures de location libre d'un
+ * jour : les heures réglées et les sorties en groupe réservées ce jour-là,
+ * lues dans la base. Réservé au serveur.
+ */
+export interface ContexteLocationLibre {
+  horaires: HorairesLocationLibre;
+  sorties: SortieReservee[];
+}
+
+export async function contexteLocationLibre(date: DateISO): Promise<ContexteLocationLibre & { reglages: ReglagesLocationLibre }> {
+  const [sorties, reglages] = await Promise.all([depot.sortiesDuJour(date), lireReglages()]);
+  const { premierDepartSemaine, premierDepartWeekend, dernierDepart, retourAuPlusTard } = reglages.locationLibre;
+  return {
+    horaires: { premierDepartSemaine, premierDepartWeekend, dernierDepart, retourAuPlusTard },
+    sorties,
+    reglages: reglages.locationLibre,
+  };
+}
+
+/**
+ * Les heures de location libre en ligne d'un jour, pour ces durées : celles
+ * que le tunnel propose, le serveur les revérifiant à l'envoi. Aucune quand
+ * la location libre en ligne est fermée, ou le jour fermé à la location
+ * libre depuis le tableau de bord.
+ */
+export async function heuresDuJourEnLigne(
+  date: DateISO,
+  gamme: GammeVelo,
+  maintenant: Date = new Date(),
+  ouverture?: Ouverture,
+): Promise<HeuresLocationDuJour> {
+  const [reglees, contexte] = await Promise.all([ouverture ?? lireOuverture(), contexteLocationLibre(date)]);
+  // Fermée en ligne, tous les jours, ou ce jour-là seulement : le tunnel ne
+  // dit pas la même chose au client (`fermeeEnLigne`).
+  const fermeeEnLigne = !locationLibreEnLigne(reglees);
+  const ouverte = !fermeeEnLigne && !estJourFerme(reglees.joursFermes, date, "location-libre");
+  // Les durées que la grille réglée propose pour cette gamme.
+  const durees = contexte.reglages.grille[gamme].map((palier) => palier.heures);
+  return heuresLocationDuJour(date, durees, { ...contexte, ouverte, fermeeEnLigne }, maintenant);
 }
 
 /**

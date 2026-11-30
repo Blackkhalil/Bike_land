@@ -2,25 +2,48 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 
+import { BoutonLien } from "@/components/Bouton";
 import { DonneesStructurees } from "@/components/DonneesStructurees";
 import { Section, TitreSection } from "@/components/ui";
-import { GAMME_LA_PLUS_PRISE, GAMMES, GRILLE_HORAIRE, sortieEncadreeDe, velosEnEtatDe } from "@/data/offres";
+import {
+  GAMME_LA_PLUS_PRISE,
+  GAMMES,
+  locationLibreEnLigne,
+  prixEntreeLocation,
+  prixMinimumLocation,
+  sortieEncadreeDe,
+  SUITE_LOCATION_LIBRE_FERMEE,
+  TITRE_LOCATION_LIBRE_FERMEE,
+  velosEnEtatDe,
+} from "@/data/offres";
+import { REGLAGES_PAR_DEFAUT } from "@/data/reglages";
 import { depot } from "@/lib/db";
 import { filDAriane } from "@/lib/donnees-structurees";
 import { formatXof } from "@/lib/format";
 import { offresGroupeEnVente } from "@/lib/offres-groupe/vitrine";
+import { lireOuverture } from "@/lib/ouverture";
+import { lireReglages } from "@/lib/reglages";
 import { metadonneesPage } from "@/lib/seo";
 
-/** L'heure de vélo la moins chère, toutes gammes confondues. */
-const PRIX_HEURE_MINIMUM = Math.min(...Object.values(GRILLE_HORAIRE).map((grille) => grille[0].prixXof));
-
-export const metadata: Metadata = metadonneesPage({
-  titre: `Vélos à louer à Cotonou dès ${formatXof(PRIX_HEURE_MINIMUM)} l'heure`,
-  description:
-    "Trois gammes de vélos à louer sur la route des Pêches à Cotonou : Classique, Premium et Prestige. " +
-    "Choisissez votre gamme et votre jour, réservez en ligne.",
-  chemin: "/velos",
-});
+/** L'heure de vélo la moins chère, d'après la grille réglée, tant que la location libre se réserve en ligne. */
+export async function generateMetadata(): Promise<Metadata> {
+  const [reglages, ouverture] = await Promise.all([
+    lireReglages().catch(() => REGLAGES_PAR_DEFAUT),
+    lireOuverture(),
+  ]);
+  const locationLibre = locationLibreEnLigne(ouverture);
+  return metadonneesPage({
+    titre: locationLibre
+      ? `Vélos à louer à Cotonou dès ${formatXof(prixMinimumLocation(reglages.locationLibre.grille))} l'heure`
+      : "Nos vélos à Cotonou, route des Pêches",
+    description:
+      "Trois gammes de vélos sur la route des Pêches à Cotonou : Classique, Premium et Prestige. " +
+      (locationLibre
+        ? "Choisissez votre gamme et votre jour, réservez en ligne."
+        : "Chaque vélo est préparé et réglé à votre taille au départ."),
+    chemin: "/velos",
+  });
+}
 
 /**
  * Page régénérée au plus une fois par minute : elle compte les vélos de
@@ -41,7 +64,11 @@ export const revalidate = 60;
  * vélos.
  */
 export default async function PageCatalogue() {
-  const [velos, groupe] = await Promise.all([depot.listerVelos(), offresGroupeEnVente()]);
+  const [velos, ouverture, reglages] = await Promise.all([depot.listerVelos(), lireOuverture(), lireReglages()]);
+  const groupe = await offresGroupeEnVente(ouverture);
+  // La location libre en ligne, fermée depuis le tableau de bord : plus de
+  // prix à l'heure ; une gamme sans road trip ne mène plus à sa page.
+  const locationLibre = locationLibreEnLigne(ouverture);
   const gammes = GAMMES.map((gamme) => {
     const deLaGamme = velos.filter((velo) => velo.gamme === gamme.code);
     return {
@@ -67,10 +94,29 @@ export default async function PageCatalogue() {
           pour la route des Pêches
         </TitreSection>
         <p className="mt-6 max-w-xl text-[0.98rem] leading-relaxed text-craie/70">
-          Trois gammes, trois tarifs. Choisissez votre gamme, puis votre formule et votre jour&nbsp;:
-          nous vous attribuons un vélo libre de la gamme, réglé à votre taille au départ, et un
-          coordinateur vérifie freins et pression avant que vous partiez.
+          {locationLibre ? (
+            <>
+              Trois gammes, trois tarifs. Choisissez votre gamme, puis votre formule et votre jour&nbsp;:
+              nous vous attribuons un vélo libre de la gamme, réglé à votre taille au départ, et un
+              coordinateur vérifie freins et pression avant que vous partiez.
+            </>
+          ) : (
+            // Fermée en ligne : ni tarif à l'heure, ni formule à choisir ici.
+            <>
+              Trois gammes, chacune avec sa machine. Chaque vélo est réglé à votre taille au départ, et un
+              coordinateur vérifie freins et pression avant que vous partiez.
+            </>
+          )}
         </p>
+        {!locationLibre && (
+          <div className="mt-8 max-w-xl rounded-[var(--radius-carte)] border border-craie/15 bg-noir-releve p-5">
+            <p className="font-semibold">{TITRE_LOCATION_LIBRE_FERMEE}</p>
+            <p className="mt-2 text-[0.9rem] leading-relaxed text-craie/75">{SUITE_LOCATION_LIBRE_FERMEE}</p>
+            <BoutonLien href="/produits" variante="primaire" className="mt-4">
+              Voir nos sorties
+            </BoutonLien>
+          </div>
+        )}
       </div>
 
       {gammes.length === 0 ? (
@@ -120,34 +166,55 @@ export default async function PageCatalogue() {
                     </span>
                     <span className="mt-2 text-[0.88rem] leading-relaxed text-craie/70">{gamme.pourQui}</span>
                     <span className="mb-5 mt-5 block">
-                      <span className="font-display text-[1.9rem] font-extrabold leading-none tabular-nums text-orange-signal">
-                        {formatXof(GRILLE_HORAIRE[gamme.code][0].prixXof)}
-                      </span>
-                      <span className="mt-1 block text-[0.8rem] text-craie/60">
-                        l&apos;heure
-                        {/* Le road trip du samedi, pour le Premium et le
-                            Prestige. Le Classique n'a pas de sortie encadrée
-                            en ligne : ni phrase, ni séparateur. */}
-                        {gamme.sortie && (
-                          <>
-                            {" ·"}{" "}
-                            <span className="inline-block">
-                              {gamme.sortie.nomDansLaPhrase} {gamme.sortie.avantPrix}{" "}
-                              <span className="whitespace-nowrap">{formatXof(gamme.sortie.prixMinimum)} / pers.</span>
-                              {gamme.sortie.groupeMin > 1 && (
-                                <span className="whitespace-nowrap">, {gamme.sortie.groupeMin} pers. min.</span>
-                              )}
-                            </span>
-                          </>
-                        )}
-                      </span>
+                      {locationLibre ? (
+                        <>
+                          <span className="font-display text-[1.9rem] font-extrabold leading-none tabular-nums text-orange-signal">
+                            {formatXof(prixEntreeLocation(gamme.code, reglages.locationLibre.grille))}
+                          </span>
+                          <span className="mt-1 block text-[0.8rem] text-craie/60">
+                            l&apos;heure
+                            {/* Le road trip du samedi, pour le Premium et le
+                                Prestige. Le Classique n'a pas de sortie encadrée
+                                en ligne : ni phrase, ni séparateur. */}
+                            {gamme.sortie && (
+                              <>
+                                {" ·"}{" "}
+                                <span className="inline-block">
+                                  {gamme.sortie.nomDansLaPhrase} {gamme.sortie.avantPrix}{" "}
+                                  <span className="whitespace-nowrap">{formatXof(gamme.sortie.prixMinimum)} / pers.</span>
+                                  {gamme.sortie.groupeMin > 1 && (
+                                    <span className="whitespace-nowrap">, {gamme.sortie.groupeMin} pers. min.</span>
+                                  )}
+                                </span>
+                              </>
+                            )}
+                          </span>
+                        </>
+                      ) : gamme.sortie ? (
+                        // Location libre fermée : le road trip de la gamme reste.
+                        <>
+                          <span className="font-display text-[1.9rem] font-extrabold leading-none tabular-nums text-orange-signal">
+                            {formatXof(gamme.sortie.prixMinimum)}
+                          </span>
+                          <span className="mt-1 block text-[0.8rem] text-craie/60">
+                            par personne, {gamme.sortie.nomDansLaPhrase}
+                            {gamme.sortie.groupeMin > 1 && (
+                              <span className="whitespace-nowrap">, {gamme.sortie.groupeMin} pers. min.</span>
+                            )}
+                          </span>
+                        </>
+                      ) : (
+                        // Fermée en ligne, dit une seule fois en tête de page : la carte
+                        // décrit la machine.
+                        <span className="block text-[0.85rem] text-craie/60">{gamme.machine}</span>
+                      )}
                     </span>
                     <span className="mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-craie/15 pt-4 text-[0.85rem]">
                       <span className="text-craie/70">
                         {gamme.nombre === 1 ? "1 vélo, exemplaire unique" : `${gamme.nombre} vélos`}
                       </span>
                       <span className="inline-flex items-center gap-1.5 whitespace-nowrap font-semibold text-craie underline-offset-4 group-hover:underline">
-                        Réserver un vélo {gamme.nom}
+                        {locationLibre || gamme.sortie ? `Réserver un vélo ${gamme.nom}` : `Voir les vélos ${gamme.nom}`}
                         <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
                           <path d="M1.5 6h9M6.5 2l4 4-4 4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
                         </svg>

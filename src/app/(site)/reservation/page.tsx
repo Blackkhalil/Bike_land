@@ -13,16 +13,19 @@ import {
   departsComplets,
   DUREE_ROAD_TRIP_HEURES,
   GAMMES,
-  GRILLE_HORAIRE,
-  heuresDepartPossibles,
+  locationLibreEnLigne,
   motifRoadTripGamme,
   roadTripPossible,
+  sortieEncadreeDe,
+  SUITE_LOCATION_LIBRE_FERMEE,
+  TITRE_LOCATION_LIBRE_FERMEE,
 } from "@/data/offres";
 import { MESSAGES_WHATSAPP } from "@/data/produits";
 import type { CodeOffre } from "@/lib/types";
 import { depot } from "@/lib/db";
 import { aujourdhui, estDateISOValide } from "@/lib/dates";
-import { departsDeLaGamme, lireOuverture, motifDeRefus } from "@/lib/ouverture";
+import { departsDeLaGamme, heuresDuJourEnLigne, lireOuverture, motifDeRefus } from "@/lib/ouverture";
+import { lireReglages } from "@/lib/reglages";
 import { formatDate } from "@/lib/format";
 import { offresGroupeEnVente } from "@/lib/offres-groupe/vitrine";
 import { lienWhatsApp, site } from "@/lib/site";
@@ -50,7 +53,7 @@ export default async function PageReservation({ searchParams }: { searchParams: 
   // refuse toute duree hors grille.
   const offre: CodeOffre = parametres.offre === "location-libre" ? "location-libre" : "road-trip";
   const heuresBrutes = Number(parametres.heures);
-  const dureeHeures = Number.isInteger(heuresBrutes) ? heuresBrutes : 2;
+  const dureeDemandee = Number.isInteger(heuresBrutes) ? heuresBrutes : 2;
   const personnesBrutes = Number(parametres.personnes);
   const nombrePersonnes =
     Number.isInteger(personnesBrutes) && personnesBrutes > 0 ? Math.min(personnesBrutes, 12) : 1;
@@ -58,19 +61,6 @@ export default async function PageReservation({ searchParams }: { searchParams: 
   const debut = typeof parametres.debut === "string" ? parametres.debut : null;
   const fin = typeof parametres.fin === "string" ? parametres.fin : null;
 
-  // Heure de départ. Le road trip part au créneau encadré ; la location
-  // libre accepte l'heure passée dans l'URL, à condition qu'elle laisse
-  // le temps de rendre le vélo avant la fermeture, qu'elle n'empiète pas
-  // sur le road trip du week-end et qu'elle ne soit pas déjà passée.
-  const maintenant = new Date();
-  const heureBrute = Number(parametres.heure);
-  const departsPossibles = heuresDepartPossibles(dureeHeures, debut ?? undefined, maintenant);
-  const heureDebut =
-    offre === "road-trip"
-      ? CRENEAUX_ROAD_TRIP[0].heureDebut
-      : departsPossibles.includes(heureBrute)
-        ? heureBrute
-        : (departsPossibles[0] ?? CRENEAUX_ROAD_TRIP[0].heureDebut);
   // Sans période valide, il n'y a rien à réserver : on renvoie au catalogue
   // plutôt que d'afficher un tunnel vide.
   if (
@@ -88,7 +78,39 @@ export default async function PageReservation({ searchParams }: { searchParams: 
   // Les créneaux encadrés se calculent ici, sur le serveur : le tunnel
   // est un composant client, et y appeler `new Date()` donnerait une
   // valeur différente de celle du rendu serveur.
-  const ouverture = await lireOuverture();
+  const maintenant = new Date();
+  const [ouverture, reglages] = await Promise.all([lireOuverture(), lireReglages()]);
+  // La location libre en ligne, fermée depuis le tableau de bord : le
+  // tunnel ne la propose plus, un lien vers elle mène à l'explication.
+  const locationLibre = locationLibreEnLigne(ouverture);
+
+  const veloDuLien = !segmentGamme && slug ? await depot.trouverVeloParSlug(slug) : null;
+  const codeGamme = segmentGamme?.toUpperCase() ?? veloDuLien?.gamme;
+  const gamme = GAMMES.find((entree) => entree.code === codeGamme);
+  if (!gamme) redirect("/velos");
+
+  // Les heures de location libre du jour, d'après les heures réglées et les
+  // sorties en groupe déjà réservées (le week-end, dès 7 h tant qu'aucune
+  // n'est réservée ce matin-là), pour les durées que la grille réglée
+  // propose dans la gamme. Le tunnel les reçoit, puis les redemande.
+  const heuresDuJour = await heuresDuJourEnLigne(debut, gamme.code, maintenant, ouverture);
+  const departsPour = (heures: number) => heuresDuJour.parDuree[String(heures)] ?? [];
+  // La durée demandée, si la grille réglée la propose dans la gamme ; sinon
+  // la première qu'elle propose.
+  const dureesGamme = reglages.locationLibre.grille[gamme.code].map((palier) => palier.heures);
+  const dureeHeures = dureesGamme.includes(dureeDemandee) ? dureeDemandee : (dureesGamme[0] ?? dureeDemandee);
+
+  // Heure de départ. Le road trip part au créneau encadré ; la location
+  // libre accepte l'heure passée dans l'URL, à condition qu'elle soit
+  // proposée ce jour-là pour cette durée.
+  const heureBrute = Number(parametres.heure);
+  const departsPossibles = departsPour(dureeHeures);
+  const heureDebut =
+    offre === "road-trip"
+      ? CRENEAUX_ROAD_TRIP[0].heureDebut
+      : departsPossibles.includes(heureBrute)
+        ? heureBrute
+        : (departsPossibles[0] ?? CRENEAUX_ROAD_TRIP[0].heureDebut);
   // Offres de groupe ouvertes (décision 1) : le road trip par gamme et
   // Gbashi bike sur commande passent au chatbot. Coupé : le tunnel d'avant.
   const enGroupe = (await offresGroupeEnVente(ouverture)) !== null;
@@ -101,11 +123,6 @@ export default async function PageReservation({ searchParams }: { searchParams: 
     offre === "location-libre"
       ? motifDeRefus(ouverture, { offre, dateDebut: debut, dateFin: fin, heureDebut })
       : null;
-
-  const veloDuLien = !segmentGamme && slug ? await depot.trouverVeloParSlug(slug) : null;
-  const codeGamme = segmentGamme?.toUpperCase() ?? veloDuLien?.gamme;
-  const gamme = GAMMES.find((entree) => entree.code === codeGamme);
-  if (!gamme) redirect("/velos");
 
   const [points, parc, departs] = await Promise.all([
     depot.listerPointsDeRetrait(),
@@ -143,7 +160,9 @@ export default async function PageReservation({ searchParams }: { searchParams: 
   // mène au road trip en groupe, avec le chatbot (décision 1).
   const roadTripRemplace = enGroupe && offre === "road-trip" && !surCommande;
   const horsGamme =
-    !roadTripRemplace && offre === "road-trip" && creneauDuJour(debut) ? motifRoadTripGamme(gamme.code, debut) : null;
+    !roadTripRemplace && offre === "road-trip" && creneauDuJour(debut)
+      ? motifRoadTripGamme(gamme.code, debut, locationLibre)
+      : null;
   if (surCommande || horsGamme || roadTripRemplace) {
     disponible = false;
   } else if (offre === "road-trip") {
@@ -157,9 +176,9 @@ export default async function PageReservation({ searchParams }: { searchParams: 
         break;
       }
     }
-    const plusCourte = GRILLE_HORAIRE[gamme.code][0].heures;
+    const plusCourte = reglages.locationLibre.grille[gamme.code][0]?.heures ?? dureeHeures;
     if (!disponible && plusCourte < dureeHeures) {
-      for (const heure of heuresDepartPossibles(plusCourte, debut, maintenant)) {
+      for (const heure of departsPour(plusCourte)) {
         if (await gammeLibreA(heure, plusCourte)) {
           heureRetenue = heure;
           dureeRetenue = plusCourte;
@@ -180,6 +199,18 @@ export default async function PageReservation({ searchParams }: { searchParams: 
   const apercu = veloDuLien ?? enEtat.find((velo) => velo.photo) ?? enEtat[0];
   const lienGamme = `/reserver/${gamme.code.toLowerCase()}`;
 
+  // La location libre en ligne fermée : un lien vers elle mène à
+  // l'explication. Un road trip que la gamme ne roule pas en ce moment (le
+  // tunnel retomberait sur la location libre) le dit, lui, sans parler de la
+  // location libre. Le road trip de la gamme reste au tunnel.
+  const roadTripAuTunnel =
+    offre === "road-trip" &&
+    sortieEncadreeDe(gamme.code, personnesMax) !== null &&
+    departs.creneaux.length + departs.complets.length > 0;
+  const locationLibreFermee = !locationLibre && offre !== "road-trip";
+  const roadTripIntrouvable =
+    !locationLibre && offre === "road-trip" && !surCommande && !horsGamme && !roadTripRemplace && !roadTripAuTunnel;
+
   const optionsDemandees = (
     Array.isArray(parametres.option) ? parametres.option : parametres.option ? [parametres.option] : []
   ).filter((code) => optionsLocation.some((option) => option.code === code));
@@ -190,7 +221,34 @@ export default async function PageReservation({ searchParams }: { searchParams: 
         Plus que quelques minutes
       </TitreSection>
 
-      {refusLocation ? (
+      {locationLibreFermee || roadTripIntrouvable ? (
+        <div className="mt-12 max-w-xl rounded-[var(--radius-bloc)] bg-white p-8">
+          <p className="titre-editorial text-[1.4rem]">
+            {roadTripIntrouvable ? `Pas de road trip en ${gamme.nom} pour le moment` : TITRE_LOCATION_LIBRE_FERMEE}
+          </p>
+          <p className="mt-4 text-[0.95rem] leading-relaxed text-gris-cadre">
+            {roadTripIntrouvable
+              ? `Aucun départ de road trip ne se réserve en ${gamme.nom} en ce moment. Nos autres sorties vous attendent.`
+              : SUITE_LOCATION_LIBRE_FERMEE}{" "}
+            Aucun montant n&apos;a été prélevé.
+          </p>
+          <div className="mt-6 flex flex-wrap gap-3">
+            {enGroupe && (
+              <BoutonChatGroupe variante="sombre">Réserver en groupe</BoutonChatGroupe>
+            )}
+            <Link
+              href="/produits"
+              className={
+                enGroupe
+                  ? "inline-flex rounded-full border border-noir-piste/30 px-6 py-3 text-sm font-semibold text-noir-piste"
+                  : "inline-flex rounded-full bg-noir-piste px-6 py-3 text-sm font-semibold text-craie"
+              }
+            >
+              Voir nos sorties
+            </Link>
+          </div>
+        </div>
+      ) : refusLocation ? (
         <div className="mt-12 max-w-xl rounded-[var(--radius-bloc)] bg-white p-8">
           <p className="titre-editorial text-[1.4rem]">Ce jour est complet</p>
           <p className="mt-4 text-[0.95rem] leading-relaxed text-gris-cadre">
@@ -217,12 +275,15 @@ export default async function PageReservation({ searchParams }: { searchParams: 
             <BoutonChatGroupe offre="gbashi-groupe" variante="sombre">
               Réserver Gbashi Bike
             </BoutonChatGroupe>
-            <Link
-              href={lienGamme}
-              className="inline-flex rounded-full border border-noir-piste/30 px-6 py-3 text-sm font-semibold text-noir-piste"
-            >
-              Réserver un vélo {gamme.nom}
-            </Link>
+            {/* La location libre fermée en ligne : la page de la gamme n'aurait rien à réserver. */}
+            {locationLibre && (
+              <Link
+                href={lienGamme}
+                className="inline-flex rounded-full border border-noir-piste/30 px-6 py-3 text-sm font-semibold text-noir-piste"
+              >
+                Réserver un vélo {gamme.nom}
+              </Link>
+            )}
           </div>
         </div>
       ) : roadTripRemplace ? (
@@ -237,12 +298,15 @@ export default async function PageReservation({ searchParams }: { searchParams: 
             <BoutonChatGroupe offre="road-trip-groupe" variante="sombre">
               Road trip en groupe
             </BoutonChatGroupe>
-            <Link
-              href={lienGamme}
-              className="inline-flex rounded-full border border-noir-piste/30 px-6 py-3 text-sm font-semibold text-noir-piste"
-            >
-              Louer un vélo {gamme.nom} à l&apos;heure
-            </Link>
+            {/* La location libre fermée en ligne : plus de vélo à l'heure à proposer. */}
+            {locationLibre && (
+              <Link
+                href={lienGamme}
+                className="inline-flex rounded-full border border-noir-piste/30 px-6 py-3 text-sm font-semibold text-noir-piste"
+              >
+                Louer un vélo {gamme.nom} à l&apos;heure
+              </Link>
+            )}
           </div>
         </div>
       ) : surCommande ? (
@@ -265,12 +329,14 @@ export default async function PageReservation({ searchParams }: { searchParams: 
             >
               Commander sur WhatsApp
             </a>
-            <Link
-              href={lienGamme}
-              className="inline-flex rounded-full border border-noir-piste/30 px-6 py-3 text-sm font-semibold text-noir-piste"
-            >
-              Réserver un vélo {gamme.nom}
-            </Link>
+            {locationLibre && (
+              <Link
+                href={lienGamme}
+                className="inline-flex rounded-full border border-noir-piste/30 px-6 py-3 text-sm font-semibold text-noir-piste"
+              >
+                Réserver un vélo {gamme.nom}
+              </Link>
+            )}
           </div>
         </div>
       ) : horsGamme ? (
@@ -294,11 +360,12 @@ export default async function PageReservation({ searchParams }: { searchParams: 
                 Road trip en {autre.nom}
               </Link>
             ))}
+            {/* Fermée en ligne, la location libre n'est plus une solution : les sorties le sont. */}
             <Link
-              href={`${lienGamme}?debut=${debut}`}
+              href={locationLibre ? `${lienGamme}?debut=${debut}` : "/produits"}
               className="inline-flex rounded-full border border-noir-piste/30 px-6 py-3 text-sm font-semibold text-noir-piste"
             >
-              Rester en {gamme.nom}
+              {locationLibre ? `Rester en ${gamme.nom}` : "Voir nos sorties"}
             </Link>
           </div>
         </div>
@@ -320,6 +387,9 @@ export default async function PageReservation({ searchParams }: { searchParams: 
             instant={maintenant.getTime()}
             optionsInitiales={optionsDemandees}
             roadTripEnGroupe={enGroupe}
+            heuresInitiales={heuresDuJour}
+            locationLibre={locationLibre}
+            reglages={reglages}
           />
         </div>
       ) : (

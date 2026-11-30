@@ -136,6 +136,9 @@ const ici = heureAuBenin();
 const jour = ajouterJours(ici.date, 3);
 const client = { prenom: "Awa", nom: "Padel", email: "awa.padel@example.com", telephone: "+229 01 97 00 00 01" };
 const demande = (n: number, date = jour, autre = {}) => ({ offre: "padel-bike", date, nombrePersonnes: n, client, moyenPaiement: "MTN_MONEY", cgvAcceptees: true, ...autre });
+// L'ouverture par défaut (20 novembre 2026) est passée : une ouverture encore
+// à venir, pour que ce cas ne dépende pas du jour où le test tourne.
+await enregistrerReglages("padel", { ...R, ouverture: ajouterJours(ici.date, 30) });
 let r = await appeler(reserver, "/api/reservations", demande(2), "203.0.113.90");
 verifier("avant le 20 novembre : 403 FERME, aucun montant", [r.statut, r.donnees.code], [403, "FERME"]);
 

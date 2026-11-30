@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { Bouton } from "@/components/Bouton";
 import { RoadTripEnGroupe } from "@/components/offres-groupe/RoadTripEnGroupe";
@@ -12,24 +12,25 @@ import { Pastille } from "@/components/ui";
 import { optionsLocation } from "@/data/catalogue";
 import {
   creneauDuJour,
+  departDejaPasse,
   DUREE_ROAD_TRIP_HEURES as dureeRoadTrip,
   EXIGENCES,
+  exigencesLocationLibre,
   EXPIRATION_PANIER_MINUTES,
-  DERNIER_DEPART_HEURE as dernierDepart,
-  FERMETURE_HEURE as fermeture,
   formatHeure,
   GAMMES,
-  GRILLE_HORAIRE,
-  heuresDepartPossibles,
   OFFRES,
   noteDepartsHorsGamme,
-  OUVERTURE_HEURE as ouvertureAtelier,
   personnesMinRoadTrip,
+  plagesEnClair,
+  prixEntreeLocation,
   prixRoadTripDu,
   roadTripPossible,
-  roadTripsDuJour,
   sortieEncadreeDe,
+  SUITE_LOCATION_LIBRE_FERMEE,
+  TITRE_LOCATION_LIBRE_FERMEE,
   type GammeVelo,
+  type HeuresLocationDuJour,
 } from "@/data/offres";
 
 /** « Premium » : le nom d'une gamme, pour les phrases. */
@@ -42,6 +43,7 @@ import { oublierDemande, retenirDemande } from "@/lib/demande-en-attente";
 import { RepriseDemande } from "./RepriseDemande";
 import { SuiviPaiementMomo } from "./SuiviPaiementMomo";
 import { calculerDevis } from "@/lib/tarification";
+import { REGLAGES_PAR_DEFAUT, type ReglagesLocationLibre, type ReglagesProduits } from "@/data/reglages";
 import type {
   CodeOffre,
   MoyenPaiement,
@@ -61,6 +63,9 @@ import { site } from "@/lib/site";
  */
 
 type Etape = 1 | 2 | 3;
+
+/** L'instant où la demande non payée cesse de retenir ses vélos, lu à l'envoi. */
+const finDuPanier = () => Date.now() + EXPIRATION_PANIER_MINUTES * 60_000;
 
 const etapes: { numero: Etape; titre: string }[] = [
   { numero: 1, titre: "Votre location" },
@@ -126,6 +131,24 @@ interface Props {
    * et un bouton ouvrent le chatbot sur le road trip en groupe.
    */
   roadTripEnGroupe?: boolean;
+  /**
+   * Les heures de location libre du jour, calculées par le serveur au rendu
+   * de la page (`heuresDuJourEnLigne`) : elles dépendent des sorties en
+   * groupe réservées ce jour-là. Le tunnel les redemande ensuite au serveur
+   * chaque minute (/api/disponibilite/heures).
+   */
+  heuresInitiales: HeuresLocationDuJour;
+  /**
+   * La location libre se réserve-t-elle en ligne ? Fermée depuis le tableau
+   * de bord, la formule n'est pas proposée : seul le road trip reste.
+   */
+  locationLibre?: boolean;
+  /**
+   * Les réglages des produits, lus par le serveur : la grille et la caution
+   * de la location libre. Le devis affiché les suit ; le serveur recalcule
+   * tout à l'envoi.
+   */
+  reglages?: ReglagesProduits;
 }
 
 export function TunnelReservation({
@@ -144,8 +167,17 @@ export function TunnelReservation({
   instant,
   optionsInitiales,
   roadTripEnGroupe = false,
+  heuresInitiales,
+  locationLibre = true,
+  reglages = REGLAGES_PAR_DEFAUT,
 }: Props) {
   const routeur = useRouter();
+  // La location libre réglée dans l'administration : la grille de la gamme et
+  // la caution. Reçues avec la page ; remplacées par celles du moment quand le
+  // serveur refuse un prix ou une durée qui ont changé entre-temps.
+  const [locationReglee, setLocationReglee] = useState<ReglagesLocationLibre>(reglages.locationLibre);
+  const reglagesCourants: ReglagesProduits = { ...reglages, locationLibre: locationReglee };
+  const grilleGamme = locationReglee.grille[gamme];
   const [etape, setEtape] = useState<Etape>(1);
 
   // La sortie encadrée que la gamme réserve en ligne : le road trip du
@@ -240,6 +272,8 @@ export function TunnelReservation({
     moyen: MoyenPaiement;
     telephone: string;
     urlCheckout?: string;
+    /** Ce que le téléphone va demander : le total enregistré par le serveur, frais compris. */
+    montantXof: number;
   } | null>(null);
   const [messagePaiement, setMessagePaiement] = useState<string | null>(null);
 
@@ -298,13 +332,46 @@ export function TunnelReservation({
     return () => clearInterval(minuteur);
   }, []);
 
+  // Les heures de location libre du jour viennent du serveur : elles
+  // dépendent des sorties en groupe réservées ce jour-là (le week-end, la
+  // location libre part dès 7 h tant qu'aucune n'est réservée ce matin-là).
+  // Reçues avec la page, puis redemandées chaque minute, et après un refus
+  // du serveur pour une heure prise entre-temps.
+  const [heuresDuJour, setHeuresDuJour] = useState<HeuresLocationDuJour>(heuresInitiales);
+  const [relecture, setRelecture] = useState(0);
+  // Le serveur a refusé la location libre, fermée en ligne entre-temps : la
+  // carte « fermée » le dit sans attendre la relecture des heures.
+  const [fermeeApresRefus, setFermeeApresRefus] = useState(false);
+  useEffect(() => {
+    if (offre !== "location-libre") return;
+    const controleur = new AbortController();
+    fetch("/api/disponibilite/heures", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ date: dateDebut, gamme }),
+      signal: controleur.signal,
+    })
+      .then((reponse) => (reponse.ok ? reponse.json() : null))
+      .then((donnees: HeuresLocationDuJour | null) => {
+        if (donnees && donnees.date === dateDebut && donnees.parDuree) {
+          setHeuresDuJour(donnees);
+          if (!donnees.fermeeEnLigne) setFermeeApresRefus(false);
+        }
+      })
+      .catch(() => undefined);
+    return () => controleur.abort();
+  }, [offre, dateDebut, gamme, maintenant, relecture]);
+
+  // Les départs proposés pour une durée : ceux que le serveur a donnés pour
+  // ce jour, moins ceux que l'horloge a dépassés depuis.
+  const departsPour = (heures: number) =>
+    heuresDuJour.date === dateDebut
+      ? (heuresDuJour.parDuree[String(heures)] ?? []).filter((heure) => !departDejaPasse(dateDebut, heure, maintenant))
+      : [];
+
   // Heures de départ compatibles avec la durée et le jour choisis : retour
-  // avant la fermeture, rien pendant le road trip du week-end, rien de
-  // déjà passé.
-  const departsPossibles = useMemo(
-    () => heuresDepartPossibles(dureeHeures, dateDebut, maintenant),
-    [dureeHeures, dateDebut, maintenant],
-  );
+  // avant la fermeture, rien pendant une sortie réservée, rien de déjà passé.
+  const departsPossibles = departsPour(dureeHeures);
 
   // L'heure affichée et envoyée est toujours l'une de celles proposées :
   // si l'heure retenue vient de passer, on prend le premier départ encore
@@ -316,7 +383,16 @@ export function TunnelReservation({
       : heureDebut;
   const aucunDepart = heureRetenue === undefined;
   const heureAffichee = heureRetenue ?? heureDebut;
-  const roadTripsCeJour = offre === "location-libre" ? roadTripsDuJour(dateDebut) : [];
+  // Les heures prises ce jour-là par les sorties en groupe réservées, dites
+  // au client : la location libre se loue avant ou après.
+  const sortiesCeJour = offre === "location-libre" && heuresDuJour.date === dateDebut ? heuresDuJour.sorties : [];
+  // La location libre fermée en ligne depuis le tableau de bord pendant que la
+  // page était ouverte (relu chaque minute, ou dit par un refus du serveur) :
+  // plus proposée, et une carte remplace les étapes, sans prix ni paiement.
+  const fermeeEnLigne = heuresDuJour.fermeeEnLigne || fermeeApresRefus;
+  const locationLibreProposee = locationLibre && !fermeeEnLigne;
+  const afficherFermee = offre === "location-libre" && fermeeEnLigne && !attentePaiement;
+  const etapeAffichee = afficherFermee ? null : etape;
 
   // Un vélo par personne, de la gamme choisie : le plafond est ce qu'il
   // reste de cette gamme à l'heure retenue, demandé au serveur dès que le
@@ -372,29 +448,40 @@ export function TunnelReservation({
 
   // Les devis se calculent à chaque rendu : c'est une fonction pure et
   // légère, et le compilateur de React s'occupe de la mémoïsation.
-  const devis = calculerDevis({
-    offre,
-    // La gamme choisie fixe le tarif. Le serveur recalcule tout avant
-    // d'encaisser : ce qui est affiché ici n'engage rien.
-    gamme,
-    // Le jour aussi, en road trip : Gbashi bike, le dimanche, a son prix.
-    date: dateDuPrix,
-    nombrePersonnes: nombreEffectif,
-    dureeHeures: offre === "location-libre" ? dureeHeures : undefined,
-    options: optionsChoisies.map((code) => ({ code, quantite: 1 })),
-    remise: remise ?? undefined,
-  });
+  // La durée tarifée : celle choisie si la grille réglée la propose dans la
+  // gamme, sinon sa première durée (un réglage changé entre-temps).
+  const dureeTarifee = grilleGamme.some((palier) => palier.heures === dureeHeures)
+    ? dureeHeures
+    : (grilleGamme[0]?.heures ?? dureeHeures);
+  const devis = calculerDevis(
+    {
+      offre,
+      // La gamme choisie fixe le tarif. Le serveur recalcule tout avant
+      // d'encaisser : ce qui est affiché ici n'engage rien.
+      gamme,
+      // Le jour aussi, en road trip : Gbashi bike, le dimanche, a son prix.
+      date: dateDuPrix,
+      nombrePersonnes: nombreEffectif,
+      dureeHeures: offre === "location-libre" ? dureeTarifee : undefined,
+      options: optionsChoisies.map((code) => ({ code, quantite: 1 })),
+      remise: remise ?? undefined,
+    },
+    reglagesCourants,
+  );
 
   // Le montant avant remise : c'est sur lui que le code s'applique, et
   // c'est donc lui qu'on envoie vérifier.
-  const devisSansRemise = calculerDevis({
-    offre,
-    gamme,
-    date: dateDuPrix,
-    nombrePersonnes: nombreEffectif,
-    dureeHeures: offre === "location-libre" ? dureeHeures : undefined,
-    options: optionsChoisies.map((code) => ({ code, quantite: 1 })),
-  });
+  const devisSansRemise = calculerDevis(
+    {
+      offre,
+      gamme,
+      date: dateDuPrix,
+      nombrePersonnes: nombreEffectif,
+      dureeHeures: offre === "location-libre" ? dureeTarifee : undefined,
+      options: optionsChoisies.map((code) => ({ code, quantite: 1 })),
+    },
+    reglagesCourants,
+  );
 
   /**
    * Change de formule, et remet jour et heure en accord avec elle.
@@ -413,7 +500,12 @@ export function TunnelReservation({
       }
     } else {
       setDateDebut(dateInitiale);
-      const possibles = heuresDepartPossibles(dureeHeures, dateInitiale, maintenant);
+      const possibles =
+        heuresDuJour.date === dateInitiale
+          ? (heuresDuJour.parDuree[String(dureeHeures)] ?? []).filter(
+              (heure) => !departDejaPasse(dateInitiale, heure, maintenant),
+            )
+          : [];
       setHeureDebut(
         possibles.includes(heureInitiale) ? heureInitiale : (possibles[0] ?? heureInitiale),
       );
@@ -423,7 +515,7 @@ export function TunnelReservation({
   /** Change la durée, en ramenant l'heure de départ dans les clous. */
   const choisirDuree = (heures: number) => {
     setDureeHeures(heures);
-    const possibles = heuresDepartPossibles(heures, dateDebut, maintenant);
+    const possibles = departsPour(heures);
     if (!possibles.includes(heureDebut))
       setHeureDebut(possibles[possibles.length - 1] ?? heureDebut);
   };
@@ -460,12 +552,18 @@ export function TunnelReservation({
           gamme,
           offre,
           nombrePersonnes: nombreEffectif,
-          dureeHeures: offre === "location-libre" ? dureeHeures : undefined,
+          dureeHeures: offre === "location-libre" ? dureeTarifee : undefined,
           dateDebut,
           dateFin,
           heureDebut: heureRetenue,
           options: optionsChoisies.map((code) => ({ code, quantite: 1 })),
           codeParrainage: remise?.code,
+          // Le total avant remise et la caution que la page montre : le
+          // serveur refuse si la grille ou la caution ont changé depuis.
+          attendu:
+            offre === "location-libre"
+              ? { totalXof: devisSansRemise.totalXof, cautionXof: devisSansRemise.cautionXof }
+              : undefined,
           client: { prenom, nom, email, telephone },
           moyenPaiement,
           message: message || undefined,
@@ -476,13 +574,37 @@ export function TunnelReservation({
       const donnees = await reponse.json().catch(() => ({}));
 
       if (!reponse.ok) {
-        if (reponse.status === 403 && donnees.code === "FERME") {
+        // La grille et la caution du moment, quand le serveur les renvoie
+        // (prix changé, durée retirée) : la page les affiche avant un nouvel essai.
+        if (donnees.locationLibre && typeof donnees.locationLibre === "object") {
+          setLocationReglee(donnees.locationLibre as ReglagesLocationLibre);
+        }
+        if (reponse.status === 403 && donnees.code === "FERME" && offre === "location-libre") {
+          // La location libre vient d'être fermée en ligne : la carte le dit,
+          // sans formulaire de paiement, et les heures se relisent.
+          setFermeeApresRefus(true);
+          setRelecture((compte) => compte + 1);
+        } else if (reponse.status === 403 && donnees.code === "FERME") {
           // La page était restée ouverte au-delà de 22 h : le serveur a
           // refusé, et son message dit quand revenir.
           setErreurGlobale(donnees.erreur);
-        } else if (reponse.status === 409 && donnees.code === "COMPLET") {
-          // Jour ou départ fermé entre-temps depuis l'admin.
+        } else if (reponse.status === 409 && donnees.code === "PRIX") {
+          // Le prix ou la caution vient de changer : le nouveau montant
+          // s'affiche, le client le vérifie avant de payer de nouveau. Une
+          // remise calculée sur l'ancien prix se redemande.
+          setErreurGlobale(donnees.erreur);
+          if (remise) {
+            setRemise(null);
+            setMessagePromo("Le prix a changé : appliquez de nouveau votre code.");
+          }
+        } else if (reponse.status === 409 && (donnees.code === "COMPLET" || donnees.code === "HORAIRE")) {
+          // Jour ou départ fermé entre-temps depuis l'admin, ou une sortie en
+          // groupe réservée sur ces heures : les heures du jour se relisent.
           setErreurGlobale(`${donnees.erreur} Aucun montant n'a été prélevé.`);
+          if (offre === "location-libre") {
+            setRelecture((compte) => compte + 1);
+            setEtape(1);
+          }
         } else if (reponse.status === 409 && donnees.code === "EN_ATTENTE") {
           // Une réservation à son nom attend déjà son paiement ce jour-là : le
           // message dit laquelle, et comment la payer. Mêmes email et numéro :
@@ -510,6 +632,11 @@ export function TunnelReservation({
             Object.keys(donnees.champs).some((c) => c.startsWith("client"))
           ) {
             setEtape(2);
+          } else if (donnees.champs?.dureeHeures || donnees.champs?.heureDebut) {
+            // Une durée retirée de la grille, ou une heure plus proposée :
+            // le choix se refait à la première étape, sur les heures relues.
+            setEtape(1);
+            setRelecture((compte) => compte + 1);
           }
         }
         return;
@@ -528,7 +655,7 @@ export function TunnelReservation({
       retenirDemande({
         reference: donnees.reference,
         token: donnees.token,
-        expireLe: Date.now() + EXPIRATION_PANIER_MINUTES * 60_000,
+        expireLe: finDuPanier(),
       });
 
       // Pas de suivi : la demande n'est jamais partie sur le téléphone.
@@ -552,6 +679,10 @@ export function TunnelReservation({
         moyen: donnees.paiement.suivi.moyen,
         telephone: donnees.paiement.suivi.telephone,
         urlCheckout: donnees.paiement.suivi.urlCheckout,
+        // Le total enregistré par le serveur, frais de l'opérateur compris :
+        // celui que le téléphone demande, même si la page affichait autre chose.
+        montantXof:
+          typeof donnees.totalXof === "number" ? donnees.totalXof + fraisEncaissement(donnees.totalXof) : montantDebite,
       });
     } catch {
       setErreurGlobale(
@@ -565,7 +696,7 @@ export function TunnelReservation({
   return (
     <div className="grid gap-10 lg:grid-cols-12 lg:gap-12">
       <div className="lg:col-span-7">
-        <NoteHoraires offre={offre} className="mb-6" />
+        <NoteHoraires offre={offre} locationLibre={locationLibreProposee} className="mb-6" />
         {/* Fil des étapes */}
         <ol className="flex flex-wrap items-center gap-x-3 gap-y-0 sm:gap-y-2">
           {etapes.map((item, index) => (
@@ -620,8 +751,38 @@ export function TunnelReservation({
             pu se fermer pendant la validation dans l'application Mobile Money. */}
         {!attentePaiement && <RepriseDemande className="mt-6" />}
 
+        {/* La location libre fermée en ligne pendant que la page était ouverte. */}
+        {afficherFermee && (
+          <div className="mt-10 max-w-xl rounded-[var(--radius-bloc)] bg-white p-8">
+            <p className="titre-editorial text-[1.4rem]">{TITRE_LOCATION_LIBRE_FERMEE}</p>
+            <p className="mt-4 text-[0.95rem] leading-relaxed text-gris-cadre">
+              {SUITE_LOCATION_LIBRE_FERMEE} Aucun montant n&apos;a été prélevé.
+            </p>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <Link
+                href="/produits"
+                className="inline-flex rounded-full bg-noir-piste px-6 py-3 text-sm font-semibold text-craie"
+              >
+                Voir nos sorties
+              </Link>
+              {roadTripOffert && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    choisirOffre("road-trip");
+                    setEtape(1);
+                  }}
+                  className="inline-flex rounded-full border border-noir-piste/30 px-6 py-3 text-sm font-semibold text-noir-piste"
+                >
+                  {sortie && sortie.nom !== "Road trip" ? `Réserver ${sortie.nom}` : "Réserver le road trip"}
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* ---------------------------------------------- Étape 1 : location */}
-        {etape === 1 && (
+        {etapeAffichee === 1 && (
           <div className="mt-10">
             <h2 className="titre-editorial text-[1.6rem]">Votre location</h2>
 
@@ -686,7 +847,12 @@ export function TunnelReservation({
                 Votre formule
               </legend>
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                {OFFRES.filter((item) => item.code !== "road-trip" || roadTripOffert).map((item) => {
+                {OFFRES.filter(
+                  (item) =>
+                    (item.code !== "road-trip" || roadTripOffert) &&
+                    // Fermée en ligne depuis le tableau de bord : plus proposée.
+                    (item.code !== "location-libre" || locationLibreProposee),
+                ).map((item) => {
                   const actif = offre === item.code;
                   // Une gamme dont la seule sortie en ligne porte son propre
                   // nom donne ce nom à la formule encadrée.
@@ -719,7 +885,7 @@ export function TunnelReservation({
                               : sortie && sortie.avantPrix === "dès"
                                 ? `dès ${formatXof(sortie.prixMinimum)} / pers.`
                                 : `${formatXof(sortie?.prixMinimum ?? 0)} / pers.`
-                            : `dès ${formatXof(GRILLE_HORAIRE[gamme][0].prixXof)}`}
+                            : `dès ${formatXof(prixEntreeLocation(gamme, locationReglee.grille))}`}
                         </span>
                       </span>
                       <span className="mt-2 text-[0.85rem] leading-relaxed text-gris-cadre">
@@ -744,7 +910,7 @@ export function TunnelReservation({
                   Combien de temps ?
                 </legend>
                 <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  {GRILLE_HORAIRE[gamme].map((palier) => {
+                  {grilleGamme.map((palier) => {
                     const actif = dureeHeures === palier.heures;
                     return (
                       <button
@@ -778,28 +944,22 @@ export function TunnelReservation({
                   À quelle heure ?
                 </legend>
                 <p className="mt-1.5 text-[0.8rem] text-gris-cadre">
-                  Départs de {formatHeure(ouvertureAtelier)} à {formatHeure(dernierDepart)}, vélo rendu à{" "}
-                  {formatHeure(fermeture)} au plus tard&nbsp;: nous ne proposons que les départs
-                  qui vous laissent le temps de le rendre.
+                  Ce jour-là, départs de {formatHeure(heuresDuJour.premierDepart)} à{" "}
+                  {formatHeure(heuresDuJour.dernierDepart)}, vélo rendu à{" "}
+                  {formatHeure(heuresDuJour.retourAuPlusTard)} au plus tard&nbsp;: nous ne proposons
+                  que les départs qui vous laissent le temps de le rendre.
                 </p>
-                {roadTripsCeJour.map((creneau) => (
-                  <p
-                    key={creneau.code}
-                    className="mt-2 text-[0.8rem] leading-relaxed text-gris-cadre"
-                  >
-                    {/* « c'est l'heure du road trip » et non « les vélos partent » :
-                        les Classique ne roulent pas le samedi. */}
-                    Le {creneau.libelle.toLowerCase()}, de{" "}
-                    {formatHeure(creneau.heureDebut)} à {formatHeure(creneau.heureFin)}, c&apos;est
-                    l&apos;heure du road trip : la location libre commence à{" "}
-                    {formatHeure(creneau.heureFin)} ce jour-là.
+                {sortiesCeJour.length > 0 && (
+                  <p className="mt-2 text-[0.8rem] leading-relaxed text-gris-cadre">
+                    Le {formatDate(dateDebut)}, {plagesEnClair(sortiesCeJour)}, nos vélos partent en
+                    sortie avec un groupe&nbsp;: la location libre se loue avant ou après ces heures.
                   </p>
-                ))}
+                )}
                 {aucunDepart && (
                   <p className="mt-3 rounded-[var(--radius-carte)] border border-noir-piste/15 bg-white px-4 py-3 text-[0.85rem] leading-relaxed">
                     Il ne reste plus de départ possible le {formatDate(dateDebut)} pour{" "}
                     {dureeHeures} h de location.{" "}
-                    {heuresDepartPossibles(1, dateDebut, maintenant).length > 0
+                    {departsPour(1).length > 0
                       ? "Choisissez une durée plus courte, ou "
                       : "Choisissez "}
                     <Link href={`/reserver/${gamme.toLowerCase()}`} className="font-semibold underline">
@@ -848,7 +1008,7 @@ export function TunnelReservation({
                     {complets.length > 0
                       ? `Les prochains départs de ${sortie?.nomDansLaPhrase ?? "road trip"} sont sold out. `
                       : `Aucun départ de ${sortie?.nomDansLaPhrase ?? "road trip"} n'est ouvert à la réservation en ce moment : les prochaines sorties sont complètes. `}
-                    La location libre reste possible, ou appelez-nous au{" "}
+                    {locationLibreProposee ? "La location libre reste possible, ou appelez-nous au " : "Appelez-nous au "}
                     <span className="whitespace-nowrap">{site.telephone}</span>.
                   </p>
                   </div>
@@ -929,7 +1089,7 @@ export function TunnelReservation({
               <p role="alert" className="mt-7 rounded-[var(--radius-carte)] border border-orange-signal/40 bg-orange-signal/10 px-4 py-3 text-[0.86rem] leading-relaxed">
                 <span className="font-semibold">Groupe de {minimumPersonnes} personnes au moins.</span> Il ne reste que{" "}
                 {velosMax} vélo{velosMax > 1 ? "s" : ""} {nomGamme(gamme)} libre{velosMax > 1 ? "s" : ""} sur ce départ, un par
-                personne&nbsp;: choisissez un autre samedi, ou la location libre.
+                personne&nbsp;: choisissez un autre samedi{locationLibreProposee ? ", ou la location libre" : ""}.
               </p>
             )}
 
@@ -980,7 +1140,8 @@ export function TunnelReservation({
                       .filter((c) => c.date === dateDebut && c.heureDebut === heureDebut && c.consigne)
                       .map((c) => c.consigne as string)
                   : []),
-                ...EXIGENCES[offre],
+                // La caution réglée dans l'administration, en location libre.
+                ...(offre === "location-libre" ? exigencesLocationLibre(locationReglee.cautionXof) : EXIGENCES[offre]),
               ].map((exigence) => (
                 <li key={exigence} className="flex gap-2.5">
                   <span aria-hidden="true" className="text-orange-signal">
@@ -993,9 +1154,12 @@ export function TunnelReservation({
 
             {point && (
               <p className="mt-4 text-[0.88rem] text-gris-cadre">
-                Retrait et restitution :{" "}
+                Retrait et restitution&nbsp;:{" "}
                 <strong className="text-noir-piste">{point.nom}</strong>,{" "}
-                {point.adresse}, {point.ville}. {point.horaires}.
+                {point.adresse}, {point.ville}.
+                {/* Les heures du point valent pour le road trip ; en location
+                    libre, les heures du jour sont dites plus haut. */}
+                {offre === "road-trip" && ` ${point.horaires}.`}
               </p>
             )}
 
@@ -1071,7 +1235,7 @@ export function TunnelReservation({
         )}
 
         {/* ------------------------------------------- Étape 2 : coordonnées */}
-        {etape === 2 && (
+        {etapeAffichee === 2 && (
           <div className="mt-10">
             <h2 className="titre-editorial text-[1.6rem]">Vos coordonnées</h2>
             <p className="mt-3 max-w-lg text-[0.92rem] leading-relaxed text-gris-cadre">
@@ -1157,7 +1321,7 @@ export function TunnelReservation({
         )}
 
         {/* ---------------------------------------------- Étape 3 : paiement */}
-        {etape === 3 && (
+        {etapeAffichee === 3 && (
           <div className="mt-10">
             <h2 className="titre-editorial text-[1.6rem]">Paiement</h2>
             <p className="mt-3 max-w-lg text-[0.92rem] leading-relaxed text-gris-cadre">
@@ -1174,7 +1338,7 @@ export function TunnelReservation({
                 paiementId={attentePaiement.paiementId}
                 moyen={attentePaiement.moyen}
                 telephone={attentePaiement.telephone}
-                montantXof={montantDebite}
+                montantXof={attentePaiement.montantXof}
                 urlCheckout={attentePaiement.urlCheckout}
                 onConfirme={() => {
                   oublierDemande();
@@ -1404,6 +1568,8 @@ export function TunnelReservation({
       </div>
 
       {/* ------------------------------------------------- Récapitulatif fixe */}
+      {/* Rien à récapituler pour une location libre fermée en ligne : ni prix, ni montant. */}
+      {!afficherFermee && (
       <aside className="lg:col-span-5">
         <div className="lg:sticky lg:top-24">
           <div className="border border-noir-piste/15 bg-craie p-6">
@@ -1521,6 +1687,7 @@ export function TunnelReservation({
           </ul>
         </div>
       </aside>
+      )}
     </div>
   );
 }

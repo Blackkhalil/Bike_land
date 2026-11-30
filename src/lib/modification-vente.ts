@@ -32,23 +32,44 @@ import { creneauOctobreRose, sortieOctobreRoseDu } from "@/data/octobre-rose";
 import {
   creneauDuJour,
   DUREE_ROAD_TRIP_HEURES,
+  DUREES_LOCATION_LIBRE,
   estOffreGroupe,
   FERMETURE_COMPTOIR_HEURE,
-  GRILLE_HORAIRE,
+  messageDureeSansPrix,
   nomDeGamme,
   OUVERTURE_COMPTOIR_HEURE,
+  retourComptoirLocation,
   SORTIES_SUR_COMMANDE,
   type GammeVelo,
 } from "@/data/offres";
 import { blocPadel, type ReglagesProduits } from "@/data/reglages";
 import { ajouterJours, estDateISOValide, type DateISO } from "@/lib/dates";
 import { ordreAttribution } from "@/lib/db/contrat";
+import { insecables } from "@/lib/offres-groupe/textes-chat";
 import { reductionPour } from "@/lib/parrainage";
 import { calculerDevis, DureeNonTarifeeError, TarifIntrouvableError } from "@/lib/tarification";
 import type { CodeOffre, EvenementJournal, Reservation, StatutReservation } from "@/lib/types";
 
-/** Les durées de la location libre : les mêmes d'une gamme à l'autre. */
-export const DUREES_LOCATION = GRILLE_HORAIRE.CLASSIQUE.map((palier) => palier.heures);
+/**
+ * Les durées que la grille de la location libre peut proposer, de une à
+ * quatre heures. Chaque gamme n'en propose que celles qui ont un prix dans
+ * les réglages (`dureesDeLaGamme`).
+ */
+export const DUREES_LOCATION = DUREES_LOCATION_LIBRE;
+
+/** Les durées que la grille réglée propose dans cette gamme ; toutes, sans gamme connue. */
+export function dureesDeLaGamme(reglages: ReglagesProduits, gamme?: GammeVelo): number[] {
+  if (!gamme) return [...DUREES_LOCATION];
+  return DUREES_LOCATION.filter((heures) => reglages.locationLibre.grille[gamme].some((palier) => palier.heures === heures));
+}
+
+/**
+ * Le retour au plus tard d'une vente au comptoir : celui de la location
+ * libre réglée s'il est plus tardif que 22 h, 22 h pour les autres formules.
+ */
+export function retourDeLaVente(offre: CodeOffre, reglages: ReglagesProduits): number {
+  return offre === "location-libre" ? retourComptoirLocation(reglages.locationLibre) : FERMETURE_COMPTOIR_HEURE;
+}
 
 /** Au-delà, la vente n'est pas prise, comme au comptoir. */
 const JOURS_MAX = 60;
@@ -258,6 +279,14 @@ export function calculerModification(
       : undefined;
   if (dureeHeures !== undefined && dureeHeures !== dureeAvant && !DUREES_LOCATION.includes(dureeHeures)) {
     champs.dureeHeures = "Durée non proposée.";
+  } else if (
+    dureeHeures !== undefined &&
+    dureeHeures !== dureeAvant &&
+    vente.gamme &&
+    !dureesDeLaGamme(reglages, vente.gamme).includes(dureeHeures)
+  ) {
+    // Une durée que la grille réglée ne propose pas dans la gamme de la vente.
+    champs.dureeHeures = messageDureeSansPrix(dureeHeures, vente.gamme);
   }
 
   // Le créneau, selon la formule.
@@ -268,14 +297,18 @@ export function calculerModification(
     heureDebut = peut.heure && demande.heureDebut !== undefined ? demande.heureDebut : vente.heureDebut;
     const duree = vente.offre === "location-libre" ? (dureeHeures ?? 1) : SORTIES_SUR_COMMANDE["gbashi-bike"].dureeHeures;
     heureFin = heureDebut + duree;
+    // 22 h au plus tard, ou le retour réglé de la location libre s'il est
+    // plus tardif, comme à la vente (`retourComptoirLocation`).
+    const retour = retourDeLaVente(vente.offre, reglages);
     if (heureDebut !== vente.heureDebut || heureFin !== vente.heureFin) {
-      if (!Number.isInteger(heureDebut) || heureDebut < OUVERTURE_COMPTOIR_HEURE || heureDebut > FERMETURE_COMPTOIR_HEURE - 1) {
-        champs.heureDebut = `Départ entre ${OUVERTURE_COMPTOIR_HEURE} h et ${FERMETURE_COMPTOIR_HEURE - 1} h.`;
-      } else if (heureFin > FERMETURE_COMPTOIR_HEURE) {
-        champs.heureDebut =
+      if (!Number.isInteger(heureDebut) || heureDebut < OUVERTURE_COMPTOIR_HEURE || heureDebut > retour - 1) {
+        champs.heureDebut = `Départ entre ${OUVERTURE_COMPTOIR_HEURE} h et ${retour - 1} h.`;
+      } else if (heureFin > retour) {
+        champs.heureDebut = insecables(
           vente.offre === "location-libre"
-            ? `Le vélo rentrerait après ${FERMETURE_COMPTOIR_HEURE} h : partez plus tôt, ou louez moins longtemps.`
-            : `La sortie dure ${duree} h et rentrerait après ${FERMETURE_COMPTOIR_HEURE} h : partez au plus tard à ${FERMETURE_COMPTOIR_HEURE - duree} h.`;
+            ? `Le vélo rentrerait après ${retour} h : partez plus tôt, ou louez moins longtemps.`
+            : `La sortie dure ${duree} h et rentrerait après ${retour} h : partez au plus tard à ${retour - duree} h.`,
+        );
       }
     }
   } else if (vente.offre === "road-trip" && date !== vente.dateDebut) {

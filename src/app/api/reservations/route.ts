@@ -8,6 +8,9 @@ import {
   EXPIRATION_PANIER_MINUTES,
   FERMETURE_RESERVATIONS_HEURE,
   heureAuBenin,
+  locationLibreEnLigne,
+  MESSAGE_LOCATION_LIBRE_FERMEE,
+  motifBornesLocation,
   motifGroupeRoadTrip,
   motifRoadTripGamme,
   OUVERTURE_RESERVATIONS_HEURE,
@@ -17,20 +20,21 @@ import {
   SORTIES_SUR_COMMANDE,
 } from "@/data/offres";
 import { JOURS_RESERVABLES_PADEL, motifRefusPadel } from "@/data/padel-bike";
-import { blocPadel, REGLAGES_PADEL_PAR_DEFAUT } from "@/data/reglages";
+import { blocPadel, REGLAGES_PADEL_PAR_DEFAUT, REGLAGES_PAR_DEFAUT } from "@/data/reglages";
 import { ajouterJours } from "@/lib/dates";
 import { lireReglages } from "@/lib/reglages";
 import { identifiantAppelant } from "@/lib/anti-force-brute";
-import { ConflitDisponibiliteError, depot } from "@/lib/db";
+import { ConflitDisponibiliteError, depot, HoraireIndisponibleError } from "@/lib/db";
 import { messagePlacesManquantes, messageVelosManquants, type DemandeReservation } from "@/lib/db/contrat";
 import { envoyerConfirmation, envoyerFacture, envoyerNotificationAdmin } from "@/lib/email";
 import { numeroDeFacture } from "@/lib/facture";
-import { formatDateAvecJour } from "@/lib/format";
+import { formatDateAvecJour, formatXof } from "@/lib/format";
+import { insecables } from "@/lib/offres-groupe/textes-chat";
 import { encaisser, fournisseurActif } from "@/lib/paiement";
 import { journaliserRefus } from "@/lib/refus";
 import { estEnAttente } from "@/lib/reservations";
 import { site, urlDuSite } from "@/lib/site";
-import { TarifIntrouvableError } from "@/lib/tarification";
+import { calculerDevis, DureeNonTarifeeError, TarifIntrouvableError } from "@/lib/tarification";
 import { genererToken } from "@/lib/tokens";
 import type { Reservation } from "@/lib/types";
 import {
@@ -40,6 +44,7 @@ import {
   schemaReservationPadel,
 } from "@/lib/validation";
 import {
+  contexteLocationLibre,
   lireOuverture,
   motifDeRefus,
   padelBikeOuvertEnLigne,
@@ -97,6 +102,36 @@ function paiementIndisponible(): NextResponse | null {
 
 /* ------------------------------------------------------- Le tunnel */
 
+/** Une durée que la grille réglée ne propose plus dans la gamme demandée. */
+const MESSAGE_DUREE_RETIREE = "Cette durée n'est plus proposée pour cette gamme. Choisissez une autre durée.";
+
+/**
+ * Ce qui a changé depuis que la page a montré le prix d'une location libre,
+ * dit au client, ou `null` sans changement. Le total se compare avant
+ * remise, la caution pour tous les vélos.
+ */
+function messagePrixChange(
+  attendu: { totalXof: number; cautionXof: number },
+  devis: { totalXof: number; cautionXof: number },
+): string | null {
+  if (attendu.totalXof !== devis.totalXof) {
+    return insecables(
+      `Le prix vient de changer : ${formatXof(devis.totalXof)} au lieu de ${formatXof(attendu.totalXof)}. ` +
+        "Vérifiez le nouveau montant, puis validez de nouveau. Aucun montant n'a été prélevé.",
+    );
+  }
+  if (attendu.cautionXof !== devis.cautionXof) {
+    return insecables(
+      devis.cautionXof > 0
+        ? `La caution vient de changer : ${formatXof(devis.cautionXof)} au lieu de ${formatXof(attendu.cautionXof)}, ` +
+            "remise en espèces au départ. Vérifiez-la, puis validez de nouveau. Aucun montant n'a été prélevé."
+        : "Il n'y a plus de caution à laisser au départ : vérifiez votre réservation, puis validez de nouveau. " +
+            "Aucun montant n'a été prélevé.",
+    );
+  }
+  return null;
+}
+
 /**
  * L'heure de fin découle de la formule : le road trip dure le temps de son
  * créneau encadré, la location libre le nombre d'heures acheté.
@@ -121,23 +156,87 @@ async function preparerReservation(corps: unknown): Promise<Preparation> {
 
   const donnees = analyse.data;
 
+  // La location libre en ligne fermée depuis le tableau de bord (ou la page
+  // Réglages des produits) : refusée ici, pour une page restée ouverte comme
+  // pour un appel direct. Le comptoir, lui, la vend toujours.
+  const ouverture = await lireOuverture();
+  const locationLibre = locationLibreEnLigne(ouverture);
+
   // La nuit, aucun road trip n'est créé. Le site prévient déjà, mais
   // c'est ici que la règle tient, pour une page restée ouverte depuis
   // l'après-midi comme pour un appel direct. La location libre, elle, se
-  // réserve à toute heure.
+  // réserve à toute heure, quand elle est ouverte en ligne.
   if (donnees.offre === "road-trip" && !reservationsOuvertes()) {
     return {
       refus: NextResponse.json(
         {
-          erreur:
+          erreur: insecables(
             `Le road trip se réserve en ligne de ${OUVERTURE_RESERVATIONS_HEURE} h à ` +
-            `${FERMETURE_RESERVATIONS_HEURE} h. La réservation rouvre ${reouvertureReservations()} ; ` +
-            `la location libre, elle, reste ouverte. Aucun montant n'a été prélevé.`,
+              `${FERMETURE_RESERVATIONS_HEURE} h. La réservation rouvre ${reouvertureReservations()}` +
+              `${locationLibre ? " ; la location libre, elle, reste ouverte" : ""}. Aucun montant n'a été prélevé.`,
+          ),
           code: "FERME",
         },
         { status: 403 },
       ),
     };
+  }
+
+  if (donnees.offre === "location-libre" && !locationLibre) {
+    return {
+      refus: NextResponse.json(
+        { erreur: `${MESSAGE_LOCATION_LIBRE_FERMEE} Aucun montant n'a été prélevé.`, code: "FERME" },
+        { status: 403 },
+      ),
+    };
+  }
+
+  // Les heures de la location libre ce jour-là, réglées dans
+  // l'administration (le premier départ, plus tôt le week-end, le dernier,
+  // le retour), et les sorties en groupe déjà réservées, qui prennent leurs
+  // heures. La transaction qui écrit relit ces sorties.
+  const contexte = donnees.offre === "location-libre" ? await contexteLocationLibre(donnees.dateDebut) : null;
+  if (contexte && donnees.dureeHeures !== undefined) {
+    // La durée doit avoir un prix dans la grille réglée pour la gamme : une
+    // page ouverte avant un changement de grille peut encore la proposer.
+    // La réponse porte la grille du moment : le tunnel la reprend.
+    const gammeDemandee = donnees.veloId ? (await depot.trouverVeloParId(donnees.veloId))?.gamme : donnees.gamme;
+    if (gammeDemandee && !contexte.reglages.grille[gammeDemandee].some((palier) => palier.heures === donnees.dureeHeures)) {
+      return {
+        refus: NextResponse.json(
+          { erreur: MESSAGE_DUREE_RETIREE, champs: { dureeHeures: MESSAGE_DUREE_RETIREE }, locationLibre: contexte.reglages },
+          { status: 422 },
+        ),
+      };
+    }
+    const horsHeures = motifBornesLocation(donnees.dateDebut, donnees.heureDebut, donnees.dureeHeures, contexte.horaires);
+    if (horsHeures) {
+      return {
+        refus: NextResponse.json({ erreur: horsHeures, champs: { heureDebut: horsHeures } }, { status: 422 }),
+      };
+    }
+    // Le prix ou la caution a changé dans l'administration depuis que la page
+    // les a montrés : on ne fait pas payer un autre montant que celui vu. La
+    // réponse porte la grille et la caution du moment, que le tunnel affiche
+    // avant un nouvel essai.
+    if (donnees.attendu && gammeDemandee) {
+      const devis = calculerDevis(
+        {
+          offre: "location-libre",
+          gamme: gammeDemandee,
+          nombrePersonnes: donnees.nombrePersonnes,
+          dureeHeures: donnees.dureeHeures,
+          options: donnees.options,
+        },
+        { ...REGLAGES_PAR_DEFAUT, locationLibre: contexte.reglages },
+      );
+      const changement = messagePrixChange(donnees.attendu, devis);
+      if (changement) {
+        return {
+          refus: NextResponse.json({ erreur: changement, code: "PRIX", locationLibre: contexte.reglages }, { status: 409 }),
+        };
+      }
+    }
   }
 
   const indisponible = paiementIndisponible();
@@ -147,8 +246,9 @@ async function preparerReservation(corps: unknown): Promise<Preparation> {
   // volontairement retiré. Vérifié ici et non seulement à l'affichage,
   // une page restée ouverte pouvant encore le proposer. Gbashi bike, le
   // dimanche, est refusé ici aussi : il se commande sur WhatsApp, et le
-  // motif donne le numéro.
-  const refus = motifDeRefus(await lireOuverture(), donnees);
+  // motif donne le numéro. Une location libre sur les heures d'une sortie
+  // réservée ce jour-là aussi.
+  const refus = motifDeRefus(ouverture, donnees, contexte?.sorties);
   if (refus) {
     await journaliserRefus({
       code: "COMPLET",
@@ -174,7 +274,8 @@ async function preparerReservation(corps: unknown): Promise<Preparation> {
   // Le road trip du samedi se roule en Premium ou Prestige : une page
   // restée ouverte, un ancien lien ou un appel direct ne réservent pas un
   // Classique sur ce départ.
-  const horsGamme = donnees.offre === "road-trip" ? motifRoadTripGamme(gamme, donnees.dateDebut) : null;
+  // La location libre fermée en ligne : le motif ne renvoie pas vers elle.
+  const horsGamme = donnees.offre === "road-trip" ? motifRoadTripGamme(gamme, donnees.dateDebut, locationLibre) : null;
   if (horsGamme) {
     return { refus: NextResponse.json({ erreur: horsGamme, code: "GAMME" }, { status: 409 }) };
   }
@@ -182,7 +283,7 @@ async function preparerReservation(corps: unknown): Promise<Preparation> {
   // Le road trip du samedi se fait en groupe de dix au moins : une page
   // restée ouverte ou un appel direct ne réservent pas pour moins.
   const groupeTropPetit =
-    donnees.offre === "road-trip" ? motifGroupeRoadTrip(donnees.dateDebut, donnees.nombrePersonnes) : null;
+    donnees.offre === "road-trip" ? motifGroupeRoadTrip(donnees.dateDebut, donnees.nombrePersonnes, locationLibre) : null;
   if (groupeTropPetit) {
     return {
       refus: NextResponse.json(
@@ -896,6 +997,24 @@ async function creerEtEncaisser(demande: DemandeReservation) {
           places,
         },
         { status: 409 },
+      );
+    }
+    // Une sortie en groupe réservée sur ces heures entre le contrôle et
+    // l'écriture : rien n'a été écrit ni prélevé. Le tunnel recharge ses heures.
+    if (erreur instanceof HoraireIndisponibleError) {
+      return NextResponse.json({ erreur: erreur.message, code: "HORAIRE" }, { status: 409 });
+    }
+    // Une durée retirée de la grille entre le contrôle et l'écriture : rien
+    // n'a été écrit ni prélevé. La réponse porte la grille du moment.
+    if (erreur instanceof DureeNonTarifeeError) {
+      const message = `${MESSAGE_DUREE_RETIREE} Aucun montant n'a été prélevé.`;
+      return NextResponse.json(
+        {
+          erreur: message,
+          champs: { dureeHeures: message },
+          locationLibre: (await lireReglages().catch(() => null))?.locationLibre,
+        },
+        { status: 422 },
       );
     }
     // Un prix introuvable à l'écriture (une gamme qui ne roule pas ce

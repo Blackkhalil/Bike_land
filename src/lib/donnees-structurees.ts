@@ -1,9 +1,12 @@
 import {
   GAMMES,
   GRILLE_HORAIRE,
+  HORAIRES_LOCATION_LIBRE_PAR_DEFAUT,
   PRIX_GBASHI_BIKE_XOF,
   PRIX_ROAD_TRIP_XOF,
   sortieEncadreeDe,
+  type GammeVelo,
+  type HorairesLocationLibre,
 } from "@/data/offres";
 import { formatXof } from "@/lib/format";
 import type { EtatSortieOctobreRose } from "@/lib/ouverture";
@@ -42,10 +45,13 @@ export function adresseComplete(chemin: string): string {
 /** Location à l'heure : l'offre est une mise à disposition, pas une vente. */
 const LOCATION = "http://purl.org/goodrelations/v1#LeaseOut";
 
+/** La grille de la location libre réglée dans l'administration, ou `null` quand elle est fermée en ligne. */
+type GrilleAffichee = Record<GammeVelo, readonly { heures: number; prixXof: number }[]> | null;
+
 /** Du plus petit au plus grand prix affiché sur le site, en FCFA. */
-function fourchetteDePrix(): string {
+function fourchetteDePrix(grille: GrilleAffichee = GRILLE_HORAIRE): string {
   const prix = [
-    ...Object.values(GRILLE_HORAIRE).flatMap((grille) => grille.map((palier) => palier.prixXof)),
+    ...(grille ? Object.values(grille).flatMap((paliers) => paliers.map((palier) => palier.prixXof)) : []),
     ...Object.values(PRIX_ROAD_TRIP_XOF),
     ...Object.values(PRIX_GBASHI_BIKE_XOF),
   ];
@@ -53,7 +59,29 @@ function fourchetteDePrix(): string {
 }
 
 /** L'entreprise, telle que Google peut l'afficher (fiche, logo, contacts). */
-export function entreprise() {
+/**
+ * Les horaires d'ouverture pour Google, tirés des réglages de la location
+ * libre : du lundi au vendredi dès le premier départ de semaine, le samedi
+ * et le dimanche dès celui du week-end, jusqu'au retour des vélos.
+ */
+function horairesOuverture(horaires: HorairesLocationLibre) {
+  const heure = (h: number) => `${String(h).padStart(2, "0")}:00`;
+  const fermeture = heure(horaires.retourAuPlusTard);
+  const semaine = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
+  const weekend = ["Saturday", "Sunday"];
+  if (horaires.premierDepartSemaine === horaires.premierDepartWeekend) {
+    return [{ "@type": "OpeningHoursSpecification", dayOfWeek: [...semaine, ...weekend], opens: heure(horaires.premierDepartSemaine), closes: fermeture }];
+  }
+  return [
+    { "@type": "OpeningHoursSpecification", dayOfWeek: semaine, opens: heure(horaires.premierDepartSemaine), closes: fermeture },
+    { "@type": "OpeningHoursSpecification", dayOfWeek: weekend, opens: heure(horaires.premierDepartWeekend), closes: fermeture },
+  ];
+}
+
+export function entreprise(
+  grille: GrilleAffichee = GRILLE_HORAIRE,
+  horaires: HorairesLocationLibre = HORAIRES_LOCATION_LIBRE_PAR_DEFAUT,
+) {
   return {
     "@type": "LocalBusiness",
     "@id": ID_ENTREPRISE,
@@ -70,22 +98,20 @@ export function entreprise() {
       addressCountry: "BJ",
     },
     areaServed: { "@type": "City", name: site.adresse.ville },
-    priceRange: fourchetteDePrix(),
+    priceRange: fourchetteDePrix(grille),
     currenciesAccepted: "XOF",
     paymentAccepted: "Mobile Money (MTN, Moov, Celtiis), espèces",
-    openingHoursSpecification: {
-      "@type": "OpeningHoursSpecification",
-      dayOfWeek: site.horairesOuverture.jours,
-      opens: site.horairesOuverture.ouverture,
-      closes: site.horairesOuverture.fermeture,
-    },
+    openingHoursSpecification: horairesOuverture(horaires),
     // Les comptes du gérant ; le lien WhatsApp n'est pas un profil.
     sameAs: site.reseaux.filter((reseau) => reseau.nom !== "WhatsApp").map((reseau) => reseau.url),
   };
 }
 
 /** L'accueil : le site et l'entreprise qui l'édite. */
-export function accueil() {
+export function accueil(
+  grille: GrilleAffichee = GRILLE_HORAIRE,
+  horaires: HorairesLocationLibre = HORAIRES_LOCATION_LIBRE_PAR_DEFAUT,
+) {
   return {
     "@context": "https://schema.org",
     "@graph": [
@@ -97,7 +123,7 @@ export function accueil() {
         inLanguage: "fr-BJ",
         publisher: { "@id": ID_ENTREPRISE },
       },
-      entreprise(),
+      entreprise(grille, horaires),
     ],
   };
 }
@@ -124,11 +150,13 @@ export function filDAriane(maillons: { nom: string; chemin: string }[]) {
  * Un vélo du parc, proposé à la location : à l'heure (prix de la première
  * heure) et en road trip (prix par personne du jour le moins cher).
  */
-export function veloALouer(velo: Velo, velosEnEtatDeLaGamme: number) {
+export function veloALouer(velo: Velo, velosEnEtatDeLaGamme: number, grille: GrilleAffichee = GRILLE_HORAIRE) {
   const gamme = GAMMES.find((g) => g.code === velo.gamme);
   const sortie = sortieEncadreeDe(velo.gamme, velosEnEtatDeLaGamme);
   const url = adresseComplete(`/velos/${velo.slug}`);
   const disponible = velo.statut !== "MAINTENANCE" && velo.statut !== "RETIRE";
+  // Le prix d'une heure de la gamme : seul lui se déclare à l'heure (HUR).
+  const uneHeure = grille?.[velo.gamme].find((palier) => palier.heures === 1);
   const offre = (nom: string, prix: number, unite?: "HUR") => ({
     "@type": "Offer",
     name: nom,
@@ -159,7 +187,8 @@ export function veloALouer(velo: Velo, velosEnEtatDeLaGamme: number) {
     ...(velo.photo ? { image: adresseComplete(velo.photo) } : {}),
     url,
     offers: [
-      offre("Location à l'heure", GRILLE_HORAIRE[velo.gamme][0].prixXof, "HUR"),
+      // La location à l'heure, tant qu'elle se réserve en ligne, au prix réglé.
+      ...(uneHeure ? [offre("Location à l'heure", uneHeure.prixXof, "HUR")] : []),
       // Le road trip du samedi, pour un vélo Premium ou Prestige : jamais
       // une offre que le vélo ne fait pas en ligne (Gbashi bike se commande
       // sur WhatsApp).

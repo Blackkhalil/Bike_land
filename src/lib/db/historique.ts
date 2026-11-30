@@ -16,7 +16,10 @@ import {
   DUREE_ROAD_TRIP_HEURES,
   GRILLE_HORAIRE,
   heuresDepartPossibles,
+  HORAIRES_LOCATION_LIBRE_PAR_DEFAUT,
+  OUVERTURE_HEURE,
   roadTripPossible,
+  roadTripsDuJour,
 } from "@/data/offres";
 import { creneauxSeChevauchent, type CreneauOccupe } from "./contrat";
 import { calculerDevis } from "../tarification";
@@ -192,8 +195,13 @@ function fabriquerReservation(contexte: {
   // et donnerait l'impression que la location libre ne marche pas.
   // Un Classique ne roule pas le road trip du samedi (ni un jour sans
   // départ, qui prend le prix du samedi) : il part alors en location libre.
+  // Un jour de semaine non plus, sauf le départ imposé du jour (la fiche du
+  // jour) : le road trip ne part que le week-end, et une sortie réservée
+  // prend ses heures à la location libre en ligne depuis le 29 novembre 2026.
   const estRoadTrip =
-    (impose ? impose.offre === "road-trip" : hasard() < 0.65) && roadTripPossible(velo.gamme, dateDebut);
+    (impose ? impose.offre === "road-trip" : hasard() < 0.65) &&
+    roadTripPossible(velo.gamme, dateDebut) &&
+    (impose !== undefined || roadTripsDuJour(dateDebut).length > 0);
   const nombrePersonnes = estRoadTrip ? choisirParticipants(hasard) : 1;
   const dureeHeures = estRoadTrip ? undefined : choisirDuree(hasard);
 
@@ -426,6 +434,16 @@ export const aujourdHuiDemo = (): DateISO => versISO(new Date());
  * déjà passée aujourd'hui » ne doit pas vider l'historique d'aujourd'hui.
  */
 function tirerHeureDepart(hasard: () => number, dureeHeures: number, date: DateISO): number {
-  const possibles = heuresDepartPossibles(dureeHeures, date, 0);
+  // L'historique garde les heures d'avant le 29 novembre 2026 : dès 8 h, et
+  // le week-end, rien pendant le road trip du calendrier. La démonstration
+  // et les tests qui s'appuient sur elle retrouvent ainsi les mêmes données.
+  const possibles = heuresDepartPossibles(dureeHeures, date, 0, {
+    horaires: { ...HORAIRES_LOCATION_LIBRE_PAR_DEFAUT, premierDepartWeekend: OUVERTURE_HEURE },
+    sorties: roadTripsDuJour(date).map((creneau) => ({
+      offre: "road-trip" as const,
+      debutMinute: creneau.heureDebut * 60,
+      finMinute: creneau.heureFin * 60,
+    })),
+  });
   return possibles[Math.floor(hasard() * possibles.length)] ?? possibles[0];
 }

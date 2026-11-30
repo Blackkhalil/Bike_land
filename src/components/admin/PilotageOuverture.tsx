@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
 import { ChampPrenom, usePrenomRetenu } from "@/components/admin/ChampPrenom";
+import { CODE_LOCATION_LIBRE } from "@/data/offres";
 import { formatDate } from "@/lib/format";
 import type { FormuleFermee, JourFerme } from "@/lib/types";
 
@@ -28,6 +29,8 @@ export interface CreneauPilote {
   mots?: { actif: string; inactif: string; ouvrir: string; fermer: string };
   /** Une question posée avant d'ouvrir, quand ouvrir change beaucoup pour les clients. */
   confirmationOuverture?: string;
+  /** La question posée avant de fermer un interrupteur, à la place de la phrase ordinaire. */
+  confirmationFermeture?: string;
 }
 
 const LIBELLES_FORMULE: Record<FormuleFermee, string> = {
@@ -112,6 +115,8 @@ export function PilotageOuverture({
         <p className="mt-1 text-[0.82rem] leading-relaxed text-gris-cadre">
           Un départ fermé ne se réserve plus en ligne, toutes les semaines, jusqu&apos;à ce que
           vous le rouvriez. Le site l&apos;affiche «&nbsp;Sold out&nbsp;» au lieu de le retirer.
+          {creneaux.some((c) => c.code === CODE_LOCATION_LIBRE) &&
+            " La location libre fermée, elle, disparaît du site ; le comptoir la vend toujours."}
         </p>
         {creneaux.some((c) => c.mots) && (
           <div className="mt-4 max-w-xs">
@@ -119,7 +124,7 @@ export function PilotageOuverture({
               id="prenom-pilotage"
               valeur={prenom}
               onChange={setPrenom}
-              aide="Il signe le journal quand vous activez ou désactivez les offres de groupe. Retenu sur ce téléphone."
+              aide="Il signe le journal quand vous réglez les offres de groupe ou la location libre en ligne. Retenu sur ce téléphone."
             />
           </div>
         )}
@@ -161,7 +166,7 @@ export function PilotageOuverture({
                     if (c.mots) {
                       // Un interrupteur (les offres de groupe) se confirme dans les deux sens.
                       const question = c.actif
-                        ? `${c.mots.fermer} : ${c.libelle} ? Les clients ne les verront plus.`
+                        ? (c.confirmationFermeture ?? `${c.mots.fermer} : ${c.libelle} ? Les clients ne les verront plus.`)
                         : (c.confirmationOuverture ?? `${c.mots.ouvrir} : ${c.libelle} ?`);
                       if (!window.confirm(`${question}
 

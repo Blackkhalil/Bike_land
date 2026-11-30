@@ -4,6 +4,8 @@ import { BoutonLien } from "@/components/Bouton";
 import { VeloIllustration } from "@/components/VeloIllustration";
 import { Section, TitreSection } from "@/components/ui";
 import { etapesLocation } from "@/data/contenus";
+import { locationLibreEnLigne } from "@/data/offres";
+import { lireOuverture } from "@/lib/ouverture";
 import { moyensDisponibles } from "@/lib/paiement";
 import { DonneesStructurees } from "@/components/DonneesStructurees";
 import { filDAriane } from "@/lib/donnees-structurees";
@@ -17,7 +19,15 @@ export const metadata: Metadata = metadonneesPage({
   chemin: "/comment-ca-marche",
 });
 
-export default function PageCommentCaMarche() {
+/**
+ * Régénérée au plus toutes les cinq minutes, et après chaque geste du tableau
+ * de bord : l'étape 02 ne propose la location libre que si elle est ouverte en
+ * ligne.
+ */
+export const revalidate = 300;
+
+export default async function PageCommentCaMarche() {
+  const locationLibre = locationLibreEnLigne(await lireOuverture());
   return (
     <>
       <DonneesStructurees donnees={filDAriane([{ nom: "Comment ça marche", chemin: "/comment-ca-marche" }])} />
@@ -35,7 +45,7 @@ export default function PageCommentCaMarche() {
 
       <Section fond="craie" className="py-20">
         <ol className="border-t border-noir-piste/12">
-          {etapesLocation.map((etape) => (
+          {etapesLocation(locationLibre).map((etape) => (
             <li
               key={etape.numero}
               className="reveal grid gap-4 border-b border-noir-piste/12 py-9 sm:grid-cols-12 sm:gap-8"
