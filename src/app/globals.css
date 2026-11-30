@@ -73,10 +73,13 @@ body {
    encre claire et devient blanc sur blanc.
 
    Cette règle rétablit l'encre sombre sur les surfaces claires. Elle est
-   écrite dans `:where()`, dont la spécificité est nulle : n'importe quelle
-   classe `text-*` posée sur l'élément l'emporte toujours. C'est donc un
-   filet de sécurité, jamais une contrainte — et il couvre aussi les blocs
-   clairs qui seront ajoutés plus tard. */
+   écrite hors des couches de Tailwind : elle l'emporte sur une classe
+   `text-*` posée sur le même élément, malgré `:where()`. Pour une autre
+   couleur, la poser sur un élément enfant. Ne pas la ranger dans une
+   couche : les notes d'erreur `bg-craie text-orange-sourd`, qui
+   s'affichent en noir, tomberaient à 4,23:1, sous le seuil de lisibilité.
+   Ce filet de sécurité couvre aussi les blocs clairs qui seront ajoutés
+   plus tard. */
 :where(
   [class~="bg-white"],
   [class~="bg-white/60"],
@@ -265,12 +268,17 @@ dialog[data-chat-groupe][data-modalite="pointeur"] :focus-visible {
     background-size: 100% 1px;
   }
   /* Au doigt, dans l'administration, le soulignement reste visible : sans
-     survol, un téléphone ou une référence s'y lirait comme du texte. La
+     survol, un téléphone ou une référence s'y lirait comme du texte. Sauf
+     sur le libellé d'un bouton bordé (les actions d'une vente du
+     comptoir) : son cadre suffit à montrer qu'on peut le toucher. La
      classe `espace-admin` est posée sur l'enveloppe des pages protégées ;
      le site public garde son soulignement au survol. */
   @media (hover: none) {
     .espace-admin .lien-souligne {
       background-size: 100% 1px;
+    }
+    .espace-admin button.border > .lien-souligne {
+      background-size: 0% 1px;
     }
   }
 
@@ -352,6 +360,18 @@ input[type="number"] {
   select,
   textarea {
     font-size: 16px;
+  }
+
+  /* Les champs de recherche (tous dans l'administration) : à 16 px, leur
+     texte d'exemple était coupé jusqu'à 360 px de large. Il reste plus
+     petit que la saisie, qui garde ses 16 px. Et la croix qui efface le
+     champ, invisible tant qu'il est vide mais large de 15 px, lui laisse
+     sa place : elle revient au premier caractère tapé. */
+  input[type="search"]::placeholder {
+    font-size: 13px;
+  }
+  input[type="search"]:placeholder-shown::-webkit-search-cancel-button {
+    display: none;
   }
 }
 
