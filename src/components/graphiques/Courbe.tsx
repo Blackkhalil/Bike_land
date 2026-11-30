@@ -187,7 +187,7 @@ export function Courbe({
                 x={abscisse(index)}
                 y={HAUTEUR - 6}
                 textAnchor="middle"
-                fontSize="11"
+                fontSize="12"
                 fill={encreSecondaire}
               >
                 {point.etiquette}

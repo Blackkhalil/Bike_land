@@ -80,18 +80,24 @@ export function Infobulle({
   lignes: { libelle: string; valeur: string; couleur?: string }[];
   largeurConteneur: number;
 }) {
-  // On bascule l'infobulle du côté opposé quand elle sortirait du cadre.
-  const versLaGauche = x > largeurConteneur - 150;
+  // À droite du point, ou à gauche quand elle sortirait du cadre ; puis
+  // bornée au cadre une fois sa largeur réelle mesurée (149 à 200 px) : sur
+  // un téléphone de 320 px, basculée à gauche, elle sortait de l'écran. La
+  // position s'écrit au montage, avant l'affichage, sans état ni effet.
+  const placer = (bulle: HTMLDivElement | null) => {
+    if (!bulle) return;
+    bulle.style.left = "0px";
+    const largeur = bulle.offsetWidth;
+    const voulue = x + 12 + largeur > largeurConteneur ? x - 12 - largeur : x + 12;
+    bulle.style.left = `${Math.max(0, Math.min(voulue, largeurConteneur - largeur))}px`;
+  };
 
   return (
     <div
+      ref={placer}
       role="tooltip"
       className="pointer-events-none absolute z-10 min-w-[9rem] rounded-[var(--radius-bouton)] bg-noir-piste px-3.5 py-2.5 text-craie shadow-lg"
-      style={{
-        left: versLaGauche ? undefined : x + 12,
-        right: versLaGauche ? largeurConteneur - x + 12 : undefined,
-        top: Math.max(y - 12, 0),
-      }}
+      style={{ top: Math.max(y - 12, 0) }}
     >
       <p className="text-[0.72rem] font-semibold uppercase tracking-[0.08em] opacity-70">{titre}</p>
       <ul className="mt-1.5 space-y-1">
@@ -133,7 +139,7 @@ export function TableauDeSecours({
         onClick={() => setOuvert((etat) => !etat)}
         aria-expanded={ouvert}
         aria-controls={identifiant}
-        className="-my-2 py-2.5 text-[0.76rem] font-semibold uppercase tracking-[0.1em] text-gris-cadre transition-colors hover:text-noir-piste"
+        className="-my-[11px] min-h-11 py-2.5 text-[0.76rem] font-semibold uppercase tracking-[0.1em] text-gris-cadre transition-colors hover:text-noir-piste"
       >
         {ouvert ? "Masquer" : "Voir"} les valeurs
       </button>
@@ -189,7 +195,7 @@ export function graduations(maximum: number, nombre = 4): number[] {
 
 /**
  * Tous les combien de points écrire une étiquette d'abscisse, `pas` étant
- * leur écart en pixels. Un mois en 11 px fait jusqu'à 42 px (« mars 26 ») :
+ * leur écart en pixels. Un mois en 12 px fait jusqu'à 46 px (« févr 26 ») :
  * 52 px d'un centre à l'autre les gardent séparés, à toutes les largeurs.
  */
 export function intervalleEtiquettes(pas: number): number {
@@ -230,7 +236,7 @@ export function LignesGrille({
               x={margeGauche - 8}
               y={y + 4}
               textAnchor="end"
-              fontSize="11"
+              fontSize="12"
               fill={encreSecondaire}
             >
               {formater(valeur)}

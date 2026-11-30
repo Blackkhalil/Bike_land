@@ -6,7 +6,7 @@ import { ajouterJours, aujourdhui, type DateISO } from "@/lib/dates";
 import { depot } from "@/lib/db";
 import { formatNombre, formatXof } from "@/lib/format";
 import { seulementPayees } from "@/lib/reservations";
-import { calculerStatistiques, construirePeriode, dateEncaissement } from "@/lib/statistiques";
+import { calculerStatistiques, construirePeriode, dateEncaissement, type Statistiques } from "@/lib/statistiques";
 
 export const metadata: Metadata = { title: "Bilan des semaines" };
 
@@ -76,7 +76,9 @@ export default async function PageBilan() {
         </p>
       </header>
 
-      <dl className="mt-8 grid gap-4 *:min-w-0 sm:grid-cols-2 lg:grid-cols-4">
+      {/* Quatre colonnes seulement dès xl : de 1 024 à 1 280 px, avec la
+          barre latérale, un montant à 7 chiffres touchait le bord. */}
+      <dl className="mt-8 grid gap-4 *:min-w-0 sm:grid-cols-2 xl:grid-cols-4">
         <Tuile titre="Encaissé depuis le début" valeur={formatXof(total.encaisse)} />
         <Tuile titre="Net après frais SasPay" valeur={formatXof(total.net)} />
         <Tuile titre="Réservations payées" valeur={formatNombre(total.reservations)} />
@@ -89,29 +91,31 @@ export default async function PageBilan() {
 
       {/* Une carte par semaine, deux par ligne sur tablette. Le tableau
           fait près de 1 000 px : avec la barre latérale, ouverte dès lg, il
-          ne tient qu'à partir de xl. */}
+          ne tient qu'à partir de xl. Les 8 dernières semaines seulement, les
+          plus anciennes sur demande : la page s'allongeait chaque semaine
+          (plus de 19 000 px sur téléphone). */}
       <div className="mt-8 grid gap-3 md:grid-cols-2 xl:hidden">
-        {semaines.map(({ debut, fin, stats, commissions }) => (
-          <article key={debut} className="rounded-[var(--radius-carte)] bg-white p-5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-semibold">{intitule(debut, fin)}</h2>
-              {stats.periodeEnCours && <Pastille ton="info">En cours</Pastille>}
-            </div>
-            <p className="mt-3 font-display text-[1.5rem] font-bold tabular-nums">
-              {formatXof(stats.chiffreAffaires.valeur)}{" "}{!stats.periodeEnCours && <Variation valeur={stats.chiffreAffaires.variation} />}
-            </p>
-            <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-[0.82rem]">
-              <Ligne titre="Net après frais" valeur={formatXof(stats.encaisseNet)} />
-              <Ligne titre="Réservations" valeur={formatNombre(stats.nombreReservations.valeur)} />
-              <Ligne titre="Road trip" valeur={`${formatNombre(stats.participants.valeur)} pers.`} />
-              <Ligne titre="Location libre" valeur={`${formatNombre(stats.heuresVendues.valeur)} h`} />
-              <Ligne titre="Commissions" valeur={formatXof(commissions)} />
-              <Ligne titre="Vélo en tête" valeur={veloEnTete(stats.velosLesPlusLoues)} />
-            </dl>
-            <Exports debut={debut} />
-          </article>
+        {semaines.slice(0, SEMAINES_EN_CARTES).map((semaine) => (
+          <CarteSemaine key={semaine.debut} {...semaine} />
         ))}
       </div>
+      {semaines.length > SEMAINES_EN_CARTES && (
+        <details className="group mt-4 xl:hidden">
+          <summary className="inline-flex min-h-11 cursor-pointer list-none items-center rounded-full border border-noir-piste/25 px-5 text-[0.85rem] font-semibold transition-colors hover:bg-noir-piste/5 [&::-webkit-details-marker]:hidden">
+            <span className="group-open:hidden">
+              {semaines.length - SEMAINES_EN_CARTES > 1
+                ? `Voir les ${formatNombre(semaines.length - SEMAINES_EN_CARTES)} semaines plus anciennes`
+                : "Voir la semaine plus ancienne"}
+            </span>
+            <span className="hidden group-open:inline">Masquer les semaines plus anciennes</span>
+          </summary>
+          <div className="mt-3 grid gap-3 md:grid-cols-2">
+            {semaines.slice(SEMAINES_EN_CARTES).map((semaine) => (
+              <CarteSemaine key={semaine.debut} {...semaine} />
+            ))}
+          </div>
+        </details>
+      )}
 
       {/* Grand écran : un tableau. Les en-têtes passent sur deux lignes
           pour qu'il tienne en entier à 1 280 px. */}
@@ -178,6 +182,42 @@ export default async function PageBilan() {
   );
 }
 
+/** Sur téléphone et tablette, les semaines montrées d'emblée en cartes. */
+const SEMAINES_EN_CARTES = 8;
+
+function CarteSemaine({
+  debut,
+  fin,
+  stats,
+  commissions,
+}: {
+  debut: DateISO;
+  fin: DateISO;
+  stats: Statistiques;
+  commissions: number;
+}) {
+  return (
+    <article className="rounded-[var(--radius-carte)] bg-white p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-semibold">{intitule(debut, fin)}</h2>
+        {stats.periodeEnCours && <Pastille ton="info">En cours</Pastille>}
+      </div>
+      <p className="mt-3 font-display text-[1.5rem] font-bold tabular-nums">
+        {formatXof(stats.chiffreAffaires.valeur)}{" "}{!stats.periodeEnCours && <Variation valeur={stats.chiffreAffaires.variation} />}
+      </p>
+      <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-[0.82rem]">
+        <Ligne titre="Net après frais" valeur={formatXof(stats.encaisseNet)} />
+        <Ligne titre="Réservations" valeur={formatNombre(stats.nombreReservations.valeur)} />
+        <Ligne titre="Road trip" valeur={`${formatNombre(stats.participants.valeur)} pers.`} />
+        <Ligne titre="Location libre" valeur={`${formatNombre(stats.heuresVendues.valeur)} h`} />
+        <Ligne titre="Commissions" valeur={formatXof(commissions)} />
+        <Ligne titre="Vélo en tête" valeur={veloEnTete(stats.velosLesPlusLoues)} />
+      </dl>
+      <Exports debut={debut} />
+    </article>
+  );
+}
+
 const jourCourt = new Intl.DateTimeFormat("fr-FR", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 
 /** « Du lun. 6 oct. au dim. 12 oct. » */
@@ -210,15 +250,18 @@ function intituleCourt(debut: DateISO, fin: DateISO): string {
 function Variation({ valeur, court = false }: { valeur: number | null; court?: boolean }) {
   if (valeur === null) return null;
   const arrondie = Math.round(valeur);
-  if (arrondie === 0) return <span className="text-[0.76rem] font-normal text-gris-cadre">stable</span>;
+  // Dans une carte, l'évolution passe sous le montant, d'un seul tenant :
+  // à 320 px, « d'avant » restait seul sur sa ligne.
+  const place = court ? "" : "mt-1 block ";
+  if (arrondie === 0) return <span className={`${place}text-[0.76rem] font-normal text-gris-cadre`}>stable</span>;
   return (
     <span
       title="Par rapport à la semaine d'avant"
-      className={`text-[0.76rem] font-semibold ${arrondie > 0 ? "text-vert-lagune" : "text-orange-sourd"}`}
+      className={`${place}text-[0.76rem] font-semibold ${arrondie > 0 ? "text-vert-lagune" : "text-orange-sourd"}`}
     >
       {arrondie > 0 ? "+" : "−"}
-      {Math.abs(arrondie)} %
-      {!court && <span className="font-normal text-gris-cadre"> vs semaine d&apos;avant</span>}
+      {Math.abs(arrondie)}&nbsp;%
+      {!court && <span className="whitespace-nowrap font-normal text-gris-cadre"> vs semaine d&apos;avant</span>}
     </span>
   );
 }
@@ -245,12 +288,14 @@ function Ligne({ titre, valeur }: { titre: string; valeur: string }) {
 function Exports({ debut }: { debut: DateISO }) {
   const base = `/api/admin/export?semaine=${debut}`;
   return (
-    <p className="mt-3 flex gap-4 text-[0.82rem] font-semibold text-orange-sourd xl:mt-0">
-      <a href={`${base}&format=pdf`} className="lien-souligne cible-elargie">
-        PDF
+    // Au doigt, chaque lien a 44 × 44 px de zone (marges négatives : rien ne
+    // bouge) ; à la souris, la largeur revient au texte.
+    <p className="mt-3 flex text-[0.82rem] font-semibold text-orange-sourd pointer-fine:gap-4 xl:mt-0">
+      <a href={`${base}&format=pdf`} className="-my-3 inline-flex min-h-11 min-w-11 items-center pointer-fine:min-w-0">
+        <span className="lien-souligne">PDF</span>
       </a>
-      <a href={base} className="lien-souligne cible-elargie">
-        CSV
+      <a href={base} className="-my-3 inline-flex min-h-11 min-w-11 items-center pointer-fine:min-w-0">
+        <span className="lien-souligne">CSV</span>
       </a>
     </p>
   );

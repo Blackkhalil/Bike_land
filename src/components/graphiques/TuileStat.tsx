@@ -15,19 +15,22 @@ export function TuileStat({
   aide,
   /** Une baisse est-elle une bonne nouvelle ? Vrai pour le taux d'annulation. */
   baisseSouhaitable = false,
+  /** Classes de placement dans la grille du parent (par exemple `sm:col-span-2`). */
+  className = "",
 }: {
   libelle: string;
   valeur: string;
   indicateur?: IndicateurCompare;
   aide?: string;
   baisseSouhaitable?: boolean;
+  className?: string;
 }) {
   const variation = indicateur?.variation ?? null;
   const positif = variation !== null && variation >= 0;
   const favorable = variation === null ? null : baisseSouhaitable ? !positif : positif;
 
   return (
-    <div className="rounded-[var(--radius-carte)] border border-noir-piste/8 bg-white p-6">
+    <div className={`rounded-[var(--radius-carte)] border border-noir-piste/8 bg-white p-6 ${className}`}>
       <p className="text-[0.85rem] font-medium text-gris-cadre">{libelle}</p>
       <p className="mt-2 font-display text-[2.1rem] leading-none tabular-nums text-noir-piste">
         {valeur}

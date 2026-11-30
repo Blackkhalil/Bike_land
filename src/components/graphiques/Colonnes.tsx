@@ -136,7 +136,7 @@ export function Colonnes({
                 x={MARGE_GAUCHE + index * pas + pas / 2}
                 y={HAUTEUR - 6}
                 textAnchor="middle"
-                fontSize="11"
+                fontSize="12"
                 fill={encreSecondaire}
               >
                 {point.etiquette}
