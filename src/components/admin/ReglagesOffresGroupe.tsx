@@ -223,7 +223,7 @@ export function ReglagesOffresGroupe({
       aria-labelledby="reglages-offres"
       className="mt-10 rounded-[var(--radius-carte)] border border-noir-piste/8 bg-white p-4 sm:p-6"
     >
-      <h2 id="reglages-offres" className="text-[1.05rem] font-semibold">
+      <h2 id="reglages-offres" className="scroll-mt-20 text-[1.05rem] font-semibold lg:scroll-mt-4">
         Réglages des offres
       </h2>
       <p className="mt-1 text-[0.82rem] leading-relaxed text-gris-cadre">
@@ -311,8 +311,8 @@ export function ReglagesOffresGroupe({
                     <li key={chemin}>
                       <a href={`#reglage-${chemin.replace(/\./g, "-")}`} className="lien-souligne">
                         {nomDuReglage(chemin)}
-                      </a>{" "}
-                      : {message}
+                      </a>
+                      &nbsp;: {message}
                     </li>
                   ))}
                 </ul>
@@ -392,7 +392,7 @@ function CaseReglage({
   if (champ.unite === "jours") {
     const jours = Array.isArray(valeur) ? valeur : [];
     return (
-      <fieldset id={id} className="m-0 min-w-0 border-0 p-0 sm:col-span-2 xl:col-span-3">
+      <fieldset id={id} className="m-0 min-w-0 scroll-mt-20 border-0 p-0 sm:col-span-2 lg:scroll-mt-4 xl:col-span-3">
         <legend className="text-[0.78rem] font-semibold text-gris-cadre">{champ.libelle}</legend>
         <div className="mt-2 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
           {ORDRE_JOURS.map((jour) => {
@@ -440,7 +440,7 @@ function CaseReglage({
             onChange={(evenement) => onChange(evenement.target.value)}
             aria-invalid={erreur ? true : undefined}
             aria-describedby={note ? `${id}-note` : undefined}
-            className={`h-11 w-full rounded-[var(--radius-bouton)] border bg-white px-3 text-[0.88rem] pointer-fine:h-10 ${bordure}`}
+            className={`h-11 w-full scroll-mt-28 rounded-[var(--radius-bouton)] border bg-white px-3 text-[0.88rem] pointer-fine:h-10 lg:scroll-mt-12 ${bordure}`}
           >
             {ORDRE_JOURS.map((jour) => (
               <option key={jour} value={String(jour)}>
@@ -457,7 +457,7 @@ function CaseReglage({
             onChange={(evenement) => onChange(evenement.target.value)}
             aria-invalid={erreur ? true : undefined}
             aria-describedby={note ? `${id}-note` : undefined}
-            className={`h-11 w-full min-w-0 rounded-[var(--radius-bouton)] border bg-white px-3 text-[0.88rem] tabular-nums pointer-fine:h-10 ${bordure}`}
+            className={`h-11 w-full min-w-0 scroll-mt-28 rounded-[var(--radius-bouton)] border bg-white px-3 text-[0.88rem] tabular-nums pointer-fine:h-10 lg:scroll-mt-12 ${bordure}`}
           />
         )}
         <span aria-hidden="true" className="w-8 shrink-0 text-left text-[0.82rem] text-gris-cadre">
