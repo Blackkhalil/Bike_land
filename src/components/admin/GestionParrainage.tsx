@@ -377,7 +377,7 @@ function ListePartenaires({
           en bas, à portée de pouce. Dans le tableau, elles tombaient hors de
           l'écran, au bout d'une ligne qu'il fallait faire glisser : avec la
           barre latérale, il ne tient qu'à partir de xl. */}
-      <ul className="mt-4 grid gap-3 md:grid-cols-2 xl:hidden">
+      <ul className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2 xl:hidden">
         {partenaires.map((partenaire) => {
           const nombreCodes = codes.filter((c) => c.partenaireId === partenaire.id).length;
           const clients = clientsParPartenaire[partenaire.id] ?? 0;
@@ -389,8 +389,8 @@ function ListePartenaires({
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="font-semibold">{partenaire.nom}</p>
-                  <p className="text-[0.8rem] text-gris-cadre">
+                  <p className="font-semibold [overflow-wrap:anywhere]">{partenaire.nom}</p>
+                  <p className="text-[0.8rem] text-gris-cadre [overflow-wrap:anywhere]">
                     {partenaire.contact || "contact non renseigné"}
                   </p>
                 </div>
@@ -411,7 +411,7 @@ function ListePartenaires({
 
               {aConfirmer === partenaire.id ? (
                 <div className="mt-3 rounded-[var(--radius-carte)] bg-orange-signal/10 p-3">
-                  <p className="text-[0.84rem]">
+                  <p className="text-[0.84rem] [overflow-wrap:anywhere]">
                     Supprimer {partenaire.nom}
                     {nombreCodes > 0
                       ? ` et ses ${nombreCodes} code${nombreCodes > 1 ? "s" : ""}`
@@ -654,7 +654,7 @@ function ListeCodes({
 
       {/* Une fiche par code (deux par ligne sur tablette), les actions en
           bas ; le tableau seulement dès xl. */}
-      <ul className="mt-4 grid gap-3 md:grid-cols-2 xl:hidden">
+      <ul className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2 xl:hidden">
         {codes.map((code) => {
           const occupe = action === code.code || enCours;
           return (
@@ -665,7 +665,7 @@ function ListeCodes({
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="break-all font-mono text-[0.95rem] font-semibold">{code.code}</p>
-                  <p className="text-[0.8rem] text-gris-cadre">
+                  <p className="text-[0.8rem] text-gris-cadre [overflow-wrap:anywhere]">
                     {code.partenaireNom || "non rattaché"}
                   </p>
                 </div>

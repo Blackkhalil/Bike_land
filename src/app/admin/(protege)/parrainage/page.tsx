@@ -98,19 +98,23 @@ export default async function PageCodesPromoAdmin() {
             {/* Une fiche par partenaire, deux par ligne sur tablette : le
                 tableau fait 670 px de large et obligeait à le faire glisser
                 pour lire la commission, qui est pourtant la colonne qui
-                compte. Avec la barre latérale, il ne tient qu'à partir de xl. */}
-            <ul className="mt-4 grid gap-3 md:grid-cols-2 xl:hidden">
+                compte. Avec la barre latérale, il ne tient qu'à partir de xl.
+                Colonne bornée, nom et contact qui se coupent : un long email
+                ne fait plus déborder la page. */}
+            <ul className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2 xl:hidden">
               {statistiques.map((ligne) => (
                 <li
                   key={ligne.partenaire.id}
                   className="rounded-[var(--radius-carte)] border border-noir-piste/12 bg-white p-4"
                 >
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-semibold">{ligne.partenaire.nom}</span>
+                    <span className="font-semibold [overflow-wrap:anywhere]">{ligne.partenaire.nom}</span>
                     {!ligne.partenaire.actif && <Pastille ton="neutre">inactif</Pastille>}
                   </div>
                   {ligne.partenaire.contact && (
-                    <p className="mt-0.5 text-[0.8rem] text-gris-cadre">{ligne.partenaire.contact}</p>
+                    <p className="mt-0.5 text-[0.8rem] text-gris-cadre [overflow-wrap:anywhere]">
+                      {ligne.partenaire.contact}
+                    </p>
                   )}
                   <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2.5 text-[0.84rem]">
                     <div>

@@ -79,7 +79,7 @@ export default async function PageAvisAdmin() {
                 Rien en attente : tous les avis reçus ont été relus.
               </p>
             ) : (
-              <div className="mt-5 grid gap-4">
+              <div className="mt-5 grid grid-cols-1 gap-4">
                 {enAttente.map((element) => (
                   <CarteAvis key={element.id} avis={element} />
                 ))}
@@ -96,7 +96,7 @@ export default async function PageAvisAdmin() {
                 Aucun avis publié pour l&apos;instant.
               </p>
             ) : (
-              <div className="mt-5 grid gap-4">
+              <div className="mt-5 grid grid-cols-1 gap-4">
                 {publies.map((element) => (
                   <CarteAvis key={element.id} avis={element} />
                 ))}
@@ -127,9 +127,14 @@ function CarteAvis({
   return (
     <article className="rounded-[var(--radius-bloc)] border border-noir-piste/15 bg-white p-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
+        {/* Le titre, écrit par le client comme le commentaire, se coupe lui
+            aussi n'importe où, dans une colonne bornée : un lien sans espaces
+            ne fait plus déborder la page. */}
+        <div className="min-w-0">
           <Etoiles note={avis.note} className="text-orange-signal" />
-          {avis.titre && <p className="mt-3 titre-editorial text-[1.15rem]">{avis.titre}</p>}
+          {avis.titre && (
+            <p className="mt-3 titre-editorial text-[1.15rem] [overflow-wrap:anywhere]">{avis.titre}</p>
+          )}
         </div>
         <Pastille ton={avis.publie ? "succes" : "neutre"}>
           {avis.publie ? "Publié" : "À relire"}
