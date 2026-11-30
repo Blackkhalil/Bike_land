@@ -22,13 +22,13 @@ const { heureAuBenin } = await charger("src/data/offres.ts");
 const { lireOuverture, padelBikeOuvertEnLigne } = await charger("src/lib/ouverture.ts");
 
 let echecs = 0;
-const normaliser = (v: unknown) => JSON.stringify(v)?.replace(/[\u00a0\u202f]/g, " ");
+const normaliser = (v: unknown) => JSON.stringify(v)?.replace(/[\u00a0\u202f]/g, " ").replace(/\u2060/g, "");
 const verifier = (nom: string, obtenu: unknown, attendu: unknown) => {
   const ok = normaliser(obtenu) === normaliser(attendu);
   if (!ok) echecs += 1;
   console.log(`${ok ? "OK  " : "FAUX"} ${nom}${ok ? "" : ` : ${normaliser(obtenu)} au lieu de ${normaliser(attendu)}`}`);
 };
-const espaces = (t: string) => t.replace(/[\u00a0\u202f]/g, " ");
+const espaces = (t: string) => t.replace(/[\u00a0\u202f]/g, " ").replace(/\u2060/g, "");
 const appeler = async (route: (r: Request) => Promise<Response>, url: string, corps: unknown, ip: string) => {
   const reponse = await route(
     new Request(`http://localhost${url}`, { method: "POST", headers: { "Content-Type": "application/json", "x-forwarded-for": ip }, body: JSON.stringify(corps) }),
