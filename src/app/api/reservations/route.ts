@@ -103,7 +103,8 @@ function paiementIndisponible(): NextResponse | null {
 /* ------------------------------------------------------- Le tunnel */
 
 /** Une durée que la grille réglée ne propose plus dans la gamme demandée. */
-const MESSAGE_DUREE_RETIREE = "Cette durée n'est plus proposée pour cette gamme. Choisissez une autre durée.";
+const MESSAGE_DUREE_RETIREE =
+  "Cette durée n'est plus proposée pour cette gamme. Choisissez une autre durée. Aucun montant n'a été prélevé.";
 
 /**
  * Ce qui a changé depuis que la page a montré le prix d'une location libre,
@@ -211,8 +212,9 @@ async function preparerReservation(corps: unknown): Promise<Preparation> {
     }
     const horsHeures = motifBornesLocation(donnees.dateDebut, donnees.heureDebut, donnees.dureeHeures, contexte.horaires);
     if (horsHeures) {
+      const message = `${horsHeures} Aucun montant n'a été prélevé.`;
       return {
-        refus: NextResponse.json({ erreur: horsHeures, champs: { heureDebut: horsHeures } }, { status: 422 }),
+        refus: NextResponse.json({ erreur: message, champs: { heureDebut: message } }, { status: 422 }),
       };
     }
     // Le prix ou la caution a changé dans l'administration depuis que la page
@@ -1007,11 +1009,10 @@ async function creerEtEncaisser(demande: DemandeReservation) {
     // Une durée retirée de la grille entre le contrôle et l'écriture : rien
     // n'a été écrit ni prélevé. La réponse porte la grille du moment.
     if (erreur instanceof DureeNonTarifeeError) {
-      const message = `${MESSAGE_DUREE_RETIREE} Aucun montant n'a été prélevé.`;
       return NextResponse.json(
         {
-          erreur: message,
-          champs: { dureeHeures: message },
+          erreur: MESSAGE_DUREE_RETIREE,
+          champs: { dureeHeures: MESSAGE_DUREE_RETIREE },
           locationLibre: (await lireReglages().catch(() => null))?.locationLibre,
         },
         { status: 422 },
