@@ -41,6 +41,13 @@ const SORTIE_INVITATION_MS = 320;
 const PAGES_SANS_BULLE = ["/reservation"];
 
 /**
+ * Les pages où le petit message ne s'affiche pas : il y couvrait le bouton
+ * principal (« Réserver en groupe avec notre assistant » sur Nos produits) ou
+ * les derniers jours du calendrier d'une gamme. Il attend la page suivante.
+ */
+const PAGES_SANS_INVITATION = ["/produits", "/reserver"];
+
+/**
  * Les pages où une discussion restée ouverte ne se rouvre pas d'elle-même :
  * celles que le chatbot ouvre dans un nouvel onglet (les conditions et la
  * protection des données, qu'on veut lire tranquillement : l'onglet hérite
@@ -99,6 +106,8 @@ type PhaseInvitation = "attente" | "visible" | "sortie" | "finie";
 export function BulleChatGroupe({ faits }: { faits: FaitsChat }) {
   const chemin = usePathname() ?? "/";
   const bouton = useRef<HTMLButtonElement>(null);
+  // La bulle et son petit message : c'est tout le groupe qui évite les éléments protégés.
+  const groupe = useRef<HTMLDivElement>(null);
   const [ouvert, setOuvert] = useState(false);
   // La demande en cours (offre, preuve) et l'instant de l'ouverture, qui
   // sert d'horloge de départ au panneau.
@@ -147,18 +156,20 @@ export function BulleChatGroupe({ faits }: { faits: FaitsChat }) {
   // rendue pendant la discussion (sous le panneau, la page est inerte) : le
   // panneau fermé, le focus lui revient tout seul.
   const visible = !masquee;
-  const invitationAffichee = visible && !ouvert && (invitation === "visible" || invitation === "sortie");
+  const invitationPermise = visible && !correspond(chemin, PAGES_SANS_INVITATION);
+  const invitationAffichee = invitationPermise && !ouvert && (invitation === "visible" || invitation === "sortie");
 
   // L'invitation : une fois par session, jamais si le chatbot s'est déjà
   // ouvert. Une ouverture entre-temps (bouton, lien, rechargement) la
   // passe à « finie » : elle n'arrive plus. Le délai ne court que sur une
-  // page qui montre la bulle (pas sur le suivi d'une réservation) : arrivé
-  // par le lien de suivi, le client la verra sur la page suivante.
+  // page qui la permet (pas sur le suivi d'une réservation, ni sur Nos
+  // produits ou la page d'une gamme) : le client la verra sur la page
+  // suivante, d'où la page dans les dépendances.
   useEffect(() => {
-    if (!visible || invitationDejaPassee()) return;
+    if (!invitationPermise || invitationDejaPassee()) return;
     const arrivee = window.setTimeout(() => setInvitation((avant) => (avant === "attente" ? "visible" : avant)), DELAI_INVITATION_MS);
     return () => window.clearTimeout(arrivee);
-  }, [visible]);
+  }, [invitationPermise]);
   // Comptée comme vue seulement une fois vraiment à l'écran.
   useEffect(() => {
     if (!invitationAffichee) return;
@@ -179,26 +190,41 @@ export function BulleChatGroupe({ faits }: { faits: FaitsChat }) {
     return () => window.clearTimeout(fin);
   }, [invitation]);
 
+  // La mesure porte sur tout le groupe, bulle et petit message (70 px de haut
+  // à 320 px, contre 56 pour la bulle seule). Monter au-dessus d'un élément
+  // protégé peut poser le groupe sur un autre (le bandeau de l'exploitant,
+  // puis la commande du son juste au-dessus) : on recommence jusqu'à ce que
+  // plus rien ne se croise. Le message qui arrive ou s'en va change la taille
+  // du groupe : la mesure repart aussitôt.
   useEffect(() => {
     if (!visible || ouvert) return;
     let image = 0;
     const mesurer = () => {
       image = 0;
-      const element = bouton.current;
+      const element = groupe.current;
       if (!element) return;
       const marge = 16;
-      const bas = window.innerHeight - marge;
-      const haut = bas - element.offsetHeight;
-      const droite = window.innerWidth - marge;
-      const gauche = droite - element.offsetWidth;
+      const base = window.innerHeight - marge;
+      const hauteur = element.offsetHeight;
+      // Le décalage vertical ne change pas les bords gauche et droit.
+      const { left: gauche, right: droite } = element.getBoundingClientRect();
+      const proteges = Array.from(document.querySelectorAll("[data-evite-bulle]"), (protege) => protege.getBoundingClientRect()).filter(
+        (zone) => zone.width > 0 && zone.height > 0,
+      );
       let levee = 0;
-      for (const protege of document.querySelectorAll("[data-evite-bulle]")) {
-        const zone = protege.getBoundingClientRect();
-        if (zone.width === 0 || zone.height === 0) continue;
-        const croise = zone.left < droite && zone.right > gauche && zone.top < bas && zone.bottom > haut;
-        if (croise) levee = Math.max(levee, bas - zone.top + 8);
+      for (let tour = 0; tour <= proteges.length; tour += 1) {
+        const bas = base - levee;
+        const haut = bas - hauteur;
+        let suivante = levee;
+        for (const zone of proteges) {
+          const croise = zone.left < droite && zone.right > gauche && zone.top < bas && zone.bottom > haut;
+          if (croise) suivante = Math.max(suivante, base - zone.top + 8);
+        }
+        if (suivante === levee) break;
+        levee = suivante;
       }
-      setDecalage(levee);
+      // Jamais au-delà du haut de l'écran.
+      setDecalage(Math.max(0, Math.min(levee, base - hauteur - marge)));
     };
     const demander = () => {
       if (!image) image = window.requestAnimationFrame(mesurer);
@@ -206,10 +232,13 @@ export function BulleChatGroupe({ faits }: { faits: FaitsChat }) {
     demander();
     window.addEventListener("scroll", demander, { passive: true });
     window.addEventListener("resize", demander);
+    const taille = new ResizeObserver(demander);
+    if (groupe.current) taille.observe(groupe.current);
     const relecture = window.setInterval(demander, 1500);
     return () => {
       window.removeEventListener("scroll", demander);
       window.removeEventListener("resize", demander);
+      taille.disconnect();
       window.clearInterval(relecture);
       if (image) window.cancelAnimationFrame(image);
     };
@@ -227,6 +256,7 @@ export function BulleChatGroupe({ faits }: { faits: FaitsChat }) {
     <>
       {visible && (
         <div
+          ref={groupe}
           style={{ transform: decalage ? `translateY(-${decalage}px)` : undefined }}
           className="fixed bottom-4 right-4 z-40 mb-[env(safe-area-inset-bottom)] flex items-center gap-3 transition-transform duration-200"
         >
@@ -300,19 +330,21 @@ function Invitation({
         sortie ? "invitation-sortie" : "invitation-entree"
       }`}
     >
-      {/* Sur deux lignes au plus sur téléphone : la largeur laisse la place à la croix, à la bulle et aux marges. */}
+      {/* Sur deux lignes au plus sur téléphone : la largeur laisse la place à la croix, à la bulle et aux marges.
+          Sous 360 px, la phrase courte (choix du responsable) : la longue y passait sur trois lignes. */}
       <button
         type="button"
         onClick={onOuvrir}
         className="min-h-11 max-w-[min(15rem,calc(100vw-9.5rem))] rounded-l-2xl py-2 pl-4 pr-1 text-left text-[0.9rem] font-semibold leading-tight"
       >
-        Cliquez ici pour une réservation personnalisée
+        <span className="min-[360px]:hidden">Une réservation personnalisée&nbsp;?</span>
+        <span className="max-[359px]:hidden">Cliquez ici pour une réservation personnalisée</span>
       </button>
       <button
         type="button"
         onClick={onMasquer}
         aria-label="Masquer ce message"
-        className="grid h-11 w-10 shrink-0 place-items-center rounded-r-2xl text-gris-cadre transition-colors hover:text-noir-piste"
+        className="grid h-11 w-11 shrink-0 place-items-center rounded-r-2xl text-gris-cadre transition-colors hover:text-noir-piste"
       >
         <IconeFermer taille={16} />
       </button>
