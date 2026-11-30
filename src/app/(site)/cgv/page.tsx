@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { ArticleLegal, PageLegale } from "@/components/PageLegale";
 import {
+  dureesEnClair,
   EXPIRATION_PANIER_MINUTES,
   gammesDuDepart,
   locationLibreEnLigne,
@@ -232,9 +233,16 @@ export default async function PageCGV() {
   ]);
   // La location libre réglée dans l'administration : heures, caution, grille.
   const libre = reglagesProduits.locationLibre;
-  const dureeMax = Math.max(...Object.values(libre.grille).flatMap((paliers) => paliers.map((palier) => palier.heures)));
+  const locationLibre = locationLibreEnLigne(ouverture);
+  // La grille ne s'affiche sur le site que si elle se réserve en ligne.
+  const grilleLibre = (
+    <>
+      facturée à l&apos;heure selon la grille{" "}
+      {locationLibre ? "publiée sur le site" : "communiquée au comptoir"}, {dureesEnClair(Object.values(libre.grille).flat())}.
+    </>
+  );
   // Fermée en ligne depuis le tableau de bord, elle se loue encore au comptoir.
-  const heuresLibre = locationLibreEnLigne(ouverture) ? (
+  const heuresLibre = locationLibre ? (
     <>
       {" "}Elle se réserve en ligne pour un départ de {libre.premierDepartSemaine}{INSECABLE}h à {libre.dernierDepart}
       {INSECABLE}h du lundi au vendredi, dès {libre.premierDepartWeekend}{INSECABLE}h le samedi et le dimanche, le
@@ -283,8 +291,8 @@ export default async function PageCGV() {
             dimanche matin&nbsp;: il se réserve pour tout le groupe, sur toute notre gamme de vélos, comme
             offre de groupe (Road trip en groupe, article 12). La{" "}
             <strong>location libre</strong> est la mise à disposition d&apos;un vélo sans
-            accompagnement, facturée à l&apos;heure selon la grille publiée sur le site, de une à{" "}
-            {dureeMax} heures.{heuresLibre}
+            accompagnement, {grilleLibre}
+            {heuresLibre}
           </p>
         ) : (
           <p>
@@ -295,8 +303,8 @@ export default async function PageCGV() {
             compte {PERSONNES_MIN_ROAD_TRIP} personnes au moins, un vélo de la gamme choisie par
             personne. La{" "}
             <strong>location libre</strong> est la mise à disposition d&apos;un vélo sans
-            accompagnement, facturée à l&apos;heure selon la grille publiée sur le site, de une à{" "}
-            {dureeMax} heures.{heuresLibre}
+            accompagnement, {grilleLibre}
+            {heuresLibre}
           </p>
         )}
         <p>

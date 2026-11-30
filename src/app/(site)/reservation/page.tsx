@@ -19,6 +19,7 @@ import {
   sortieEncadreeDe,
   SUITE_LOCATION_LIBRE_FERMEE,
   TITRE_LOCATION_LIBRE_FERMEE,
+  velosEnEtatDe,
 } from "@/data/offres";
 import { MESSAGES_WHATSAPP } from "@/data/produits";
 import type { CodeOffre } from "@/lib/types";
@@ -346,8 +347,13 @@ export default async function PageReservation({ searchParams }: { searchParams: 
             {horsGamme} Aucun montant n&apos;a été prélevé.
           </p>
           <div className="mt-6 flex flex-wrap gap-3">
-            {/* Tout droit vers le tunnel de ce départ, dans une gamme qui le roule. */}
-            {GAMMES.filter((autre) => roadTripPossible(autre.code, debut)).map((autre, index) => (
+            {/* Tout droit vers le tunnel de ce départ, dans une gamme qui le
+                roule et qui a assez de vélos en état pour un groupe. */}
+            {GAMMES.filter(
+              (autre) =>
+                roadTripPossible(autre.code, debut) &&
+                sortieEncadreeDe(autre.code, velosEnEtatDe(autre.code, parc)) !== null,
+            ).map((autre, index) => (
               <Link
                 key={autre.code}
                 href={`/reservation?gamme=${autre.code.toLowerCase()}&offre=road-trip&debut=${debut}&fin=${debut}&heure=${heureDebut}`}

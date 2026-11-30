@@ -87,7 +87,7 @@ export default async function PageAccueil() {
     <>
       <DonneesStructurees donnees={accueil(locationLibre ? grille : null, reglages.locationLibre)} />
       <Hero locationLibre={locationLibre} />
-      <CatalogueApercu velos={velos.slice(0, 4)} />
+      <CatalogueApercu velos={velos.slice(0, 4)} locationLibre={locationLibre} />
       {/* Les trois gammes juste après l'aperçu du parc : le visiteur
           vient de voir des vélos, c'est le moment où il se demande
           pourquoi ils n'ont pas tous le même prix. */}

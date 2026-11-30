@@ -18,8 +18,12 @@ import { navigationPrincipale, navigationSecondaire } from "@/lib/site";
  * Sur mobile, le logo et le bouton « Réserver » restent visibles en
  * permanence : c'est le CTA principal du site, il ne se cache pas dans
  * un menu. Le reste de la navigation passe dans le panneau plein écran.
+ *
+ * `locationLibre` : se réserve-t-elle en ligne ? Fermée depuis le tableau
+ * de bord, « Réserver » mène aux sorties, et non à un catalogue où plus
+ * rien ne se réserve.
  */
-export function EnTete() {
+export function EnTete({ locationLibre = true }: { locationLibre?: boolean }) {
   const chemin = usePathname();
   const [defile, setDefile] = useState(false);
   // Le menu s'ouvre pour une page donnée : dès que le chemin change (logo,
@@ -131,7 +135,7 @@ export function EnTete() {
               deviendrait invisible. Il passe donc en craie tant que
               l'en-tête n'est pas opaque. */}
           <BoutonLien
-            href="/velos"
+            href={locationLibre ? "/velos" : "/produits"}
             variante={opaque ? "primaire" : "clair"}
             taille="sm"
             onClick={fermerMenu}

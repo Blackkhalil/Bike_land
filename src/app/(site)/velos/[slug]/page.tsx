@@ -91,7 +91,10 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const enLigne = locationLibre || sortie ? " Réservation en ligne." : "";
   const metadonnees = metadonneesPage({
     titre: premierQuiTient(
-      [`${libelle} à louer à Cotonou`, `${libelle} à louer`, velo.nom],
+      // Rien à réserver en ligne pour ce vélo : il n'est plus « à louer ».
+      enLigne
+        ? [`${libelle} à louer à Cotonou`, `${libelle} à louer`, velo.nom]
+        : [`${libelle}, route des Pêches`, velo.nom],
       TITRE_MAX - SUFFIXE_TITRE.length,
     ),
     description: premierQuiTient(
@@ -328,6 +331,9 @@ export default async function PageVelo({ params }: { params: Params }) {
               ))}
             </ul>
 
+            {/* Rien à réserver pour ce vélo : c'est dit une fois, en haut de
+                la fiche ; ce bloc ne garde que la note sur la gamme. */}
+            {(reservable || horsGamme) && (
             <div className="mt-12 rounded-[var(--radius-carte)] bg-white p-6">
               <p className="text-[0.85rem] font-semibold">Bon à savoir</p>
               <p className="mt-3 text-[0.92rem] leading-relaxed text-gris-cadre">
@@ -347,36 +353,35 @@ export default async function PageVelo({ params }: { params: Params }) {
                     {sortie.nom !== "Road trip" ? ` ${sortie.nom} ${sortie.avantPrix.replace(/ à$/, "")}` : " le road trip encadré"}
                     . Le jour se choisit sur la page de la gamme.
                   </>
-                ) : (
-                  <>La location libre ne se réserve pas en ligne pour le moment&nbsp;: nos sorties en groupe, elles, vous attendent.</>
-                )}
-                {horsGamme && ` ${horsGamme}`}
+                ) : null}
+                {horsGamme && (reservable ? ` ${horsGamme}` : horsGamme)}
               </p>
             </div>
+            )}
           </div>
 
           <div id="reserver" className="scroll-mt-24 lg:col-span-5">
             <div className="rounded-[var(--radius-bloc)] border border-noir-piste/10 bg-white p-6 text-noir-piste sm:p-7 lg:sticky lg:top-24">
               <p className="etiquette text-orange-sourd">Gamme {nomGamme}</p>
-              <p className="titre-editorial mt-3 text-[1.45rem]">On réserve une gamme, pas un vélo</p>
+              <p className="titre-editorial mt-3 text-[1.45rem]">
+                {reservable ? "On réserve une gamme, pas un vélo" : "Partez en sortie avec nous"}
+              </p>
               <p className="mt-3 text-[0.92rem] leading-relaxed text-gris-cadre">
-                {seulDeSaGamme
+                {!reservable
+                  ? "Choisissez votre sortie\u00a0: le vélo vous est attribué et réglé à votre taille au départ."
+                  : seulDeSaGamme
                   ? `Le ${velo.nom} est l'unique vélo ${nomGamme}\u00a0: il vous est réservé s'il est libre sur votre créneau.`
                   : `Le ${velo.nom} fait partie des vélos ${nomGamme}. À la réservation, nous vous attribuons un vélo ${nomGamme} libre sur votre créneau\u00a0: celui-ci ou un autre de la gamme, réglé à votre taille au départ.`}
               </p>
               <BoutonLien href={reservable ? lienGamme : "/produits"} taille="lg" className="mt-6 w-full">
                 {reservable ? `Réserver un vélo ${nomGamme}` : "Voir nos sorties"}
               </BoutonLien>
-              <p className="mt-3 text-center text-[0.76rem] text-gris-cadre">
-                {!locationLibre && !sortie ? (
-                  MESSAGE_LOCATION_LIBRE_FERMEE
-                ) : (
-                  <>
-                    {sortie ? (locationLibre ? `${sortie.nom} ou location libre` : sortie.nom) : "Location libre"}, jour et
-                    paiement à l&apos;étape suivante.
-                  </>
-                )}
-              </p>
+              {reservable && (
+                <p className="mt-3 text-center text-[0.76rem] text-gris-cadre">
+                  {sortie ? (locationLibre ? `${sortie.nom} ou location libre` : sortie.nom) : "Location libre"}, jour et
+                  paiement à l&apos;étape suivante.
+                </p>
+              )}
             </div>
           </div>
         </div>

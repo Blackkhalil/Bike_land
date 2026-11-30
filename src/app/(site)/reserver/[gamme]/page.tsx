@@ -11,6 +11,7 @@ import { Pastille, Section, TitreSection } from "@/components/ui";
 import {
   creneauxDisponibles,
   departsComplets,
+  dureesEnClair,
   GAMME_LA_PLUS_PRISE,
   GAMMES,
   locationLibreEnLigne,
@@ -63,7 +64,9 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const machine = gamme.machine.charAt(0).toLowerCase() + gamme.machine.slice(1);
   const enSortie = sortie
     ? `, ou en ${quoi} ${sortie.avantPrix} ${prixSortie} par personne`
-    : `, de 1 à ${Math.max(...reglages.locationLibre.grille[gamme.code].map((palier) => palier.heures))} heures : ${machine}`;
+    : reglages.locationLibre.grille[gamme.code].length > 1
+      ? `, ${dureesEnClair(reglages.locationLibre.grille[gamme.code])} : ${machine}`
+      : ` : ${machine}`;
   const enSortieCourt = sortie ? `, ${quoi} ${sortie.avantPrix} ${prixSortie} par personne` : "";
   // Fermée en ligne : la sortie de la gamme s'il y en a une, sinon la machine.
   const sansLocation = sortie
@@ -208,12 +211,19 @@ export default async function PageReserverGamme({ params }: { params: Params }) 
             <p className="mt-8 max-w-xl text-[0.98rem] leading-relaxed text-craie/75">{gamme.description}</p>
 
             <div className="mt-8 max-w-xl rounded-[var(--radius-carte)] border border-craie/15 bg-noir-releve p-5">
-              <p className="text-[0.9rem] font-semibold">Vous réservez une gamme, pas un vélo précis</p>
+              {/* Rien à réserver dans cette gamme : plus de créneau dont parler. */}
+              <p className="text-[0.9rem] font-semibold">
+                {locationLibre || sortie
+                  ? "Vous réservez une gamme, pas un vélo précis"
+                  : "Des vélos préparés avant chaque départ"}
+              </p>
               <p className="mt-2 text-[0.88rem] leading-relaxed text-craie/70">
-                {nombre > 1
-                  ? `Nous vous attribuons des vélos ${gamme.nom} libres sur votre créneau, un par personne, parmi les ${nombre} de la gamme.`
-                  : `La gamme ${gamme.nom} compte un seul vélo : il vous est réservé s'il est libre sur votre créneau.`}{" "}
-                Il est réglé à votre taille au départ, et un coordinateur vérifie freins et pression
+                {!locationLibre && !sortie
+                  ? `Chaque vélo ${gamme.nom}`
+                  : nombre > 1
+                    ? `Nous vous attribuons des vélos ${gamme.nom} libres sur votre créneau, un par personne, parmi les ${nombre} de la gamme. Chacun`
+                    : `La gamme ${gamme.nom} compte un seul vélo\u00a0: il vous est réservé s'il est libre sur votre créneau. Il`}{" "}
+                est réglé à votre taille au départ, et un coordinateur vérifie freins et pression
                 avant que vous partiez.
               </p>
             </div>

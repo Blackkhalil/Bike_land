@@ -233,8 +233,16 @@ export const DUREE_MAX_LOCATION_LIBRE = 4;
  */
 export const DUREES_LOCATION_LIBRE: readonly number[] = [1, 2, 3, 4];
 
-/** Le tarif d'entrée, toutes gammes confondues, « à partir de ». */
-export const PRIX_MINIMUM_HEURE_XOF = GRILLE_HORAIRE.CLASSIQUE[0].prixXof;
+/**
+ * Les durées que propose une grille réglée, en clair : « de 1 à 4 heures »,
+ * ou « une heure » quand elle n'en propose qu'une (la première heure a
+ * toujours un prix, `MESSAGE_PRIX_UNE_HEURE`).
+ */
+export function dureesEnClair(paliers: readonly { heures: number }[]): string {
+  const max = Math.max(1, ...paliers.map((palier) => palier.heures));
+  return max === 1 ? "une heure" : `de 1 à ${max}${INSECABLE}heures`;
+}
+
 /** Le road trip du samedi le moins cher : celui du Premium, le Classique n'y allant pas. */
 export const PRIX_MINIMUM_ROAD_TRIP_XOF = Math.min(...Object.values(PRIX_ROAD_TRIP_XOF));
 export const PRIX_MINIMUM_GBASHI_BIKE_XOF = Math.min(...Object.values(PRIX_GBASHI_BIKE_XOF));
@@ -376,7 +384,7 @@ export const OFFRES: {
     nom: "Location libre",
     accroche: "Le vélo pour vous, à l'heure",
     description:
-      "Vous prenez le vélo et vous roulez où vous voulez, à votre rythme. De une à quatre heures. Pièce d'identité et engagement signé demandés au départ.",
+      "Vous prenez le vélo et vous roulez où vous voulez, à votre rythme. Pièce d'identité et engagement signé demandés au départ.",
     cautionXof: CAUTION_LOCATION_LIBRE_XOF,
   },
 ];
