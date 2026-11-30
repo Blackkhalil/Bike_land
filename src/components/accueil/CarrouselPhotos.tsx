@@ -111,12 +111,13 @@ export function CarrouselPhotos({ photos }: { photos: PhotoCarrousel[] }) {
       <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
         <TitreSection className="max-w-xl">Sur la route des Pêches</TitreSection>
 
-        <div className="hidden items-center gap-2 sm:flex">
+        {/* La bulle du chatbot monte au-dessus des flèches au lieu de les couvrir. */}
+        <div data-evite-bulle className="hidden items-center gap-2 sm:flex">
           <button
             type="button"
             onClick={() => pousser(-1)}
             aria-label="Photo précédente"
-            className="grid h-10 w-10 place-items-center rounded-full border border-noir-piste/20 transition-colors hover:bg-noir-piste/5"
+            className="grid h-11 w-11 place-items-center rounded-full border border-noir-piste/20 transition-colors hover:bg-noir-piste/5"
           >
             <span aria-hidden="true">‹</span>
           </button>
@@ -124,7 +125,7 @@ export function CarrouselPhotos({ photos }: { photos: PhotoCarrousel[] }) {
             type="button"
             onClick={() => pousser(1)}
             aria-label="Photo suivante"
-            className="grid h-10 w-10 place-items-center rounded-full border border-noir-piste/20 transition-colors hover:bg-noir-piste/5"
+            className="grid h-11 w-11 place-items-center rounded-full border border-noir-piste/20 transition-colors hover:bg-noir-piste/5"
           >
             <span aria-hidden="true">›</span>
           </button>
@@ -142,7 +143,7 @@ export function CarrouselPhotos({ photos }: { photos: PhotoCarrousel[] }) {
         onTouchEnd={() => setTimeout(() => setEnPause(false), 4000)}
         className="mt-10 flex snap-x snap-mandatory gap-4 overflow-x-auto pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
-        {photos.map((photo, index) => (
+        {photos.map((photo) => (
           <figure
             key={photo.source}
             className="relative aspect-4/3 w-[80vw] shrink-0 snap-start overflow-hidden rounded-[var(--radius-bloc)] bg-craie-ombre sm:w-[24rem]"

@@ -28,7 +28,6 @@ export function VeloTilt({
   source,
   alt,
   className = "",
-  classeImage = "",
   largeur = 1300,
   hauteur = 1160,
   /**
@@ -61,7 +60,6 @@ export function VeloTilt({
   source: string;
   alt: string;
   className?: string;
-  classeImage?: string;
   largeur?: number;
   hauteur?: number;
   surFondSombre?: boolean;
@@ -154,8 +152,8 @@ export function VeloTilt({
           width={largeur}
           height={hauteur}
           priority
-          sizes="(min-width: 1024px) 640px, 100vw"
-          className={`h-auto w-full object-contain motion-safe:sm:animate-[flotter_6s_ease-in-out_infinite] ${classeImage}`}
+          sizes="(min-width: 1024px) 640px, (min-width: 640px) 448px, 100vw"
+          className="h-auto w-full object-contain motion-safe:sm:animate-[flotter_6s_ease-in-out_infinite]"
         />
       </div>
     </div>
