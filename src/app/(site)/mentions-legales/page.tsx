@@ -23,17 +23,17 @@ export default function PageMentionsLegales() {
         <p>
           {site.nom}, entreprise de location de cycles.
           <br />
-          Siège : {site.adresse.ville}, {site.adresse.pays}.
+          Siège&nbsp;: {site.adresse.ville}, {site.adresse.pays}.
           {site.immatriculation.rccm ? (
             <>
               <br />
-              Registre du commerce et du crédit mobilier (RCCM) : {site.immatriculation.rccm}.
+              Registre du commerce et du crédit mobilier (RCCM)&nbsp;: {site.immatriculation.rccm}.
             </>
           ) : null}
           {site.immatriculation.ifu ? (
             <>
               <br />
-              Identifiant fiscal unique (IFU) : {site.immatriculation.ifu}.
+              Identifiant fiscal unique (IFU)&nbsp;: {site.immatriculation.ifu}.
             </>
           ) : null}
         </p>
@@ -69,7 +69,7 @@ export default function PageMentionsLegales() {
         </p>
         <p>
           Sont également interdites, sans cette autorisation, la copie automatisée du site
-          (aspiration, « scraping »), l&apos;extraction de tout ou partie de ses contenus et leur
+          (aspiration, «&nbsp;scraping&nbsp;»), l&apos;extraction de tout ou partie de ses contenus et leur
           utilisation pour entraîner ou alimenter un système d&apos;intelligence artificielle. Les
           robots d&apos;indexation des moteurs de recherche restent les bienvenus.
         </p>

@@ -24,11 +24,11 @@ export default function ErreurGlobale({
       <p className="etiquette opacity-75">Erreur</p>
       <h1 className="titre-editorial mt-6 text-[2rem]">Quelque chose a déraillé</h1>
       <p className="mt-6 text-[0.98rem] leading-relaxed text-gris-cadre">
-        L&apos;incident a été enregistré. Vous pouvez réessayer : si le problème persiste,
+        L&apos;incident a été enregistré. Vous pouvez réessayer&nbsp;: si le problème persiste,
         appelez-nous, nous prendrons la réservation à la main.
       </p>
       {error.digest && (
-        <p className="mt-4 font-mono text-[0.78rem] text-gris-cadre">Référence : {error.digest}</p>
+        <p className="mt-4 font-mono text-[0.78rem] text-gris-cadre">Référence&nbsp;: {error.digest}</p>
       )}
       <div className="mt-8 flex flex-wrap justify-center gap-3">
         <button

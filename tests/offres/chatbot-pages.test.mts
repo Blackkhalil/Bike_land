@@ -153,7 +153,7 @@ verifier("CGV : interrupteur coupé, description d'avant", String((await cgv.gen
 page = await rendreDonnees();
 verifier(
   "données personnelles, interrupteur coupé : la page d'avant, sans capture ni assistant",
-  [page.includes("Capture d'écran"), page.includes("assistant de réservation de groupe"), page.includes("14 octobre 2026"), page.includes("paiement et le service d'envoi des emails transactionnels.")],
+  [page.includes("Capture d'écran"), page.includes("assistant de réservation de groupe"), page.includes("30 novembre 2026"), page.includes("paiement et le service d'envoi des emails transactionnels.")],
   [false, false, true, true],
 );
 process.env.ANTHROPIC_API_KEY = "cle-de-test-factice";
