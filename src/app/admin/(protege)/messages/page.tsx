@@ -67,29 +67,33 @@ export default async function PageMessagesAdmin({ searchParams }: { searchParams
             defaultValue={recherche}
             placeholder="Nom, email, mot-clé"
             aria-label="Rechercher un message"
-            className="h-11 min-w-0 flex-1 rounded-full border border-noir-piste/20 px-4 text-[0.85rem] sm:h-9 sm:w-64 sm:flex-none"
+            className="h-11 min-w-0 flex-1 rounded-full border border-noir-piste/20 px-4 text-[0.85rem] pointer-fine:h-9 sm:w-64 sm:flex-none"
           />
           <button
             type="submit"
-            className="h-11 rounded-full bg-noir-piste px-5 text-[0.82rem] font-semibold text-craie sm:h-9"
+            className="h-11 rounded-full bg-noir-piste px-5 text-[0.82rem] font-semibold text-craie pointer-fine:h-9"
           >
             Chercher
           </button>
         </form>
       </header>
 
-      <div className="mt-8 grid gap-4">
+      {/* Une seule colonne bornée (minmax(0,1fr)) et des textes qui se coupent
+          n'importe où : un lien long collé dans un message ne fait plus
+          déborder la page. Sans message, la grille vide disparaît, avec sa
+          marge. */}
+      <div className="mt-8 grid grid-cols-1 gap-4 empty:hidden">
         {retenus.map((message) => (
           <article
             key={message.id}
-            className="rounded-[var(--radius-carte)] bg-white p-6"
+            className="min-w-0 rounded-[var(--radius-carte)] bg-white p-6"
           >
             <div className="flex flex-wrap items-start justify-between gap-4">
-              <div>
-                <h2 className="font-display text-[1.05rem] font-bold uppercase leading-tight">
+              <div className="min-w-0">
+                <h2 className="font-display text-[1.05rem] font-bold uppercase leading-tight [overflow-wrap:anywhere]">
                   {message.sujet}
                 </h2>
-                <p className="mt-2 text-[0.85rem] text-gris-cadre">
+                <p className="mt-2 text-[0.85rem] text-gris-cadre [overflow-wrap:anywhere]">
                   {message.nom}
                   {" · "}
                   <a href={`mailto:${message.email}`} className="lien-souligne cible-elargie break-all">
@@ -107,13 +111,13 @@ export default async function PageMessagesAdmin({ searchParams }: { searchParams
               </div>
             </div>
 
-            <p className="mt-4 whitespace-pre-line border-t border-noir-piste/12 pt-4 text-[0.9rem] leading-relaxed">
+            <p className="mt-4 max-w-3xl whitespace-pre-line border-t border-noir-piste/12 pt-4 text-[0.9rem] leading-relaxed [overflow-wrap:anywhere]">
               {message.message}
             </p>
 
             <a
               href={`mailto:${message.email}?subject=${encodeURIComponent(`Re : ${message.sujet}`)}`}
-              className="mt-5 inline-block rounded-[var(--radius-bouton)] border border-noir-piste/25 px-5 py-2.5 text-[0.85rem] font-semibold transition-colors hover:bg-noir-piste/5"
+              className="mt-5 inline-flex min-h-11 max-w-full items-center rounded-[var(--radius-bouton)] border border-noir-piste/25 px-5 py-2.5 text-[0.85rem] font-semibold transition-colors [overflow-wrap:anywhere] hover:bg-noir-piste/5"
             >
               Répondre à {message.nom}
             </a>

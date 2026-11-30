@@ -91,7 +91,7 @@ export function FormulaireConnexion({ codeDemande = false }: { codeDemande?: boo
         </>
       )}
       {erreur && (
-        <p role="alert" className="mt-3 text-[0.85rem] text-orange-signal/55">
+        <p role="alert" className="mt-3 border-l-4 border-orange-signal pl-3 text-[0.85rem] text-craie">
           {erreur}
         </p>
       )}
