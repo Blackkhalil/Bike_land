@@ -178,20 +178,6 @@ export function TunnelReservation({
   const reglagesCourants: ReglagesProduits = { ...reglages, locationLibre: locationReglee };
   const grilleGamme = locationReglee.grille[gamme];
   const [etape, setEtape] = useState<Etape>(1);
-  // Chaque changement d'étape (Continuer, Retour, le fil des étapes, ou le
-  // retour imposé par une erreur du serveur) remonte l'écran au fil des
-  // étapes, puis place le focus sur le titre de l'étape. Sans cela, l'étape 2,
-  // bien plus courte que la 1, s'ouvrait au-dessus de l'écran : on ne voyait
-  // plus que le pied de page. Rien ne bouge au premier affichage.
-  const filEtapes = useRef<HTMLOListElement>(null);
-  const titreEtape = useRef<HTMLHeadingElement>(null);
-  const etapeMontree = useRef(etape);
-  useEffect(() => {
-    if (etapeMontree.current === etape) return;
-    etapeMontree.current = etape;
-    filEtapes.current?.scrollIntoView({ block: "start" });
-    titreEtape.current?.focus({ preventScroll: true });
-  }, [etape]);
 
   // La sortie encadrée que la gamme réserve en ligne : le road trip du
   // samedi, aucune pour le Classique (Gbashi bike se commande sur
@@ -406,6 +392,32 @@ export function TunnelReservation({
   const locationLibreProposee = locationLibre && !fermeeEnLigne;
   const afficherFermee = offre === "location-libre" && fermeeEnLigne && !attentePaiement;
   const etapeAffichee = afficherFermee ? null : etape;
+
+  // Chaque changement d'étape (Continuer, Retour, le fil des étapes, ou le
+  // retour imposé par une erreur du serveur) remonte l'écran au fil des
+  // étapes, puis place le focus sur le titre affiché, sans contour autour.
+  // Sans cela, l'étape 2, bien plus courte que la 1, s'ouvrait au-dessus de
+  // l'écran : on ne voyait plus que le pied de page. Même chose quand la
+  // location libre ferme en ligne pendant la visite : sa carte, plus courte
+  // encore, remplace les étapes. Rien ne bouge au premier affichage.
+  const filEtapes = useRef<HTMLOListElement>(null);
+  const titreEtape = useRef<HTMLHeadingElement>(null);
+  const etapeMontree = useRef<Etape | null>(etapeAffichee);
+  useEffect(() => {
+    if (etapeMontree.current === etapeAffichee) return;
+    etapeMontree.current = etapeAffichee;
+    filEtapes.current?.scrollIntoView({ block: "start" });
+    titreEtape.current?.focus({ preventScroll: true });
+  }, [etapeAffichee]);
+
+  // Un refus sans changement d'étape (prix changé, plus assez de vélos,
+  // réseau coupé au moment de payer) s'affiche en haut de la page, bien
+  // au-dessus du bouton « Payer » : l'écran remonte jusqu'au message. Déjà
+  // visible, rien ne bouge.
+  const alerte = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (erreurGlobale) alerte.current?.scrollIntoView({ block: "nearest" });
+  }, [erreurGlobale]);
 
   // Un vélo par personne, de la gamme choisie : le plafond est ce qu'il
   // reste de cette gamme à l'heure retenue, demandé au serveur dès que le
@@ -770,8 +782,9 @@ export function TunnelReservation({
 
         {erreurGlobale && (
           <p
+            ref={alerte}
             role="alert"
-            className="mt-8 rounded-[var(--radius-carte)] border-l-4 border-orange-signal bg-noir-releve px-5 py-4 text-[0.9rem] leading-relaxed text-craie"
+            className="mt-8 scroll-mt-24 rounded-[var(--radius-carte)] border-l-4 border-orange-signal bg-noir-releve px-5 py-4 text-[0.9rem] leading-relaxed text-craie"
           >
             {erreurGlobale}
           </p>
@@ -784,7 +797,9 @@ export function TunnelReservation({
         {/* La location libre fermée en ligne pendant que la page était ouverte. */}
         {afficherFermee && (
           <div className="mt-10 max-w-xl rounded-[var(--radius-bloc)] bg-white p-8">
-            <p className="titre-editorial text-[1.4rem]">{TITRE_LOCATION_LIBRE_FERMEE}</p>
+            <h2 ref={titreEtape} tabIndex={-1} className="titre-editorial text-[1.4rem] outline-none!">
+              {TITRE_LOCATION_LIBRE_FERMEE}
+            </h2>
             <p className="mt-4 text-[0.95rem] leading-relaxed text-gris-cadre">
               {SUITE_LOCATION_LIBRE_FERMEE} Aucun montant n&apos;a été prélevé.
             </p>
@@ -814,7 +829,7 @@ export function TunnelReservation({
         {/* ---------------------------------------------- Étape 1 : location */}
         {etapeAffichee === 1 && (
           <div className="mt-10">
-            <h2 ref={titreEtape} tabIndex={-1} className="titre-editorial text-[1.6rem]">
+            <h2 ref={titreEtape} tabIndex={-1} className="titre-editorial text-[1.6rem] outline-none!">
               Votre location
             </h2>
 
@@ -848,11 +863,11 @@ export function TunnelReservation({
                     {formatDate(dateDebut)}
                   </strong>
                   , de{" "}
-                  <strong className="font-semibold">
+                  <strong className="whitespace-nowrap font-semibold">
                     {formatHeure(heureAffichee)}
                   </strong>{" "}
                   à{" "}
-                  <strong className="font-semibold">
+                  <strong className="whitespace-nowrap font-semibold">
                     {formatHeure(
                       heureAffichee +
                         (offre === "road-trip" ? dureeRoadTrip : dureeHeures),
@@ -864,15 +879,18 @@ export function TunnelReservation({
                   départ.
                 </p>
               </div>
-              {/* Le road trip n'a pas de date à changer : il part à l'un
-                  du créneau proposé juste en dessous. */}
+              {/* Le road trip n'a pas de date à changer : il part au créneau
+                  proposé juste en dessous. Sur téléphone, le lien a sa propre
+                  ligne : à côté du texte, il l'écrasait. */}
               {offre === "location-libre" && (
-                <a
-                  href={`/reserver/${gamme.toLowerCase()}?debut=${dateDebut}`}
-                  className="lien-souligne cible-elargie text-[0.82rem] font-semibold text-orange-signal after:-inset-y-[13px]"
-                >
-                  Changer le jour
-                </a>
+                <div className="w-full sm:w-auto">
+                  <a
+                    href={`/reserver/${gamme.toLowerCase()}?debut=${dateDebut}`}
+                    className="lien-souligne cible-elargie inline-block text-[0.82rem] font-semibold text-orange-signal after:-inset-y-[13px]"
+                  >
+                    Changer le jour
+                  </a>
+                </div>
               )}
             </div>
 
@@ -1271,7 +1289,7 @@ export function TunnelReservation({
         {/* ------------------------------------------- Étape 2 : coordonnées */}
         {etapeAffichee === 2 && (
           <div className="mt-10">
-            <h2 ref={titreEtape} tabIndex={-1} className="titre-editorial text-[1.6rem]">
+            <h2 ref={titreEtape} tabIndex={-1} className="titre-editorial text-[1.6rem] outline-none!">
               Vos coordonnées
             </h2>
             <p className="mt-3 max-w-lg text-[0.92rem] leading-relaxed text-gris-cadre">
@@ -1364,7 +1382,7 @@ export function TunnelReservation({
         {/* ---------------------------------------------- Étape 3 : paiement */}
         {etapeAffichee === 3 && (
           <div className="mt-10">
-            <h2 ref={titreEtape} tabIndex={-1} className="titre-editorial text-[1.6rem]">
+            <h2 ref={titreEtape} tabIndex={-1} className="titre-editorial text-[1.6rem] outline-none!">
               Paiement
             </h2>
             <p className="mt-3 max-w-lg text-[0.92rem] leading-relaxed text-gris-cadre">
@@ -1650,13 +1668,13 @@ export function TunnelReservation({
               ))}
             </dl>
 
-            <div className="mt-5 flex items-baseline justify-between border-t border-noir-piste/12 pt-4">
+            <div className="mt-5 flex items-baseline justify-between gap-4 border-t border-noir-piste/12 pt-4">
               {/* À l'étape du paiement, le montant débité s'affiche à côté, frais
                   Mobile Money compris : ce total-ci est celui de la location. */}
               <p className="font-display text-[1.05rem] font-bold uppercase">
                 {etape === 3 ? "Total de la location" : "Total à payer"}
               </p>
-              <p className="font-display text-[1.5rem] font-extrabold tabular-nums text-orange-sourd">
+              <p className="shrink-0 whitespace-nowrap font-display text-[1.5rem] font-extrabold tabular-nums text-orange-sourd">
                 {formatXof(devis.totalXof)}
               </p>
             </div>

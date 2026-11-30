@@ -76,6 +76,19 @@ export function SuiviPaiementMomo({
   const [message, setMessage] = useState<string | null>(null);
   const [expire, setExpire] = useState(false);
 
+  // L'encart des pages n'arrive qu'après un geste du client (« Payer », ou
+  // une relance), au-dessus du bouton ou à la place de tout le formulaire :
+  // il s'affichait hors de l'écran, et le client ne savait pas quoi faire. La
+  // page remonte jusqu'à lui, et son titre prend le focus que le bouton,
+  // disparu, vient de perdre. Le chatbot fait défiler sa propre discussion.
+  const cadre = useRef<HTMLDivElement>(null);
+  const titre = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (variante !== "page") return;
+    cadre.current?.scrollIntoView({ block: "start" });
+    titre.current?.focus({ preventScroll: true });
+  }, [variante]);
+
   // Dans des refs, et non dans l'état : ces valeurs ne doivent pas
   // relancer l'effet, sans quoi chaque réponse redémarrerait l'attente.
   const termine = useRef(false);
@@ -207,7 +220,10 @@ export function SuiviPaiementMomo({
   }
 
   return (
-    <div className="mt-6 rounded-[var(--radius-carte)] border-l-4 border-orange-signal bg-orange-signal/10 px-5 py-5">
+    <div
+      ref={cadre}
+      className="mt-6 scroll-mt-24 rounded-[var(--radius-carte)] border-l-4 border-orange-signal bg-orange-signal/10 px-5 py-5"
+    >
       <div className="flex items-start gap-4">
         {!expire && (
           <span
@@ -216,7 +232,11 @@ export function SuiviPaiementMomo({
           />
         )}
         <div>
-          <p className="font-display text-[1.05rem] font-bold uppercase leading-tight">
+          <p
+            ref={titre}
+            tabIndex={-1}
+            className="font-display text-[1.05rem] font-bold uppercase leading-tight outline-none!"
+          >
             {expire ? "Demande expirée" : "Validez sur votre téléphone"}
           </p>
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { Bouton, BoutonLien } from "@/components/Bouton";
 import {
@@ -225,6 +225,17 @@ export function InscriptionOctobreRose({
                 whatsapp: true,
               };
 
+  // Un refus au moment de payer peut fermer le dernier jour possible : cet
+  // encart remplace alors tout le formulaire, loin au-dessus de l'écran. La
+  // page remonte jusqu'à son titre, qui prend le focus.
+  const titreEncart = useRef<HTMLHeadingElement>(null);
+  const fermeApresRefus = empechement !== null && erreur !== null;
+  useEffect(() => {
+    if (!fermeApresRefus) return;
+    titreEncart.current?.scrollIntoView({ block: "center" });
+    titreEncart.current?.focus({ preventScroll: true });
+  }, [fermeApresRefus]);
+
   if (empechement) {
     return (
       <div className="rounded-[var(--radius-bloc)] bg-white p-6 sm:p-8">
@@ -234,7 +245,9 @@ export function InscriptionOctobreRose({
         >
           {empechement.pastille}
         </p>
-        <h2 className="titre-editorial mt-4 text-[1.6rem]">{empechement.titre}</h2>
+        <h2 ref={titreEncart} tabIndex={-1} className="titre-editorial mt-4 text-[1.6rem] outline-none!">
+          {empechement.titre}
+        </h2>
         <p className="mt-3 text-[0.95rem] leading-relaxed text-gris-cadre">{empechement.texte}</p>
         {empechement.whatsapp && (
           <BoutonLien
