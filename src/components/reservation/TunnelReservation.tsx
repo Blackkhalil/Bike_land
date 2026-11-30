@@ -109,8 +109,8 @@ interface Props {
    */
   personnesMax: number;
   point?: PointDeRetrait;
+  /** Le jour choisi. La date de fin se déduit : une sortie tient dans la journée. */
   dateDebut: DateISO;
-  dateFin: DateISO;
   /** Heure de départ retenue à l'arrivée sur la page. */
   heureDebut: number;
   /** Les départs encadrés, pour la formule road trip : le samedi, aujourd'hui. */
@@ -160,7 +160,6 @@ export function TunnelReservation({
   personnesMax,
   point,
   dateDebut: dateInitiale,
-  dateFin: dateFinInitiale,
   heureDebut: heureInitiale,
   creneaux,
   complets,

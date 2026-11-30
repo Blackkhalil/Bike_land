@@ -380,7 +380,6 @@ export default async function PageReservation({ searchParams }: { searchParams: 
             nombrePersonnes={Math.min(nombrePersonnes, personnesMax)}
             personnesMax={personnesMax}
             dateDebut={debut}
-            dateFin={fin}
             heureDebut={heureRetenue}
             creneaux={departs.creneaux}
             complets={departs.complets}

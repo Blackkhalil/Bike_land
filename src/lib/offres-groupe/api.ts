@@ -167,7 +167,6 @@ export const schemaVenteComptoirGroupe = schemaDemandeDevis.and(
     message: z.string().trim().max(500).optional(),
   }),
 );
-export type VenteComptoirGroupe = z.infer<typeof schemaVenteComptoirGroupe>;
 
 /* ------------------------------------------------------------- Réponses */
 
