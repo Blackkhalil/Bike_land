@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Marque } from "@/components/Marque";
 import { site } from "@/lib/site";
@@ -17,7 +17,8 @@ import { site } from "@/lib/site";
  * Sous 1024 px, une barre collante en haut de l'écran ouvre le même menu
  * par-dessus la page, là où l'on se trouve. Le menu est ouvert pour un
  * chemin : il se referme dès que la page change (logo, retour, lien), sans
- * effet, et aussi avec Échap.
+ * effet, et ce chemin est alors oublié. Il se referme aussi avec Échap, où
+ * que soit le focus, et quand le focus passe dans la page qu'il recouvre.
  */
 
 const liens = [
@@ -78,15 +79,37 @@ export function NavigationAdmin({
   const routeur = useRouter();
   const [ouvertSur, setOuvertSur] = useState<string | null>(null);
   const ouvert = ouvertSur === chemin;
+  // La page a changé (retour, lien de la page) : le chemin du menu est
+  // oublié, pendant ce même rendu. Sans cela, revenir plus tard sur la page
+  // rouvrait le menu tout seul.
+  if (ouvertSur !== null && !ouvert) setOuvertSur(null);
+  const conteneur = useRef<HTMLDivElement>(null);
   const boutonMenu = useRef<HTMLButtonElement>(null);
   const enAttenteDeVerification = usePreuvesAVerifier(chemin, preuvesAVerifier, rendu);
 
   const fermer = () => setOuvertSur(null);
-  const fermerAuClavier = (evenement: KeyboardEvent) => {
-    if (evenement.key !== "Escape" || !ouvert) return;
-    fermer();
-    boutonMenu.current?.focus();
-  };
+
+  // Menu ouvert : Échap le referme où que soit le focus, et le rend au
+  // bouton. Quand le focus passe dans la page (Tab après le dernier lien,
+  // champ touché), le menu la cacherait : il se referme aussi. Écouté sur
+  // le document, car Safari ne donne pas le focus à un bouton touché.
+  useEffect(() => {
+    if (!ouvert) return;
+    const auClavier = (evenement: KeyboardEvent) => {
+      if (evenement.key !== "Escape") return;
+      setOuvertSur(null);
+      boutonMenu.current?.focus();
+    };
+    const auFocus = (evenement: FocusEvent) => {
+      if (evenement.target instanceof Element && !conteneur.current?.contains(evenement.target)) setOuvertSur(null);
+    };
+    document.addEventListener("keydown", auClavier);
+    document.addEventListener("focusin", auFocus);
+    return () => {
+      document.removeEventListener("keydown", auClavier);
+      document.removeEventListener("focusin", auFocus);
+    };
+  }, [ouvert]);
 
   const deconnecter = async () => {
     await fetch("/api/admin/connexion", { method: "DELETE" });
@@ -95,7 +118,7 @@ export function NavigationAdmin({
   };
 
   return (
-    <div className="sticky top-0 z-40 lg:static" onKeyDown={fermerAuClavier}>
+    <div ref={conteneur} className="sticky top-0 z-40 lg:static">
       {/* Barre mobile (69 px de haut, bordure comprise) */}
       <div className="flex items-center justify-between border-b border-craie/15 bg-noir-piste px-5 py-3 text-craie lg:hidden">
         <Link href="/admin" onClick={fermer} className="cible-elargie">
@@ -118,7 +141,7 @@ export function NavigationAdmin({
         aria-label="Navigation de l'administration"
         className={`${
           ouvert ? "block" : "hidden"
-        } absolute inset-x-0 top-full max-h-[calc(100dvh-69px)] overflow-y-auto overscroll-contain border-b border-craie/15 bg-noir-piste px-5 py-5 text-craie lg:fixed lg:inset-y-0 lg:left-0 lg:right-auto lg:flex lg:max-h-none lg:w-64 lg:flex-col lg:border-b-0 lg:border-r lg:border-craie/15 lg:px-6 lg:py-5`}
+        } absolute inset-x-0 top-full max-h-[calc(100dvh-69px)] overflow-y-auto overscroll-contain border-b border-craie/15 bg-noir-piste px-5 py-5 text-craie [scrollbar-color:var(--color-gris-cadre)_transparent] lg:fixed lg:inset-y-0 lg:left-0 lg:right-auto lg:flex lg:max-h-none lg:w-64 lg:flex-col lg:border-b-0 lg:border-r lg:border-craie/15 lg:px-6 lg:py-4`}
       >
         <Link href="/admin" className="hidden lg:block">
           <Marque taille={28} />
@@ -127,9 +150,11 @@ export function NavigationAdmin({
         <p className="mt-5 hidden text-[0.75rem] font-semibold uppercase tracking-[0.14em] text-craie/40 lg:block">Exploitation</p>
         {/* Sur grand écran, quand la fenêtre est trop basse pour tout
             montrer, seule la liste défile : le bas de la barre (mode de
-            données, site public, sécurité, déconnexion) reste visible. Les
-            4 px de marge intérieure gardent le contour de focus entier. */}
-        <ul className="mt-3 space-y-1 sm:grid sm:grid-cols-2 sm:gap-x-4 sm:gap-y-1 sm:space-y-0 lg:-mx-1 lg:mt-2 lg:block lg:min-h-0 lg:space-y-0.5 lg:overflow-y-auto lg:p-1">
+            données, site public, sécurité, déconnexion) reste visible. Sa
+            barre de défilement, fine et grise, montre qu'elle continue :
+            celle de Windows, blanche, jurait sur le noir. Les 4 px de marge
+            intérieure gardent le contour de focus entier. */}
+        <ul className="mt-3 space-y-1 sm:grid sm:grid-cols-2 sm:gap-x-4 sm:gap-y-1 sm:space-y-0 lg:-mx-1 lg:mt-2 lg:block lg:min-h-0 lg:space-y-0.5 lg:overflow-y-auto lg:p-1 lg:[scrollbar-width:thin]">
           {liens.map((lien) => {
             const actif = lien.exact ? chemin === lien.href : chemin.startsWith(lien.href);
             const enAttente = lien.href === "/admin/preuves" ? enAttenteDeVerification : 0;
@@ -162,8 +187,9 @@ export function NavigationAdmin({
 
         {/* Resserré sur grand écran (note de mode sur une ligne, détail au
             survol, liens du bas serrés) : à la souris, la barre fixe fait
-            moins de 800 px de haut. Dans une fenêtre plus basse (portable,
-            tablette au doigt), ce bloc reste en place et la liste défile. */}
+            moins de 800 px de haut, même avec la pastille des preuves. Dans
+            une fenêtre plus basse (portable, tablette au doigt), ce bloc
+            reste en place et la liste défile. */}
         <div className="mt-8 space-y-3 border-t border-craie/15 pt-5 lg:mt-4 lg:shrink-0 lg:space-y-2 lg:pt-4">
           <p
             title={
