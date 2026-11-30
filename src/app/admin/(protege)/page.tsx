@@ -181,6 +181,12 @@ export default async function PageTableauDeBord({ searchParams }: { searchParams
     aPrevoir,
     cautions: cautionsAcollecter,
   } = indicateursDuJour(reservations, jour);
+  // Une caution peut être réglée à 0 F : c'est le nombre de locations
+  // libres, et non le total des cautions, qui dit s'il y en a.
+  const locationsLibresAuDepart = departsDuJour.filter((r) => r.offre === "location-libre").length;
+  const locationsLibresDehors = reservations.filter(
+    (r) => r.statut === "EN_COURS" && r.offre === "location-libre",
+  ).length;
 
   return (
     <div className="pb-10">
@@ -297,9 +303,11 @@ export default async function PageTableauDeBord({ searchParams }: { searchParams
             libelle="Cautions à encaisser"
             valeur={formatXof(cautionsAcollecter)}
             aide={
-              cautionsAcollecter === 0
+              locationsLibresAuDepart === 0
                 ? "Aucune location libre au départ aujourd'hui."
-                : "En espèces au départ, avec la pièce d'identité. À rendre au retour du vélo."
+                : cautionsAcollecter === 0
+                  ? "Sans caution : seulement la pièce d'identité, à rendre au retour du vélo."
+                  : "En espèces au départ, avec la pièce d'identité. À rendre au retour du vélo."
             }
           />
           {/* La 5e tuile prend la place restante : pas de trou en 2 ou 3 colonnes. */}
@@ -513,9 +521,11 @@ export default async function PageTableauDeBord({ searchParams }: { searchParams
             libelle="Cautions en circulation"
             valeur={formatXof(stats.cautionsEnCirculation)}
             aide={
-              stats.cautionsEnCirculation === 0
+              locationsLibresDehors === 0
                 ? "Aucun vélo dehors en location libre."
-                : "Espèces détenues pour des vélos encore dehors. À rendre au retour, hors chiffre d'affaires."
+                : stats.cautionsEnCirculation === 0
+                  ? "Vélos dehors en location libre, sans caution à rendre."
+                  : "Espèces détenues pour des vélos encore dehors. À rendre au retour, hors chiffre d'affaires."
             }
             className="sm:col-span-2"
           />

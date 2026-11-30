@@ -822,7 +822,11 @@ export function VenteEspeces({
   const datesRoadTrip = joursDeRoadTrip(ici.date);
   // Le 4e élément, facultatif : un texte plus court pour les téléphones.
   const formules: (readonly [CodeOffre, string, string, string?])[] = [
-    ["location-libre", "Location libre", "À l'heure, avec caution"],
+    [
+      "location-libre",
+      "Location libre",
+      reglages.locationLibre.cautionXof > 0 ? "À l'heure, avec caution" : "À l'heure, sans caution",
+    ],
     // Le samedi et le dimanche, en Premium ou Prestige, dix personnes au moins.
     // Offres de groupe ouvertes, le Road trip en groupe le remplace (décision 1).
     ...(offresGroupe
@@ -1498,10 +1502,20 @@ export function VenteEspeces({
             {personnes > 1 ? ` et ${personnes - 1} autre${personnes > 2 ? "s" : ""} de la gamme` : ""}
           </p>
         )}
-        {!encadree && devisLocal && devisLocal.cautionXof > 0 && (
+        {offre === "location-libre" && devisLocal && (
           <p className="mt-2 text-[0.82rem] leading-relaxed text-craie/75">
-            Plus la caution de {formatXof(devisLocal.cautionXof)} en espèces et la pièce
-            d&apos;identité, rendues au retour {personnes > 1 ? "des vélos" : "du vélo"}. La caution n&apos;est pas sur la facture.
+            {devisLocal.cautionXof > 0 ? (
+              <>
+                Plus la caution de {formatXof(devisLocal.cautionXof)} en espèces et la pièce
+                d&apos;identité, rendues au retour {personnes > 1 ? "des vélos" : "du vélo"}. La caution n&apos;est pas sur la facture.
+              </>
+            ) : (
+              // Une caution réglée à 0 F : la pièce d'identité se garde quand même.
+              <>
+                Sans caution. Gardez la pièce d&apos;identité jusqu&apos;au retour{" "}
+                {personnes > 1 ? "des vélos" : "du vélo"}.
+              </>
+            )}
           </p>
         )}
         {client.email.trim() && (
@@ -1680,10 +1694,11 @@ function VenteTerminee({ vente, onNouvelle }: { vente: VenteEnregistree; onNouve
         </div>
       )}
 
-      {vente.cautionXof > 0 && !annulee && (
+      {vente.offre === "location-libre" && !annulee && (
         <p className="mt-4 rounded-[var(--radius-bouton)] bg-craie px-4 py-3 text-[0.86rem] leading-relaxed">
-          Avant de remettre le vélo : caution de {formatXof(vente.cautionXof)} en espèces, pièce
-          d&apos;identité gardée jusqu&apos;au retour, engagement de restitution signé.
+          Avant de remettre le vélo&nbsp;:{" "}
+          {vente.cautionXof > 0 && <>caution de {formatXof(vente.cautionXof)} en espèces, </>}
+          pièce d&apos;identité gardée jusqu&apos;au retour, engagement de restitution signé.
         </p>
       )}
 

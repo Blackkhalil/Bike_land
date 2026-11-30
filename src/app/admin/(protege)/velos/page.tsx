@@ -196,8 +196,8 @@ export default async function PageParcAdmin() {
                         <strong className="font-semibold text-orange-sourd">Sorti</strong>,{" "}
                         {resumeOffre(enCours)}, avec {enCours.client.prenom} {enCours.client.nom} (
                         {enCours.reference}).
-                        {enCours.cautionXof > 0 &&
-                          ` Vous détenez ${formatXof(enCours.cautionXof)} et sa pièce d'identité.`}
+                        {enCours.offre === "location-libre" &&
+                          ` Vous détenez ${enCours.cautionXof > 0 ? `${formatXof(enCours.cautionXof)} et ` : ""}sa pièce d'identité.`}
                       </>
                     ) : prochaine ? (
                       <>
