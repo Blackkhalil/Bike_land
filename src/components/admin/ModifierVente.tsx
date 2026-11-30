@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, useTransition } from "react";
+import { createPortal } from "react-dom";
 
 import { usePrenomRetenu } from "@/components/admin/ChampPrenom";
 import { ACTION_DE_VENTE, Champ, type VeloComptoir } from "@/components/admin/VenteEspeces";
@@ -97,15 +98,20 @@ export function ModifierVente({
       >
         <span className="lien-souligne">Modifier</span>
       </button>
-      {ouvert && (
-        <FenetreModification
-          vente={vente}
-          velos={velos}
-          occupes={occupes}
-          reglages={reglages}
-          onFermer={() => setOuvert(false)}
-        />
-      )}
+      {/* Posée directement dans la page : les fiches se masquent à partir de
+          1280 px. Une tablette tournée en pleine modification y cachait la
+          fenêtre, et le reste de la page ne répondait plus. */}
+      {ouvert &&
+        createPortal(
+          <FenetreModification
+            vente={vente}
+            velos={velos}
+            occupes={occupes}
+            reglages={reglages}
+            onFermer={() => setOuvert(false)}
+          />,
+          document.body,
+        )}
     </>
   );
 }

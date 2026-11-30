@@ -111,10 +111,11 @@ const CLE_ENCAISSEUR = "bikeland.encaisse-par";
  * Une action sur une vente (Modifier, Renvoyer la facture, Annuler…) : un
  * vrai bouton de 44 px au doigt, un simple lien souligné au survol à la
  * souris. Le soulignement est porté par le texte, dans un span, pour
- * rester collé au mot malgré la hauteur du bouton.
+ * rester collé au mot malgré la hauteur du bouton. Un libellé sur deux
+ * lignes s'aligne à gauche comme ses voisins (un bouton centre son texte).
  */
 export const ACTION_DE_VENTE =
-  "inline-flex min-h-11 items-center rounded-[var(--radius-bouton)] border border-noir-piste/20 px-4 text-[0.8rem] font-semibold pointer-fine:min-h-0 pointer-fine:border-0 pointer-fine:px-0";
+  "inline-flex min-h-11 items-center rounded-[var(--radius-bouton)] border border-noir-piste/20 px-4 text-left text-[0.8rem] font-semibold pointer-fine:min-h-0 pointer-fine:border-0 pointer-fine:px-0";
 const HEURE_ROAD_TRIP = CRENEAUX_ROAD_TRIP[0].heureDebut;
 const CLIENT_VIDE = { prenom: "", nom: "", email: "", telephone: "" };
 

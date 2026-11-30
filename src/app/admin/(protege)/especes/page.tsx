@@ -479,25 +479,27 @@ export default async function PageEspeces({ searchParams }: { searchParams: Rech
               ))}
             </ul>
 
+            {/* Marges serrées : à 1280 px, une vente de groupe au nom long
+                faisait encore sortir la colonne Statut du cadre. */}
             <div className="mt-6 hidden overflow-x-auto rounded-[var(--radius-carte)] bg-white xl:block">
               <table className="w-full min-w-[56rem] text-left text-[0.85rem]">
                 <caption className="sr-only">Ventes en espèces du jour</caption>
                 <thead className="border-b border-noir-piste/10 text-[0.76rem] text-gris-cadre">
                   <tr>
-                    <th scope="col" className="px-3 py-3 font-semibold">Heure</th>
-                    <th scope="col" className="px-3 py-3 font-semibold">Client</th>
-                    <th scope="col" className="px-3 py-3 font-semibold">Actions</th>
-                    <th scope="col" className="px-3 py-3 font-semibold">Formule et vélo</th>
-                    <th scope="col" className="px-3 py-3 font-semibold">Départ</th>
-                    <th scope="col" className="px-3 py-3 text-right font-semibold">Montant</th>
-                    <th scope="col" className="px-3 py-3 font-semibold whitespace-nowrap">Encaissé par</th>
-                    <th scope="col" className="px-3 py-3 font-semibold">Statut</th>
+                    <th scope="col" className="px-2 py-3 font-semibold">Heure</th>
+                    <th scope="col" className="px-2 py-3 font-semibold">Client</th>
+                    <th scope="col" className="px-2 py-3 font-semibold">Actions</th>
+                    <th scope="col" className="px-2 py-3 font-semibold">Formule et vélo</th>
+                    <th scope="col" className="px-2 py-3 font-semibold">Départ</th>
+                    <th scope="col" className="px-2 py-3 text-right font-semibold">Montant</th>
+                    <th scope="col" className="px-2 py-3 font-semibold whitespace-nowrap">Encaissé par</th>
+                    <th scope="col" className="px-2 py-3 font-semibold">Statut</th>
                   </tr>
                 </thead>
                 <tbody>
                   {duJour.map((reservation) => (
                     <tr key={reservation.id} className="border-b border-noir-piste/5 align-top last:border-0">
-                      <td className="px-3 py-3 whitespace-nowrap tabular-nums">
+                      <td className="px-2 py-3 whitespace-nowrap tabular-nums">
                         {heureLisible(instantEncaissement(reservation))}
                         <Link
                           href={`/admin/reservations?detail=${reservation.reference}`}
@@ -506,11 +508,11 @@ export default async function PageEspeces({ searchParams }: { searchParams: Rech
                           {reservation.reference}
                         </Link>
                       </td>
-                      <td className="px-3 py-3">
+                      <td className="px-2 py-3">
                         {reservation.client.prenom} {reservation.client.nom}
                         <span className="block text-[0.76rem] text-gris-cadre [overflow-wrap:anywhere]">{reservation.client.email}</span>
                       </td>
-                      <td className="px-3 py-3">
+                      <td className="px-2 py-3">
                         {reservation.statut !== "ANNULEE" && (
                           <span className="flex flex-col items-start gap-2">
                             {boutonModifier(reservation)}
@@ -523,20 +525,20 @@ export default async function PageEspeces({ searchParams }: { searchParams: Rech
                           </span>
                         )}
                       </td>
-                      <td className="px-3 py-3">
+                      <td className="px-2 py-3">
                         <span className="whitespace-nowrap">{resumeOffre(reservation)}</span>
                         <span className="block max-w-[16rem] text-[0.76rem] text-gris-cadre">
                           {reservation.lignes.map((ligne) => ligne.veloNom).join(", ")}
                         </span>
                       </td>
-                      <td className="px-3 py-3 whitespace-nowrap">
+                      <td className="px-2 py-3 whitespace-nowrap">
                         {formatDate(reservation.dateDebut)}
                         <span className="block text-[0.76rem] text-gris-cadre tabular-nums">
                           {formatPlageReservation(reservation)}
                         </span>
                       </td>
                       <td
-                        className={`px-3 py-3 text-right font-semibold whitespace-nowrap tabular-nums`}
+                        className={`px-2 py-3 text-right font-semibold whitespace-nowrap tabular-nums`}
                       >
                         {formatXof(reservation.totalXof)}
                         {reservation.remiseXof > 0 && (
@@ -545,8 +547,8 @@ export default async function PageEspeces({ searchParams }: { searchParams: Rech
                           </span>
                         )}
                       </td>
-                      <td className="px-3 py-3">{paiementPrincipal(reservation)?.encaissePar ?? "non renseigné"}</td>
-                      <td className="px-3 py-3">
+                      <td className="px-2 py-3">{paiementPrincipal(reservation)?.encaissePar ?? "non renseigné"}</td>
+                      <td className="px-2 py-3">
                         <Pastille ton={etiquette(reservation).ton}>{etiquette(reservation).texte}</Pastille>
                         {modifieeLe(reservation) && (
                           <span className="mt-1.5 block max-w-[11rem] text-[0.75rem] text-gris-cadre">{modifieeLe(reservation)}</span>
@@ -557,11 +559,11 @@ export default async function PageEspeces({ searchParams }: { searchParams: Rech
                 </tbody>
                 <tfoot className="border-t border-noir-piste/15 font-semibold">
                   <tr>
-                    <td className="px-3 py-3" colSpan={5}>
+                    <td className="px-2 py-3" colSpan={5}>
                       Total encaissé ce jour
                     </td>
-                    <td className="px-3 py-3 text-right whitespace-nowrap tabular-nums">{formatXof(somme(duJour))}</td>
-                    <td className="px-3 py-3" colSpan={2} />
+                    <td className="px-2 py-3 text-right whitespace-nowrap tabular-nums">{formatXof(somme(duJour))}</td>
+                    <td className="px-2 py-3" colSpan={2} />
                   </tr>
                 </tfoot>
               </table>
