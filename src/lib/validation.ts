@@ -321,9 +321,6 @@ export const schemaContact = z.object({
   siteWeb: z.string().optional(),
 });
 
-export type EntreeReservation = z.infer<typeof schemaReservation>;
-export type EntreeContact = z.infer<typeof schemaContact>;
-
 /* ------------------------------------------------- Ventes au comptoir */
 
 /**
@@ -474,7 +471,6 @@ export const schemaVenteComptoir = champsComptoir
   .superRefine(reglesComptoir);
 
 export type EntreeDevisComptoir = z.infer<typeof schemaDevisComptoir>;
-export type EntreeVenteComptoir = z.infer<typeof schemaVenteComptoir>;
 
 /* ------------------------------------- Modifier une vente en espèces */
 
@@ -519,8 +515,6 @@ export const schemaModificationVente = z.object({
    */
   remettreAuPrixDuComptoir: z.boolean().optional(),
 });
-
-export type EntreeModificationVente = z.infer<typeof schemaModificationVente>;
 
 /** Met une erreur Zod en forme pour l'affichage champ par champ. */
 export function erreursParChamp(erreur: z.ZodError): Record<string, string> {
@@ -573,8 +567,6 @@ export const schemaNouveauVelo = z.object({
   video: fichierDuParc.optional().or(z.literal("")),
 });
 
-export type EntreeNouveauVelo = z.infer<typeof schemaNouveauVelo>;
-
 /**
  * Avis d'un client sur sa sortie.
  *
@@ -587,8 +579,6 @@ export const schemaAvis = z.object({
   titre: z.string().trim().max(80).optional().or(z.literal("")),
   commentaire: z.string().trim().max(800).optional().or(z.literal("")),
 });
-
-export type EntreeAvis = z.infer<typeof schemaAvis>;
 
 /* --------------------------------------------- Parrainage partenaires */
 
@@ -637,5 +627,3 @@ export const schemaNouveauCodeParrainage = z
     (valeurs) => !valeurs.debuteLe || !valeurs.finitLe || valeurs.debuteLe <= valeurs.finitLe,
     { message: "La fin de validité doit suivre le début.", path: ["finitLe"] },
   );
-
-export type EntreeNouveauCodeParrainage = z.infer<typeof schemaNouveauCodeParrainage>;

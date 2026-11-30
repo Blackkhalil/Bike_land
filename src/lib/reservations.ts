@@ -159,13 +159,6 @@ export function seulementPayees<T extends { statut: StatutReservation }>(
   return reservations.filter(estPayee);
 }
 
-/** Vrai si cette réservation a déjà fait entrer de l'argent. */
-export function aEncaisse(reservation: Reservation): boolean {
-  return reservation.paiements.some(
-    (paiement) => !paiement.estCaution && paiement.statut === "REUSSI",
-  );
-}
-
 /** Le règlement de la réservation, caution exclue. */
 export function paiementPrincipal(reservation: Reservation): Paiement | undefined {
   return reservation.paiements.find((paiement) => !paiement.estCaution);

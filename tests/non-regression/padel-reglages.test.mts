@@ -4,7 +4,7 @@
 import { join } from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
 
-for (const nom of ["DATABASE_URL", "GMAIL_USER", "GMAIL_APP_PASSWORD", "ADMIN_PASSWORD", "REVALIDATION_SECRET", "SASPAY_API_KEY", "RESEND_API_KEY", "NEXT_PUBLIC_PADEL_BIKE_OUVERTURE"]) {
+for (const nom of ["DATABASE_URL", "GMAIL_USER", "GMAIL_APP_PASSWORD", "ADMIN_PASSWORD", "REVALIDATION_SECRET", "SASPAY_API_KEY", "RESEND_API_KEY"]) {
   delete process.env[nom];
 }
 const projet = fileURLToPath(new URL("../../", import.meta.url));

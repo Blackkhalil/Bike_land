@@ -720,7 +720,6 @@ export async function envoyerNotificationAdmin(reservation: Reservation) {
   if (estOffreGroupe(reservation.offre)) return envoyerAlerteGroupeAdmin(reservation);
   const destinataire = destinataireBikeLand();
   const velos = reservation.lignes.map((ligne) => ligne.veloNom).join(", ") || "non précisé";
-  const contact = reservation.client.telephone || reservation.client.email;
   const lienAdmin = `${site.urlAdmin}/admin/reservations?reference=${reservation.reference}`;
 
   // Référence du paiement chez l'agrégateur : c'est elle qu'il faut
