@@ -444,7 +444,7 @@ async function enregistrer(corps: Record<string, unknown>) {
           ? preparation.libreChoisi
             ? messageVelosManquants(preparation.velo.gamme, preparation.libresGamme ?? 0)
             : `Le ${preparation.velo.nom} est déjà pris sur ce créneau. Choisissez un autre vélo ou une autre heure.`
-          : messagePlacesManquantes(preparation.devis.nombrePersonnes, preparation.places ?? 0, true),
+          : messagePlacesManquantes(preparation.places ?? 0, true),
         code: preparation.velo && !preparation.libreChoisi ? "INDISPONIBLE" : "PLACES",
         places: preparation.libresGamme ?? preparation.places,
       },

@@ -614,7 +614,7 @@ async function preparerOctobreRose(corps: unknown, requete: Request): Promise<Pr
     return {
       refus: NextResponse.json(
         {
-          erreur: messagePlacesManquantes(donnees.nombrePersonnes, libres.length),
+          erreur: messagePlacesManquantes(libres.length),
           code: libres.length === 0 ? "COMPLET" : "PLACES",
           places: libres.length,
         },
@@ -822,7 +822,7 @@ async function preparerPadelBike(corps: unknown, requete: Request): Promise<Prep
     return {
       refus: NextResponse.json(
         {
-          erreur: messagePlacesManquantes(donnees.nombrePersonnes, libres.length),
+          erreur: messagePlacesManquantes(libres.length),
           code: libres.length === 0 ? "COMPLET" : "PLACES",
           places: libres.length,
         },

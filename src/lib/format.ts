@@ -126,15 +126,6 @@ export function formatDateComplete(valeur: string | Date): string {
   return premierDuMois(formatteurDateComplete.format(versDate(valeur)));
 }
 
-export function formatPeriode(debut: string | Date, fin: string | Date): string {
-  const d = versDate(debut);
-  const f = versDate(fin);
-  if (d.getUTCFullYear() === f.getUTCFullYear() && d.getUTCMonth() === f.getUTCMonth()) {
-    return `${d.getUTCDate()} - ${formatDate(f)}`;
-  }
-  return `${formatDateCourte(d)} - ${formatDate(f)}`;
-}
-
 /**
  * Le créneau d'une réservation : jour et horaire d'un seul tenant.
  *

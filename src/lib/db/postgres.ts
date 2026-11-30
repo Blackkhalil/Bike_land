@@ -1083,7 +1083,7 @@ const depotDirect: Depot = {
             );
             if (libres.length < devisBrut.nombrePersonnes) {
               throw new ConflitDisponibiliteError(
-                messagePlacesManquantes(devisBrut.nombrePersonnes, libres.length, Boolean(encaissement)),
+                messagePlacesManquantes(libres.length, Boolean(encaissement)),
               );
             }
             velosAttribues = libres.slice(0, devisBrut.nombrePersonnes);

@@ -10,7 +10,7 @@
  */
 
 import { optionsLocation, velos } from "@/data/catalogue";
-import { ajouterJours, estHauteSaison, nombreDeJours, versISO, type DateISO } from "../dates";
+import { ajouterJours, estHauteSaison, nombreDeJours, type DateISO } from "../dates";
 import {
   CRENEAUX_ROAD_TRIP,
   DUREE_ROAD_TRIP_HEURES,
@@ -425,8 +425,6 @@ function tirageDePoisson(hasard: () => number, lambda: number): number {
   } while (produit > limite);
   return k - 1;
 }
-
-export const aujourdHuiDemo = (): DateISO => versISO(new Date());
 
 /**
  * Une heure de départ plausible pour une location libre de cette durée, ce

@@ -2,8 +2,7 @@
  * Contenu du catalogue : parc de vélos, points de départ, options et
  * règles de tarification.
  *
- * Ce fichier alimente le mode démo (site navigable sans base de données)
- * et sert de jeu de départ au `prisma/seed.ts` pour l'installation réelle.
+ * Ce fichier alimente le mode démo (site navigable sans base de données).
  */
 
 import type { OptionLocation, PointDeRetrait, Velo } from "@/lib/types";
@@ -18,7 +17,7 @@ export const pointsDeRetrait: PointDeRetrait[] = [
     actif: true,
   },
   // Points « à venir » avec l'ouverture des road trips longue distance :
-  // conservés en base (historique, seed) mais masqués du site tant qu'ils
+  // conservés en base (historique) mais masqués du site tant qu'ils
   // ne sont pas réellement exploités, plutôt que supprimés.
   {
     id: "pt-ouidah",
@@ -149,8 +148,6 @@ export const velos: Velo[] = [
     nombreAvis: 0,
     teintes: ["#2f6fb5", "#e0dcd3"],
   },
-
-  /* ───────────────────────────────────────────────────────── Premium */
   {
     id: "velo-soleil",
     slug: "soleil",
@@ -250,6 +247,8 @@ export const velos: Velo[] = [
     nombreAvis: 0,
     teintes: ["#c8301f", "#1c1b19"],
   },
+
+  /* ───────────────────────────────────────────────────────── Premium */
   {
     id: "velo-prestige-northpoint",
     slug: "prestige-northpoint",
@@ -345,25 +344,6 @@ export const velos: Velo[] = [
 ];
 
 export const optionsLocation: OptionLocation[] = [];
-
-
-
-
-export const libellesCategorie: Record<Velo["categorie"], string> = {
-  VTT: "VTT",
-  RANDONNEUR: "Randonneur",
-  GRAVEL: "Gravel",
-  VAE: "Assistance électrique",
-  VTC: "Tout chemin",
-  TANDEM: "Tandem",
-};
-
-export const libellesTaille: Record<Velo["taille"], string> = {
-  S: "S : 1,55 à 1,68 m",
-  M: "M : 1,65 à 1,78 m",
-  L: "L : 1,75 à 1,88 m",
-  XL: "XL : 1,86 à 1,98 m",
-};
 
 export const libellesStatut: Record<Velo["statut"], string> = {
   DISPONIBLE: "Disponible",
