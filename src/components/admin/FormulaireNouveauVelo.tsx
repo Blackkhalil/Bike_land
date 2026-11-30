@@ -4,7 +4,7 @@ import { upload } from "@vercel/blob/client";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 
-import { GRILLE_HORAIRE, type GammeVelo } from "@/data/offres";
+import { GAMMES as GAMMES_DU_PARC, prixEntreeLocation, type GammeVelo } from "@/data/offres";
 import { formatXof } from "@/lib/format";
 import { analyserAffiche } from "@/lib/lecture-affiche";
 import type { PointDeRetrait } from "@/lib/types";
@@ -35,11 +35,16 @@ const CATEGORIES = [
   { valeur: "TANDEM", libelle: "Tandem" },
 ] as const;
 
-const GAMMES: { valeur: GammeVelo; libelle: string }[] = [
-  { valeur: "CLASSIQUE", libelle: `Classique, ${formatXof(GRILLE_HORAIRE.CLASSIQUE[0].prixXof)} l'heure` },
-  { valeur: "PREMIUM", libelle: `Premium, ${formatXof(GRILLE_HORAIRE.PREMIUM[0].prixXof)} l'heure` },
-  { valeur: "PRESTIGE", libelle: `Prestige, ${formatXof(GRILLE_HORAIRE.PRESTIGE[0].prixXof)} l'heure` },
-];
+/** La grille de la location libre réglée dans Réglages des produits. */
+type Grille = Record<GammeVelo, readonly { heures: number; prixXof: number }[]>;
+
+/** Les gammes à choisir, chacune avec son prix d'une heure réglé : « Classique, 1 125 FCFA l'heure ». */
+function optionsDeGamme(grille: Grille): { valeur: GammeVelo; libelle: string }[] {
+  return GAMMES_DU_PARC.map((gamme) => ({
+    valeur: gamme.code,
+    libelle: `${gamme.nom}, ${formatXof(prixEntreeLocation(gamme.code, grille))} l'heure`,
+  }));
+}
 
 const TAILLES = ["S", "M", "L", "XL"] as const;
 
@@ -49,7 +54,7 @@ type EtatMedia =
   | { etape: "pret"; trouvailles: string[]; avertissement?: string }
   | { etape: "erreur"; message: string };
 
-export function FormulaireNouveauVelo({ points }: { points: PointDeRetrait[] }) {
+export function FormulaireNouveauVelo({ points, grille }: { points: PointDeRetrait[]; grille: Grille }) {
   const routeur = useRouter();
   const [ouvert, setOuvert] = useState(false);
   const [enCours, demarrerTransition] = useTransition();
@@ -329,7 +334,7 @@ export function FormulaireNouveauVelo({ points }: { points: PointDeRetrait[] }) 
           libelle="Gamme"
           valeur={valeurs.gamme}
           onChange={(v) => modifier("gamme", v)}
-          options={GAMMES}
+          options={optionsDeGamme(grille)}
           aide="C'est elle qui fixe le prix : vérifiez-la."
         />
 

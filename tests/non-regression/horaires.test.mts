@@ -32,17 +32,22 @@ verifier("samedi 22 h 00", departs("2026-10-10T22:00"), ["Samedi 2026-10-17", "D
 verifier("dimanche 9 h", departs("2026-10-11T09:00"), ["Samedi 2026-10-17", "Dimanche 2026-10-18"]);
 verifier("mercredi 12 h", departs("2026-10-14T12:00"), ["Samedi 2026-10-17", "Dimanche 2026-10-18"]);
 
-// 3. Heures de location libre.
+// 3. Heures de location libre. Le week-end, dès 7 h tant qu'aucune sortie
+// n'est réservée ce matin-là ; une sortie réservée prend ses heures.
 const mercredi = benin("2026-10-07T09:30");
-verifier("samedi, 2 h : de 11 h (après le road trip) à 20 h", offres.heuresDepartPossibles(2, "2026-10-10", mercredi), [11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);
-verifier("dimanche, 4 h : jusqu'à 18 h (retour 22 h)", offres.heuresDepartPossibles(4, "2026-10-11", mercredi), [11, 12, 13, 14, 15, 16, 17, 18]);
+const roadTripReserve = [{ offre: "road-trip", debutMinute: 480, finMinute: 660 }];
+verifier("samedi, 2 h, aucune sortie réservée : de 7 h à 20 h", offres.heuresDepartPossibles(2, "2026-10-10", mercredi), [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);
+verifier("samedi, 2 h, road trip réservé de 8 h à 11 h : 11 h et après", offres.heuresDepartPossibles(2, "2026-10-10", mercredi, { sorties: roadTripReserve }), [11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);
+verifier("samedi, 1 h, road trip réservé de 8 h à 11 h : 7 h, puis 11 h", offres.heuresDepartPossibles(1, "2026-10-10", mercredi, { sorties: roadTripReserve }).slice(0, 2), [7, 11]);
+verifier("dimanche, 4 h : jusqu'à 18 h (retour 22 h)", offres.heuresDepartPossibles(4, "2026-10-11", mercredi), [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]);
 verifier("lundi, 2 h : de 8 h à 20 h", offres.heuresDepartPossibles(2, "2026-10-12", mercredi), [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);
 verifier("lundi, 3 h : jusqu'à 19 h", offres.heuresDepartPossibles(3, "2026-10-12", mercredi).at(-1), 19);
 verifier("lundi, 1 h : pas de départ à 21 h", offres.heuresDepartPossibles(1, "2026-10-12", mercredi).at(-1), 20);
 verifier("aujourd'hui 14 h 30, 2 h", offres.heuresDepartPossibles(2, "2026-10-12", benin("2026-10-12T14:30")), [15, 16, 17, 18, 19, 20]);
 verifier("aujourd'hui 18 h 30, 1 h : 19 h et 20 h", offres.heuresDepartPossibles(1, "2026-10-12", benin("2026-10-12T18:30")), [19, 20]);
 verifier("aujourd'hui 20 h 30, 1 h : plus rien", offres.heuresDepartPossibles(1, "2026-10-12", benin("2026-10-12T20:30")), []);
-verifier("samedi même, 9 h 30, 1 h", offres.heuresDepartPossibles(1, "2026-10-10", benin("2026-10-10T09:30")), [11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);
+verifier("samedi même, 9 h 30, 1 h, aucune sortie", offres.heuresDepartPossibles(1, "2026-10-10", benin("2026-10-10T09:30")), [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);
+verifier("samedi même, 9 h 30, 1 h, road trip réservé", offres.heuresDepartPossibles(1, "2026-10-10", benin("2026-10-10T09:30"), { sorties: roadTripReserve }), [11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);
 verifier("sans date, 4 h : de 8 h à 18 h", offres.heuresDepartPossibles(4), [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]);
 
 // 4. Refus du serveur.
@@ -58,8 +63,9 @@ const lireMotif = (quand: string, demande: Record<string, unknown>) => {
 console.log("\nSamedi après vendredi 22 h :", lireMotif("2026-10-09T22:30", { offre: "road-trip", dateDebut: "2026-10-10", dateFin: "2026-10-10", heureDebut: 8 }));
 console.log("Dimanche après samedi 22 h :", lireMotif("2026-10-10T22:30", { offre: "road-trip", dateDebut: "2026-10-11", dateFin: "2026-10-11", heureDebut: 8 }));
 verifier("dimanche encore ouvert samedi 15 h", lireMotif("2026-10-10T15:00", { offre: "road-trip", dateDebut: "2026-10-11", dateFin: "2026-10-11", heureDebut: 8 }), null);
-console.log("Location samedi 9 h :", ouverture.motifDeRefus(deux, { offre: "location-libre", dateDebut: "2027-01-02", dateFin: "2027-01-02", heureDebut: 9, dureeHeures: 2 }));
-verifier("location samedi 11 h acceptée", ouverture.motifDeRefus(deux, { offre: "location-libre", dateDebut: "2027-01-02", dateFin: "2027-01-02", heureDebut: 11, dureeHeures: 2 }), null);
+console.log("Location samedi 9 h, road trip réservé :", ouverture.motifDeRefus(deux, { offre: "location-libre", dateDebut: "2027-01-02", dateFin: "2027-01-02", heureDebut: 9, dureeHeures: 2 }, roadTripReserve));
+verifier("location samedi 9 h, aucune sortie réservée : acceptée", ouverture.motifDeRefus(deux, { offre: "location-libre", dateDebut: "2027-01-02", dateFin: "2027-01-02", heureDebut: 9, dureeHeures: 2 }), null);
+verifier("location samedi 11 h acceptée", ouverture.motifDeRefus(deux, { offre: "location-libre", dateDebut: "2027-01-02", dateFin: "2027-01-02", heureDebut: 11, dureeHeures: 2 }, roadTripReserve), null);
 verifier("location samedi 9 h sans durée (page) non bloquée", ouverture.motifDeRefus(deux, { offre: "location-libre", dateDebut: "2026-10-10", dateFin: "2026-10-10", heureDebut: 9 }), null);
 
 // 5. Jeton de suivi reconstituable.

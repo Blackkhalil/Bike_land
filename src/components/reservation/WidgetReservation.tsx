@@ -3,22 +3,25 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
-import { Bouton } from "@/components/Bouton";
+import { Bouton, BoutonLien } from "@/components/Bouton";
 import { RoadTripEnGroupe } from "@/components/offres-groupe/RoadTripEnGroupe";
 import {
   creneauDuJour,
   formatHeure,
   GAMMES,
-  GRILLE_HORAIRE,
+  MESSAGE_LOCATION_LIBRE_FERMEE,
   noteDepartsHorsGamme,
+  prixEntreeLocation,
   sortieEncadreeDe,
+  SUITE_LOCATION_LIBRE_FERMEE,
+  TITRE_LOCATION_LIBRE_FERMEE,
   type GammeVelo,
 } from "@/data/offres";
 import { CLE_CHOIX_PRODUIT } from "@/data/produits";
 import { formatDate, formatXof } from "@/lib/format";
 import type { CodeOffre } from "@/lib/types";
 import type { DateISO } from "@/lib/dates";
-import { Calendrier, type PeriodeOccupee } from "./Calendrier";
+import { Calendrier } from "./Calendrier";
 import type { CreneauProposable } from "./TunnelReservation";
 import { DepartComplet, departsDansLOrdre, premierDepart } from "./DepartComplet";
 import { NoteHoraires, useReservationsOuvertes } from "./NoteHoraires";
@@ -42,16 +45,24 @@ import { site } from "@/lib/site";
  */
 export function WidgetReservation({
   gamme,
-  periodesOccupees,
+  joursPleins,
+  joursEntames,
   creneaux,
   complets,
   velosEnEtat,
   aucunVelo = false,
   roadTripEnGroupe = false,
+  locationLibre = true,
+  prixHeure,
 }: {
   gamme: GammeVelo;
-  /** Les heures où plus aucun vélo de la gamme n'est libre (`occupationsDeLaGamme`). */
-  periodesOccupees: PeriodeOccupee[];
+  /**
+   * Les jours sans plus aucun départ de location libre en ligne dans la
+   * gamme, et ceux qui en ont perdu, calculés par le serveur sur les heures
+   * réglées et les sorties réservées (`calendrierDeLaGamme`).
+   */
+  joursPleins: DateISO[];
+  joursEntames: DateISO[];
   /** Les départs encadrés, calculés côté serveur : le samedi, aujourd'hui. */
   creneaux: CreneauProposable[];
   /** Les départs fermés par l'exploitant, montrés « Sold out » (voir `departsComplets`). */
@@ -66,6 +77,14 @@ export function WidgetReservation({
    * le road trip en groupe. Faux : l'encart d'avant, à l'identique.
    */
   roadTripEnGroupe?: boolean;
+  /**
+   * La location libre se réserve-t-elle en ligne ? Fermée depuis le tableau
+   * de bord : l'encart ne la propose plus, et le dit. Le road trip de la
+   * gamme, s'il y en a un, reste proposé.
+   */
+  locationLibre?: boolean;
+  /** Le prix d'entrée de la gamme, d'après la grille réglée dans l'administration. */
+  prixHeure?: number;
 }) {
   const routeur = useRouter();
   const nom = GAMMES.find((entree) => entree.code === gamme)?.nom ?? gamme;
@@ -98,7 +117,7 @@ export function WidgetReservation({
   // sauf si l'adresse demande un départ qu'elle roule. Le Classique, sans
   // sortie encadrée en ligne, s'ouvre toujours sur la location libre.
   const [offre, setOffre] = useState<CodeOffre>(
-    sortie && (sortie.nom === "Road trip" || codeDemande) ? "road-trip" : "location-libre",
+    sortie && (sortie.nom === "Road trip" || codeDemande || !locationLibre) ? "road-trip" : "location-libre",
   );
   const [jour, setJour] = useState<DateISO | null>(jourDemande);
   const [creneauChoisi, setCreneauChoisi] = useState<string>(
@@ -116,14 +135,15 @@ export function WidgetReservation({
       } catch {
         return;
       }
-      if (choix === "location-libre") setOffre("location-libre");
-      else if (!codeDemande && choix && creneaux.some((item) => item.code === choix)) {
+      if (choix === "location-libre") {
+        if (locationLibre) setOffre("location-libre");
+      } else if (!codeDemande && choix && creneaux.some((item) => item.code === choix)) {
         setCreneauChoisi(choix);
         setOffre("road-trip");
       }
     }, 0);
     return () => clearTimeout(lecture);
-  }, [codeDemande, creneaux]);
+  }, [codeDemande, creneaux, locationLibre]);
 
   const retenir = (choix: string) => {
     try {
@@ -165,6 +185,17 @@ export function WidgetReservation({
           Tous les vélos {nom} sont à l&apos;atelier en ce moment. Choisissez une autre gamme, ou
           écrivez-nous pour savoir quand ils repartent.
         </div>
+      ) : !locationLibre && !sortie ? (
+        // La location libre en ligne fermée, et pas de road trip pour cette
+        // gamme : rien à réserver ici, l'encart dit où aller.
+        <div>
+          <p className="text-[0.95rem] font-semibold">{TITRE_LOCATION_LIBRE_FERMEE}</p>
+          <p className="mt-2 text-[0.86rem] leading-relaxed text-gris-cadre">{SUITE_LOCATION_LIBRE_FERMEE}</p>
+          {roadTripEnGroupe && <RoadTripEnGroupe />}
+          <BoutonLien href="/produits" variante={roadTripEnGroupe ? "contour" : "primaire"} taille="lg" className="mt-4 w-full">
+            Voir nos sorties
+          </BoutonLien>
+        </div>
       ) : (
         <>
           {/* ----------------------------------------- Choix de formule */}
@@ -183,11 +214,16 @@ export function WidgetReservation({
                         },
                       ]
                     : []),
-                  {
-                    code: "location-libre" as const,
-                    titre: "Location libre",
-                    detail: `dès ${formatXof(GRILLE_HORAIRE[gamme][0].prixXof)} l'heure`,
-                  },
+                  // Fermée en ligne depuis le tableau de bord : plus proposée.
+                  ...(locationLibre
+                    ? [
+                        {
+                          code: "location-libre" as const,
+                          titre: "Location libre",
+                          detail: `dès ${formatXof(prixHeure ?? prixEntreeLocation(gamme))} l'heure`,
+                        },
+                      ]
+                    : []),
                 ]
               ).map((item) => {
                 const actif = offre === item.code;
@@ -218,6 +254,9 @@ export function WidgetReservation({
             </div>
             {/* Le Classique : le road trip du samedi n'est pas pour lui. */}
             {horsGamme && <p className="mt-2.5 text-[0.78rem] leading-relaxed text-gris-cadre">{horsGamme}</p>}
+            {!locationLibre && (
+              <p className="mt-2.5 text-[0.78rem] leading-relaxed text-gris-cadre">{MESSAGE_LOCATION_LIBRE_FERMEE}</p>
+            )}
             {/* Décision 1 : le road trip du week-end se réserve en groupe, toutes gammes. */}
             {roadTripEnGroupe && <RoadTripEnGroupe />}
           </fieldset>
@@ -235,7 +274,8 @@ export function WidgetReservation({
                     {complets.length > 0
                       ? `Les prochains départs de ${sortie?.nomDansLaPhrase ?? "road trip"} sont sold out. `
                       : `Aucun départ de ${sortie?.nomDansLaPhrase ?? "road trip"} n'est ouvert à la réservation en ce moment : les prochaines sorties sont complètes. `}
-                    La location libre reste possible, ou appelez-nous au {site.telephone}.
+                    {locationLibre ? "La location libre reste possible, ou appelez-nous au " : "Appelez-nous au "}
+                    <span className="whitespace-nowrap">{site.telephone}</span>.
                   </p>
                 )}
                 {departsDansLOrdre(creneaux, complets).map(({ depart: item, complet }) => {
@@ -275,7 +315,8 @@ export function WidgetReservation({
               <p className="text-[0.95rem] font-semibold">Quel jour voulez-vous rouler ?</p>
               <div className="mt-4">
                 <Calendrier
-                  periodesOccupees={periodesOccupees}
+                  joursPleins={joursPleins}
+                  joursEntames={joursEntames}
                   debut={jour}
                   fin={null}
                   nombreDeMois={1}
@@ -285,7 +326,7 @@ export function WidgetReservation({
             </div>
           )}
 
-          <NoteHoraires offre={offre} className="mt-6" />
+          <NoteHoraires offre={offre} locationLibre={locationLibre} className="mt-6" />
 
           <Bouton
             onClick={continuer}

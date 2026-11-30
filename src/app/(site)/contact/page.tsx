@@ -4,7 +4,11 @@ import { Accordeon } from "@/components/Accordeon";
 import { FormulaireContact } from "@/components/FormulaireContact";
 import { AideReservation } from "@/components/reservation/AideReservation";
 import { Section, TitreSection } from "@/components/ui";
-import { faq } from "@/data/contenus";
+import { questionsFrequentes } from "@/data/contenus";
+import { horairesEnClair, locationLibreEnLigne } from "@/data/offres";
+import { REGLAGES_PAR_DEFAUT } from "@/data/reglages";
+import { lireOuverture } from "@/lib/ouverture";
+import { lireReglages } from "@/lib/reglages";
 import { site } from "@/lib/site";
 import { DonneesStructurees } from "@/components/DonneesStructurees";
 import { filDAriane } from "@/lib/donnees-structurees";
@@ -18,7 +22,14 @@ export const metadata: Metadata = metadonneesPage({
   chemin: "/contact",
 });
 
-export default function PageContact() {
+/** Régénérée au plus toutes les cinq minutes, et après un réglage : la caution citée est celle réglée. */
+export const revalidate = 300;
+
+export default async function PageContact() {
+  // La caution de la location libre réglée dans l'administration, et son
+  // interrupteur en ligne : fermée, la FAQ ne la propose plus.
+  const [reglages, ouverture] = await Promise.all([lireReglages().catch(() => REGLAGES_PAR_DEFAUT), lireOuverture()]);
+  const faq = questionsFrequentes(reglages.locationLibre.cautionXof, locationLibreEnLigne(ouverture));
   // Données structurées : permet l'affichage des questions dans les
   // résultats de recherche.
   const donneesStructurees = {
@@ -66,7 +77,7 @@ export default function PageContact() {
                 >
                   {site.telephone}
                 </a>
-                <p className="mt-2 text-[0.88rem] text-gris-cadre">{site.horaires}</p>
+                <p className="mt-2 text-[0.88rem] text-gris-cadre">{horairesEnClair(reglages.locationLibre)}</p>
               </div>
 
               <div>

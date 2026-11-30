@@ -56,17 +56,6 @@ export const site = {
     indication: "Dans la von juste avant la station JNP.",
     carte: "https://maps.app.goo.gl/tkfdXyVonxogwVek8",
   },
-  horaires: "Tous les jours, 8 h - 22 h",
-  /**
-   * Les horaires pour les données structurées lues par Google : tous les
-   * jours, car le dimanche se réserve aussi (road trip à 8 h, location
-   * libre à partir de 11 h : voir src/data/offres.ts).
-   */
-  horairesOuverture: {
-    jours: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
-    ouverture: "08:00",
-    fermeture: "22:00",
-  },
   /**
    * Immatriculations légales, à renseigner dès leur attribution.
    *

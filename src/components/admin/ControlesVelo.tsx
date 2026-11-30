@@ -3,9 +3,18 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
-import { GAMMES, GRILLE_HORAIRE, PRIX_GBASHI_BIKE_XOF, PRIX_ROAD_TRIP_XOF, type GammeVelo } from "@/data/offres";
+import {
+  GAMMES,
+  PRIX_GBASHI_BIKE_XOF,
+  PRIX_ROAD_TRIP_XOF,
+  prixEntreeLocation,
+  type GammeVelo,
+} from "@/data/offres";
 import { formatXof } from "@/lib/format";
 import type { StatutVelo, Velo } from "@/lib/types";
+
+/** La grille de la location libre réglée dans Réglages des produits. */
+type Grille = Record<GammeVelo, readonly { heures: number; prixXof: number }[]>;
 
 /** « road trip 3 125 FCFA le samedi », ou « pas de road trip le samedi » : le Classique ne le roule pas. */
 function texteRoadTripSamedi(gamme: GammeVelo): string {
@@ -47,7 +56,14 @@ const OPTIONS: { valeur: StatutVelo; libelle: string; consequence: string }[] = 
   },
 ];
 
-export function ControlesVelo({ velo }: { velo: Velo }) {
+export function ControlesVelo({
+  velo,
+  grille,
+}: {
+  velo: Velo;
+  /** La grille réglée : le prix d'une heure de chaque gamme en vient. */
+  grille: Grille;
+}) {
   const routeur = useRouter();
   const [enCours, demarrerTransition] = useTransition();
   const [erreur, setErreur] = useState<string | null>(null);
@@ -109,7 +125,7 @@ export function ControlesVelo({ velo }: { velo: Velo }) {
       <div className="mt-2 flex flex-wrap items-center gap-2">
         {GAMMES.map((gamme) => {
           const actif = velo.gamme === gamme.code;
-          const prixHeure = GRILLE_HORAIRE[gamme.code][0].prixXof;
+          const prixHeure = prixEntreeLocation(gamme.code, grille);
           return (
             <button
               key={gamme.code}
@@ -132,7 +148,7 @@ export function ControlesVelo({ velo }: { velo: Velo }) {
       </div>
 
       <p className="mt-2 text-[0.78rem] text-gris-cadre">
-        {formatXof(GRILLE_HORAIRE[velo.gamme][0].prixXof)} l&apos;heure, {texteRoadTripSamedi(velo.gamme)}, Gbashi
+        {formatXof(prixEntreeLocation(velo.gamme, grille))} l&apos;heure, {texteRoadTripSamedi(velo.gamme)}, Gbashi
         bike {formatXof(PRIX_GBASHI_BIKE_XOF[velo.gamme])} le dimanche sur commande, par personne. Les réservations déjà prises
         gardent leur montant.
       </p>

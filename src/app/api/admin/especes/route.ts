@@ -10,12 +10,15 @@ import {
   DUREE_ROAD_TRIP_HEURES,
   estSurCommande,
   heureAuBenin,
+  messageDureeSansPrix,
   motifGroupeRoadTrip,
   motifRoadTripGamme,
   nomDeGamme,
   personnesMinRoadTrip,
+  retourComptoirLocation,
   SORTIES_SUR_COMMANDE,
 } from "@/data/offres";
+import { insecables } from "@/lib/offres-groupe/textes-chat";
 import { dateAuBenin } from "@/lib/dates";
 import { sessionAdminValide } from "@/lib/admin";
 import { ConflitDisponibiliteError, depot, TransactionDejaUtiliseeError } from "@/lib/db";
@@ -220,6 +223,27 @@ async function preparer(donnees: EntreeDevisComptoir): Promise<Preparation> {
     };
   }
 
+  // La grille et la caution de la location libre réglées dans
+  // l'administration : une durée sans prix dans la gamme ne se vend pas.
+  const reglages = await lireReglages();
+  if (
+    donnees.offre === "location-libre" &&
+    donnees.dureeHeures !== undefined &&
+    !reglages.locationLibre.grille[velo.gamme].some((palier) => palier.heures === donnees.dureeHeures)
+  ) {
+    const message = messageDureeSansPrix(donnees.dureeHeures, velo.gamme);
+    return { refus: NextResponse.json({ erreur: message, champs: { dureeHeures: message } }, { status: 422 }) };
+  }
+  // Le vélo rentre à 22 h au plus tard, ou au retour réglé pour la location
+  // libre s'il est plus tardif : le comptoir n'est pas plus strict que le site.
+  if (donnees.offre === "location-libre" && donnees.dureeHeures !== undefined) {
+    const retour = retourComptoirLocation(reglages.locationLibre);
+    if (donnees.heureDebut + donnees.dureeHeures > retour) {
+      const message = insecables(`Le vélo rentrerait après ${retour} h : partez plus tôt, ou louez moins longtemps.`);
+      return { refus: NextResponse.json({ erreur: message, champs: { heureDebut: message } }, { status: 422 }) };
+    }
+  }
+
   // Au prix de la plaquette : les espèces ne paient pas les frais du
   // paiement en ligne (cf. FRAIS_PAIEMENT_EN_LIGNE_XOF).
   const parametres = {
@@ -231,7 +255,7 @@ async function preparer(donnees: EntreeDevisComptoir): Promise<Preparation> {
     date: donnees.date,
     especes: true,
   };
-  const brut = calculerDevis(parametres);
+  const brut = calculerDevis(parametres, reglages);
 
   let devisFinal = brut;
   let refusCode: string | undefined;
@@ -239,10 +263,13 @@ async function preparer(donnees: EntreeDevisComptoir): Promise<Preparation> {
     const verification = await depot.verifierCodeParrainage(donnees.codeParrainage, brut.totalXof);
     if (!verification.valide) refusCode = MESSAGES_REFUS[verification.motif];
     else if (verification.remiseXof > 0) {
-      devisFinal = calculerDevis({
-        ...parametres,
-        remise: { code: verification.code.code, montantXof: verification.remiseXof },
-      });
+      devisFinal = calculerDevis(
+        {
+          ...parametres,
+          remise: { code: verification.code.code, montantXof: verification.remiseXof },
+        },
+        reglages,
+      );
     }
   }
 

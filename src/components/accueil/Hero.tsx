@@ -14,7 +14,7 @@ import { VideoFond } from "@/components/accueil/VideoFond";
  * centrale, ce qui convient à un fond mais pas à un sujet qu'il faudrait
  * lire. Sur mobile, elle remplit l'écran naturellement.
  */
-export function Hero() {
+export function Hero({ locationLibre = true }: { locationLibre?: boolean }) {
   return (
     <section className="relative isolate overflow-hidden bg-noir-piste text-craie">
       {/* Les 4,4 premières secondes du fichier portent le titre du modèle
@@ -40,8 +40,9 @@ export function Hero() {
           </p>
 
           <div className="mt-8 flex flex-wrap items-center gap-3">
-            <BoutonLien href="/velos" variante="primaire" taille="lg">
-              Réserver un vélo
+            {/* La location libre fermée en ligne : le bouton mène aux sorties. */}
+            <BoutonLien href={locationLibre ? "/velos" : "/produits"} variante="primaire" taille="lg">
+              {locationLibre ? "Réserver un vélo" : "Voir nos sorties"}
             </BoutonLien>
             <BoutonLien href="/itineraires" variante="contour" taille="lg" className="text-craie">
               Voir les tours

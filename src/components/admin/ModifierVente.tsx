@@ -6,13 +6,7 @@ import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { usePrenomRetenu } from "@/components/admin/ChampPrenom";
 import { Champ, type VeloComptoir } from "@/components/admin/VenteEspeces";
 import { OCTOBRE_ROSE } from "@/data/octobre-rose";
-import {
-  estOffreGroupe,
-  FERMETURE_COMPTOIR_HEURE,
-  heureAuBenin,
-  nomDeGamme,
-  OUVERTURE_COMPTOIR_HEURE,
-} from "@/data/offres";
+import { estOffreGroupe, heureAuBenin, nomDeGamme, OUVERTURE_COMPTOIR_HEURE } from "@/data/offres";
 import { jourProgrammePadel } from "@/data/padel-bike";
 import { formatHeureMinute, type ReglagesProduits } from "@/data/reglages";
 import { ajouterJours } from "@/lib/dates";
@@ -21,11 +15,12 @@ import { formatDateAvecJour, resumeOffre } from "@/lib/format";
 import {
   calculerModification,
   champsModifiables,
-  DUREES_LOCATION,
+  dureesDeLaGamme,
   messageVelosModification,
   PERSONNES_MAX_VENTE,
   prixDuComptoirAujourdhui,
   prixParGamme,
+  retourDeLaVente,
   statutApresDeplacement,
   type VenteAModifier,
 } from "@/lib/modification-vente";
@@ -449,7 +444,9 @@ function FenetreModification({
                         className="mt-2 w-full rounded-[var(--radius-bouton)] border border-noir-piste/20 bg-craie px-3 py-2.5 text-[0.92rem]"
                       >
                         {Array.from(
-                          { length: FERMETURE_COMPTOIR_HEURE - OUVERTURE_COMPTOIR_HEURE },
+                          // Jusqu'à la veille du retour : 22 h, ou le retour
+                          // réglé de la location libre s'il est plus tardif.
+                          { length: retourDeLaVente(vente.offre, reglages) - OUVERTURE_COMPTOIR_HEURE },
                           (_, i) => OUVERTURE_COMPTOIR_HEURE + i,
                         ).map((h) => (
                           <option key={h} value={h}>
@@ -474,11 +471,16 @@ function FenetreModification({
                         onChange={(evenement) => setDuree(Number(evenement.target.value))}
                         className="mt-2 w-full rounded-[var(--radius-bouton)] border border-noir-piste/20 bg-craie px-3 py-2.5 text-[0.92rem]"
                       >
-                        {DUREES_LOCATION.map((h) => (
-                          <option key={h} value={h}>
-                            {h} h
-                          </option>
-                        ))}
+                        {/* Les durées que la grille réglée propose dans la
+                            gamme de la vente, et celle de la vente, même
+                            retirée depuis : elle reste affichée telle quelle. */}
+                        {[...new Set([...dureesDeLaGamme(reglages, vente.gamme), vente.dureeHeures ?? 1])]
+                          .sort((a, b) => a - b)
+                          .map((h) => (
+                            <option key={h} value={h}>
+                              {h} h
+                            </option>
+                          ))}
                       </select>
                       {champs.dureeHeures && (
                         <p className="mt-1.5 text-[0.76rem] text-orange-sourd">{insecables(champs.dureeHeures)}</p>

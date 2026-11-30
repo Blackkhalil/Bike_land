@@ -9,12 +9,23 @@ import Image from "next/image";
 import { VeloIllustration } from "@/components/VeloIllustration";
 import { Pastille, Section, TitreSection } from "@/components/ui";
 import { velos as catalogue } from "@/data/catalogue";
-import { GAMMES, GRILLE_HORAIRE, noteDepartsHorsGamme, sortieEncadreeDe, velosEnEtatDe } from "@/data/offres";
+import {
+  GAMMES,
+  locationLibreEnLigne,
+  MESSAGE_LOCATION_LIBRE_FERMEE,
+  noteDepartsHorsGamme,
+  prixEntreeLocation,
+  sortieEncadreeDe,
+  velosEnEtatDe,
+} from "@/data/offres";
+import { REGLAGES_PAR_DEFAUT } from "@/data/reglages";
+import { lireReglages } from "@/lib/reglages";
 import { DonneesStructurees } from "@/components/DonneesStructurees";
 import { depot } from "@/lib/db";
 import { filDAriane, veloALouer } from "@/lib/donnees-structurees";
 import { formatXof } from "@/lib/format";
 import { offresGroupeEnVente } from "@/lib/offres-groupe/vitrine";
+import { lireOuverture } from "@/lib/ouverture";
 import { DESCRIPTION_MAX, libelleVelo, metadonneesPage, premierQuiTient, SUFFIXE_TITRE, TITRE_MAX } from "@/lib/seo";
 
 type Params = Promise<{ slug: string }>;
@@ -52,7 +63,11 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const libelle = libelleVelo(velo);
   // L'accroche saisie dans l'admin peut finir par un point : on n'en veut qu'un.
   const accroche = velo.accroche.trim().replace(/\.+$/, "");
-  const heure = formatXof(GRILLE_HORAIRE[velo.gamme][0].prixXof);
+  // Le prix d'entrée de la grille réglée dans l'administration, tant que la
+  // location libre se réserve en ligne : fermée, plus de prix à l'heure.
+  const [reglages, ouverture] = await Promise.all([lireReglages().catch(() => REGLAGES_PAR_DEFAUT), lireOuverture()]);
+  const locationLibre = locationLibreEnLigne(ouverture);
+  const heure = formatXof(prixEntreeLocation(velo.gamme, reglages.locationLibre.grille));
   // Le road trip du samedi, pour un vélo Premium ou Prestige. Un Classique
   // n'a pas de sortie encadrée en ligne : Gbashi bike se commande sur WhatsApp.
   // Offres de groupe ouvertes (décision 1) : plus de road trip par gamme à annoncer.
@@ -66,8 +81,14 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const enSortieCourt = !sortie
     ? ""
     : `, ${sortie.nomDansLaPhrase} ${sortie.avantPrix} ${prixSortie}`;
-  const prixLong = `À louer à Cotonou dès ${heure} l'heure${enSortie}.`;
-  const prixCourt = `À louer à Cotonou dès ${heure} l'heure${enSortieCourt}.`;
+  const prixLong = locationLibre
+    ? `À louer à Cotonou dès ${heure} l'heure${enSortie}.`
+    : sortie
+      ? `À Cotonou, en ${sortie.nomDansLaPhrase} ${sortie.avantPrix} ${prixSortie} par personne.`
+      : "Sur la route des Pêches, à Cotonou.";
+  const prixCourt = locationLibre ? `À louer à Cotonou dès ${heure} l'heure${enSortieCourt}.` : prixLong;
+  // Rien à réserver en ligne pour ce vélo : la description ne le promet pas.
+  const enLigne = locationLibre || sortie ? " Réservation en ligne." : "";
   const metadonnees = metadonneesPage({
     titre: premierQuiTient(
       [`${libelle} à louer à Cotonou`, `${libelle} à louer`, velo.nom],
@@ -75,11 +96,11 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
     ),
     description: premierQuiTient(
       [
-        `${accroche}. ${prixLong} Réservation en ligne.`,
+        `${accroche}. ${prixLong}${enLigne}`,
         `${accroche}. ${prixLong}`,
         `${accroche}. ${prixCourt}`,
-        `${accroche}. À Cotonou dès ${heure} l'heure.`,
-        `${libelle}. ${prixLong} Réservation en ligne.`,
+        locationLibre ? `${accroche}. À Cotonou dès ${heure} l'heure.` : `${accroche}. À Cotonou.`,
+        `${libelle}. ${prixLong}${enLigne}`,
         `${libelle}. ${prixLong}`,
       ],
       DESCRIPTION_MAX,
@@ -97,11 +118,17 @@ export default async function PageVelo({ params }: { params: Params }) {
   const velo = await depot.trouverVeloParSlug(slug);
   if (!velo) notFound();
 
-  const [points, tousLesVelos, groupe] = await Promise.all([
+  const [points, tousLesVelos, ouverture, reglages] = await Promise.all([
     depot.listerPointsDeRetrait(),
     depot.listerVelos(),
-    offresGroupeEnVente(),
+    lireOuverture(),
+    lireReglages(),
   ]);
+  const grille = reglages.locationLibre.grille;
+  const groupe = await offresGroupeEnVente(ouverture);
+  // La location libre en ligne, fermée depuis le tableau de bord : ni prix à
+  // l'heure, ni bouton vers elle ; le road trip de la gamme, s'il y en a un, reste.
+  const locationLibre = locationLibreEnLigne(ouverture);
   // On ne réserve plus un vélo précis mais une gamme : la fiche montre le
   // vélo, et renvoie à la réservation de sa gamme.
   const gamme = GAMMES.find((entree) => entree.code === velo.gamme);
@@ -115,6 +142,9 @@ export default async function PageVelo({ params }: { params: Params }) {
   // « Le road trip du samedi se fait en vélo Premium ou Prestige » : sur la
   // fiche d'un Classique ; le groupe de dix, sur celle du Prestige.
   const horsGamme = groupe ? null : noteDepartsHorsGamme(velo.gamme, enEtatDeLaGamme);
+  // Quelque chose se réserve en ligne sur la page de la gamme : la location
+  // libre, ou le road trip de la gamme. Sinon, les boutons mènent aux sorties.
+  const reservable = locationLibre || sortie !== null;
 
   const point = points.find((p) => p.id === velo.pointDeRetraitId);
   // Les autres vélos du parc, sans trier par catégorie : elle ne guide
@@ -139,7 +169,7 @@ export default async function PageVelo({ params }: { params: Params }) {
             { nom: "Nos vélos", chemin: "/velos" },
             { nom: velo.nom, chemin: `/velos/${velo.slug}` },
           ]),
-          veloALouer(velo, enEtatDeLaGamme),
+          veloALouer(velo, enEtatDeLaGamme, locationLibre ? grille : null),
         ]}
       />
       {/* --- Bandeau produit --- */}
@@ -182,17 +212,25 @@ export default async function PageVelo({ params }: { params: Params }) {
                   ligne : coupée après « road trip », la ligne faisait lire
                   le prix à l'heure comme celui du road trip. */}
               <p className="mt-5 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[0.95rem] text-noir-releve/75">
-                <strong className="font-display text-[1.5rem] font-extrabold tabular-nums text-noir-piste">
-                  {formatXof(GRILLE_HORAIRE[velo.gamme][0].prixXof)}
-                </strong>
-                l&apos;heure
+                {locationLibre ? (
+                  <>
+                    <strong className="font-display text-[1.5rem] font-extrabold tabular-nums text-noir-piste">
+                      {formatXof(prixEntreeLocation(velo.gamme, grille))}
+                    </strong>
+                    l&apos;heure
+                  </>
+                ) : (
+                  !sortie && <span>{MESSAGE_LOCATION_LIBRE_FERMEE}</span>
+                )}
                 {/* Le road trip du samedi, pour un vélo Premium ou
                     Prestige : un Classique n'a pas de sortie encadrée en ligne. */}
                 {sortie && (
                   <>
-                    <span aria-hidden="true" className="hidden px-1 opacity-40 sm:inline">
-                      •
-                    </span>
+                    {locationLibre && (
+                      <span aria-hidden="true" className="hidden px-1 opacity-40 sm:inline">
+                        •
+                      </span>
+                    )}
                     {/* Un bloc à part, qui passe entier à la ligne : la
                         phrase s'y replie sans déborder d'un téléphone. */}
                     <span className="min-w-0">
@@ -208,8 +246,8 @@ export default async function PageVelo({ params }: { params: Params }) {
 
               {/* Sous 1024 px, l'encart passe sous la description : ce
                   bouton mène à la réservation d'un geste. */}
-              <BoutonLien href={lienGamme} className="mt-6 w-full sm:w-auto lg:hidden">
-                Réserver un vélo {nomGamme}
+              <BoutonLien href={reservable ? lienGamme : "/produits"} className="mt-6 w-full sm:w-auto lg:hidden">
+                {reservable ? `Réserver un vélo ${nomGamme}` : "Voir nos sorties"}
               </BoutonLien>
             </div>
             {/* Plus d'étoiles par vélo : les avis portent sur l'expérience
@@ -292,12 +330,26 @@ export default async function PageVelo({ params }: { params: Params }) {
             <div className="mt-12 rounded-[var(--radius-carte)] bg-white p-6">
               <p className="text-[0.85rem] font-semibold">Bon à savoir</p>
               <p className="mt-3 text-[0.92rem] leading-relaxed text-gris-cadre">
-                Le prix dépend de la gamme du vélo et de la formule : forfait par personne pour
-                {sortie && sortie.nom !== "Road trip"
-                  ? ` ${sortie.nom} ${sortie.avantPrix.replace(/ à$/, "")}`
-                  : " le road trip encadré"}
-                , grille horaire pour la location libre. Formule et jour se choisissent sur la page
-                de la gamme.{horsGamme && ` ${horsGamme}`}
+                {locationLibre ? (
+                  <>
+                    Le prix dépend de la gamme du vélo et de la formule&nbsp;: forfait par personne pour
+                    {sortie && sortie.nom !== "Road trip"
+                      ? ` ${sortie.nom} ${sortie.avantPrix.replace(/ à$/, "")}`
+                      : " le road trip encadré"}
+                    , grille horaire pour la location libre. Formule et jour se choisissent sur la page
+                    de la gamme.
+                  </>
+                ) : sortie ? (
+                  // Fermée en ligne : plus de grille horaire à annoncer.
+                  <>
+                    Le prix dépend de la gamme du vélo&nbsp;: forfait par personne pour
+                    {sortie.nom !== "Road trip" ? ` ${sortie.nom} ${sortie.avantPrix.replace(/ à$/, "")}` : " le road trip encadré"}
+                    . Le jour se choisit sur la page de la gamme.
+                  </>
+                ) : (
+                  <>La location libre ne se réserve pas en ligne pour le moment&nbsp;: nos sorties en groupe, elles, vous attendent.</>
+                )}
+                {horsGamme && ` ${horsGamme}`}
               </p>
             </div>
           </div>
@@ -311,12 +363,18 @@ export default async function PageVelo({ params }: { params: Params }) {
                   ? `Le ${velo.nom} est l'unique vélo ${nomGamme} : il vous est réservé s'il est libre sur votre créneau.`
                   : `Le ${velo.nom} fait partie des vélos ${nomGamme}. À la réservation, nous vous attribuons un vélo ${nomGamme} libre sur votre créneau : celui-ci ou un autre de la gamme, réglé à votre taille au départ.`}
               </p>
-              <BoutonLien href={lienGamme} taille="lg" className="mt-6 w-full">
-                Réserver un vélo {nomGamme}
+              <BoutonLien href={reservable ? lienGamme : "/produits"} taille="lg" className="mt-6 w-full">
+                {reservable ? `Réserver un vélo ${nomGamme}` : "Voir nos sorties"}
               </BoutonLien>
               <p className="mt-3 text-center text-[0.76rem] text-gris-cadre">
-                {sortie ? `${sortie.nom} ou location libre` : "Location libre"}, jour et paiement à
-                l&apos;étape suivante.
+                {!locationLibre && !sortie ? (
+                  MESSAGE_LOCATION_LIBRE_FERMEE
+                ) : (
+                  <>
+                    {sortie ? (locationLibre ? `${sortie.nom} ou location libre` : sortie.nom) : "Location libre"}, jour et
+                    paiement à l&apos;étape suivante.
+                  </>
+                )}
               </p>
             </div>
           </div>

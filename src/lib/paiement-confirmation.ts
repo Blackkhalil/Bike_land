@@ -27,6 +27,7 @@
 
 import { estOffreGroupe, panierExpire } from "@/data/offres";
 import { ConflitDisponibiliteError, depot, TransactionDejaUtiliseeError, type Depot } from "@/lib/db";
+import { expirationDuPanier, sortiePriseApresExpiration } from "@/lib/db/contrat";
 import {
   envoyerConfirmation,
   envoyerFacture,
@@ -71,6 +72,7 @@ export interface DependancesConfirmation {
     | "parcDuJour"
     | "journaliser"
     | "listerJournal"
+    | "sortiesDuJour"
   > &
     DependancesRemboursement["depot"];
   emails: {
@@ -264,6 +266,19 @@ export async function confirmerParSasPay(
       );
       await d.depot.marquerTransactionRecue(reference, paiement.id);
       return { issue: "creneau-perdu", reservation };
+    }
+    // Une location libre : une sortie en groupe réservée depuis l'expiration
+    // de son panier a pris ses heures, même avec d'autres vélos. La
+    // transaction qui confirme le revérifie.
+    if (reservation.offre === "location-libre") {
+      const sorties = await d.depot.sortiesDuJour(reservation.dateDebut, expirationDuPanier(reservation.creeLe));
+      if (sortiePriseApresExpiration(reservation, sorties)) {
+        console.error(
+          `[paiement] ${reference} : paiement ${paiement.id} encaissé hors délai, une sortie en groupe a pris ces heures. Remboursement à faire.`,
+        );
+        await d.depot.marquerTransactionRecue(reference, paiement.id);
+        return { issue: "creneau-perdu", reservation };
+      }
     }
   }
 

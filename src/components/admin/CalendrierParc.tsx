@@ -5,7 +5,7 @@ import { useState } from "react";
 import { ajouterJours, aujourdhui, listerJours, versISO } from "@/lib/dates";
 import { seulementPayees } from "@/lib/reservations";
 import { formatDateCourte, formatPlageReservation } from "@/lib/format";
-import { FERMETURE_COMPTOIR_HEURE } from "@/data/offres";
+import { DERNIERE_HEURE_REGLABLE } from "@/data/offres";
 
 /**
  * Le début de la journée dessinée. Le comptoir accepte toute heure, mais
@@ -13,6 +13,13 @@ import { FERMETURE_COMPTOIR_HEURE } from "@/data/offres";
  * écraserait toutes les autres barres. Elle s'affiche alors depuis 6 h.
  */
 const DEBUT_JOURNEE = 6;
+
+/**
+ * La fin de la journée dessinée : le dernier retour que les réglages
+ * permettent (23 h). Une location rendue à 23 h, quand l'exploitant a réglé
+ * ce retour, s'y voit en entier, comme une sortie Padel bike du soir.
+ */
+const FIN_JOURNEE = DERNIERE_HEURE_REGLABLE;
 import type { Reservation, Velo } from "@/lib/types";
 
 /**
@@ -209,7 +216,7 @@ export const premierJourVisible = () => versISO(new Date());
  * apparaître côte à côte deux sorties du même vélo le même jour. Sans
  * cela, elles se superposeraient et la seconde serait invisible.
  *
- * La journée va de 6 h à 22 h : une location du soir saisie en espèces
+ * La journée va de 6 h à 23 h : une location du soir saisie en espèces
  * s'y voit comme les autres.
  */
 function positionBarre(creneau: {
@@ -217,7 +224,7 @@ function positionBarre(creneau: {
   indexFin: number;
   reservation: { heureDebut: number; heureFin: number };
 }): { left: number; width: number } {
-  const amplitude = FERMETURE_COMPTOIR_HEURE - DEBUT_JOURNEE;
+  const amplitude = FIN_JOURNEE - DEBUT_JOURNEE;
   const debutRelatif = Math.max(0, creneau.reservation.heureDebut - DEBUT_JOURNEE) / amplitude;
   const finRelative = Math.min(amplitude, Math.max(1, creneau.reservation.heureFin - DEBUT_JOURNEE)) / amplitude;
 

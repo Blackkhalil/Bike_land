@@ -1,6 +1,6 @@
 import { BoutonLien } from "@/components/Bouton";
 import { VeloTilt } from "@/components/accueil/VeloTilt";
-import { GRILLE_HORAIRE, PRIX_MINIMUM_HEURE_XOF } from "@/data/offres";
+import { GRILLE_HORAIRE, prixEntreeLocation, prixMinimumLocation, type GammeVelo } from "@/data/offres";
 import { formatXof } from "@/lib/format";
 
 /**
@@ -21,8 +21,16 @@ import { formatXof } from "@/lib/format";
  * détourage ni PNG à canal alpha. C'est ce qui rend le chevauchement
  * possible avec le matériel dont on dispose.
  */
-export function VeloEnVedette() {
-  const prixPrestige = GRILLE_HORAIRE.PRESTIGE[0].prixXof;
+export function VeloEnVedette({
+  locationLibre = true,
+  grille = GRILLE_HORAIRE,
+}: {
+  locationLibre?: boolean;
+  /** La grille réglée dans l'administration (Réglages des produits). */
+  grille?: Record<GammeVelo, readonly { heures: number; prixXof: number }[]>;
+}) {
+  const prixPrestige = prixEntreeLocation("PRESTIGE", grille);
+  const prixMinimum = prixMinimumLocation(grille);
 
   return (
     <section className="relative isolate overflow-hidden bg-noir-piste text-craie">
@@ -82,16 +90,19 @@ export function VeloEnVedette() {
           </h2>
 
           {/* Le prix d'entrée, avec celui du haut de gamme barré à côté :
-              le client situe immédiatement l'amplitude du parc. */}
-          <p className="mt-5 flex flex-wrap items-baseline gap-3">
-            <span className="font-display text-[0.95rem] font-semibold text-craie/45 line-through tabular-nums">
-              {formatXof(prixPrestige)}
-            </span>
-            <span className="font-display text-[2rem] font-extrabold leading-none tabular-nums text-orange-signal">
-              {formatXof(PRIX_MINIMUM_HEURE_XOF)}
-            </span>
-            <span className="text-[0.88rem] text-craie/70">l&apos;heure, frais compris</span>
-          </p>
+              le client situe immédiatement l'amplitude du parc. Rien
+              quand la location libre est fermée en ligne. */}
+          {locationLibre && (
+            <p className="mt-5 flex flex-wrap items-baseline gap-3">
+              <span className="font-display text-[0.95rem] font-semibold text-craie/45 line-through tabular-nums">
+                {formatXof(prixPrestige)}
+              </span>
+              <span className="font-display text-[2rem] font-extrabold leading-none tabular-nums text-orange-signal">
+                {formatXof(prixMinimum)}
+              </span>
+              <span className="text-[0.88rem] text-craie/70">l&apos;heure, frais compris</span>
+            </p>
+          )}
 
           <p className="mt-5 max-w-md text-[1.02rem] leading-relaxed text-craie/85">
             Chaque vélo est révisé entre deux sorties&nbsp;: freins, pression, transmission. Vous le
@@ -99,8 +110,8 @@ export function VeloEnVedette() {
           </p>
 
           <div className="mt-8 flex flex-wrap items-center gap-3">
-            <BoutonLien href="/velos" variante="primaire" taille="lg">
-              Réserver
+            <BoutonLien href={locationLibre ? "/velos" : "/produits"} variante="primaire" taille="lg">
+              {locationLibre ? "Réserver" : "Voir nos sorties"}
             </BoutonLien>
             <BoutonLien
               href="/comment-ca-marche"

@@ -12,15 +12,24 @@ import { optionsLocation } from "@/data/catalogue";
 import { creneauOctobreRose, PLACES_MAX_PAR_INSCRIPTION, sortieOctobreRoseDu } from "@/data/octobre-rose";
 import {
   CRENEAUX_ROAD_TRIP,
+  DERNIERE_HEURE_REGLABLE,
+  DUREES_LOCATION_LIBRE,
   estSurCommande,
   FERMETURE_COMPTOIR_HEURE,
-  FERMETURE_HEURE,
-  GRILLE_HORAIRE,
-  heuresDepartPossibles,
   OUVERTURE_COMPTOIR_HEURE,
-  OUVERTURE_HEURE,
   SORTIES_SUR_COMMANDE,
 } from "@/data/offres";
+
+/** L'espace insécable de la typographie française, avant « : ». */
+const INSECABLE = String.fromCharCode(0xa0);
+
+/**
+ * Le dernier départ que le comptoir peut taper : la veille du dernier retour
+ * que les réglages permettent (22 h, pour un retour à 23 h). Le retour réel
+ * d'une location libre se vérifie sur les réglages du moment, dans la route
+ * (`retourComptoirLocation`), que ce schéma figé ne lit pas.
+ */
+const DERNIER_DEPART_COMPTOIR = DERNIERE_HEURE_REGLABLE - 1;
 import { ajouterJours, aujourdhui, estDateISOValide } from "./dates";
 import { MESSAGE_PRENOM_ATTENDU, ressembleAUnPrenom } from "./prenom-agent";
 
@@ -28,12 +37,18 @@ const dateISO = z
   .string()
   .refine(estDateISOValide, { message: "Date attendue au format AAAA-MM-JJ." });
 
-// Les durées publiées sont les mêmes d'une gamme à l'autre : seul le
-// prix change. On prend donc la grille Classique comme référence.
-const DUREES_TARIFEES = GRILLE_HORAIRE.CLASSIQUE.map((palier) => palier.heures);
+// Les durées que la grille peut proposer (de une à quatre heures). Les prix
+// de chaque gamme se règlent dans l'administration : le serveur vérifie
+// ensuite que la durée a un prix dans la gamme (`calculerDevis` refuse sinon).
+const DUREES_TARIFEES = DUREES_LOCATION_LIBRE;
 
-/** Heure de la journée, bornée à l'amplitude d'ouverture de l'atelier. */
-const heureOuvrable = z.number().int().min(OUVERTURE_HEURE).max(FERMETURE_HEURE);
+/**
+ * Heure de départ, en heure pleine de la journée. Les heures proposées en
+ * location libre (le premier départ, plus tôt le week-end, le dernier, le
+ * retour) se règlent dans l'administration : le serveur les vérifie avec
+ * les réglages du moment (`motifBornesLocation`), pas ce schéma figé.
+ */
+const heureDeLaJournee = z.number().int().min(0).max(23);
 
 // `z.enum` exige au moins une valeur. Aucune option n'etant proposee
 // aujourd'hui, le schema n'accepte tout simplement aucune option, et
@@ -170,8 +185,9 @@ export const schemaReservation = z
     dateDebut: dateISO,
     dateFin: dateISO,
     // Heure de départ : imposée par le créneau en road trip, choisie par
-    // le client en location libre. Les deux cas sont vérifiés plus bas.
-    heureDebut: heureOuvrable,
+    // le client en location libre. Le road trip est vérifié plus bas, la
+    // location libre par le serveur, sur les heures réglées du jour.
+    heureDebut: heureDeLaJournee,
     options: z.array(schemaOption).max(8).default([]),
     /**
      * Code de parrainage saisi par le client.
@@ -183,6 +199,17 @@ export const schemaReservation = z
      * de frappe.
      */
     codeParrainage: z.string().trim().max(32).optional().or(z.literal("")),
+    // Location libre : le total avant remise et la caution que la page a
+    // montrés au client. Le serveur les compare à la grille et à la caution
+    // du moment et refuse s'ils ont changé, avant toute demande de paiement.
+    // Facultatif pour une page ouverte avant cet ajout ; le prix ne vient
+    // jamais de là.
+    attendu: z
+      .object({
+        totalXof: z.number().int().min(0).max(5_000_000),
+        cautionXof: z.number().int().min(0).max(5_000_000),
+      })
+      .optional(),
     client: clientEnLigne,
     moyenPaiement: moyenEnLigne,
     message: z.string().trim().max(1000).optional(),
@@ -218,12 +245,12 @@ export const schemaReservation = z
   .refine(
     (valeurs) => {
       if (valeurs.offre !== "location-libre" || valeurs.dureeHeures === undefined) return true;
-      // On refuse un départ hors des heures proposées : après 20 h, ou
-      // dont le retour tomberait après 22 h, le vélo ne serait pas rendu.
-      return heuresDepartPossibles(valeurs.dureeHeures).includes(valeurs.heureDebut);
+      // Le vélo rentre le jour même. Les heures proposées ce jour-là (premier
+      // et dernier départ, retour) se vérifient ensuite sur les réglages.
+      return valeurs.heureDebut + valeurs.dureeHeures <= 24;
     },
     {
-      message: "Cette heure de départ n'est pas proposée : départs de 8 h à 20 h, vélo rendu à 22 h au plus tard.",
+      message: `Le vélo doit rentrer le jour même${INSECABLE}: partez plus tôt, ou louez moins longtemps.`,
       path: ["heureDebut"],
     },
   )
@@ -312,7 +339,9 @@ export type EntreeContact = z.infer<typeof schemaContact>;
  * fermé en ligne parce que presque complet, et une location libre peut
  * partir dans l'heure qui a commencé, ou être saisie après coup dans la
  * journée. Elle part à l'heure pleine que tape le commercial, et rentre à
- * 22 h au plus tard (OUVERTURE_COMPTOIR_HEURE, FERMETURE_COMPTOIR_HEURE).
+ * 22 h au plus tard (OUVERTURE_COMPTOIR_HEURE, FERMETURE_COMPTOIR_HEURE), ou
+ * plus tard si le retour réglé pour la location libre l'est : la route le
+ * vérifie sur les réglages du moment (`retourComptoirLocation`).
  *
  * Octobre rose se vend sans vélo choisi : les vélos sont attribués d'office,
  * un par participant, comme en ligne. `date` est le jour de la sortie
@@ -339,7 +368,7 @@ const champsComptoir = z.object({
     .number()
     .int()
     .min(OUVERTURE_COMPTOIR_HEURE, `Départ à partir de ${OUVERTURE_COMPTOIR_HEURE} h.`)
-    .max(FERMETURE_COMPTOIR_HEURE - 1, `Départ avant ${FERMETURE_COMPTOIR_HEURE} h.`),
+    .max(DERNIER_DEPART_COMPTOIR, `Départ avant ${DERNIERE_HEURE_REGLABLE} h.`),
   codeParrainage: z.string().trim().max(32).optional().or(z.literal("")),
 });
 
@@ -382,15 +411,9 @@ function reglesComptoir(valeurs: z.infer<typeof champsComptoir>, contexte: z.Ref
         `La sortie dure ${duree} h et rentrerait après ${FERMETURE_COMPTOIR_HEURE} h : partez au plus tard à ${FERMETURE_COMPTOIR_HEURE - duree} h.`,
       );
     }
-  } else if (
-    valeurs.dureeHeures !== undefined &&
-    valeurs.heureDebut + valeurs.dureeHeures > FERMETURE_COMPTOIR_HEURE
-  ) {
-    signaler(
-      "heureDebut",
-      `Le vélo rentrerait après ${FERMETURE_COMPTOIR_HEURE} h : partez plus tôt, ou louez moins longtemps.`,
-    );
   }
+  // Le retour d'une location libre se vérifie dans la route, sur le retour
+  // réglé (`retourComptoirLocation`) : ce schéma ne lit pas les réglages.
 
   // Le jour se lit au Bénin, comme partout ailleurs.
   const jour = aujourdhui();
@@ -472,7 +495,7 @@ export const schemaModificationVente = z.object({
     .number()
     .int()
     .min(OUVERTURE_COMPTOIR_HEURE, `Départ à partir de ${OUVERTURE_COMPTOIR_HEURE} h.`)
-    .max(FERMETURE_COMPTOIR_HEURE - 1, `Départ avant ${FERMETURE_COMPTOIR_HEURE} h.`)
+    .max(DERNIER_DEPART_COMPTOIR, `Départ avant ${DERNIERE_HEURE_REGLABLE} h.`)
     .optional(),
   dureeHeures: z
     .number()

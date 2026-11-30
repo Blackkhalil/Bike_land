@@ -44,9 +44,19 @@ export function useReservationsOuvertes(): boolean | null {
  * réouverture et le téléphone, pour qu'un client ne remplisse pas tout le
  * formulaire avant de découvrir qu'il est fermé.
  *
- * Rien en location libre : elle se réserve à toute heure.
+ * Rien en location libre : elle se réserve à toute heure. `locationLibre`
+ * faux (fermée en ligne depuis le tableau de bord) : la note ne renvoie plus
+ * vers elle.
  */
-export function NoteHoraires({ offre, className = "" }: { offre: CodeOffre; className?: string }) {
+export function NoteHoraires({
+  offre,
+  locationLibre = true,
+  className = "",
+}: {
+  offre: CodeOffre;
+  locationLibre?: boolean;
+  className?: string;
+}) {
   const ouvertes = useReservationsOuvertes();
 
   if (offre !== "road-trip") return null;
@@ -64,7 +74,7 @@ export function NoteHoraires({ offre, className = "" }: { offre: CodeOffre; clas
           <a href={`tel:${site.telephoneLien}`} className="font-semibold underline underline-offset-2">
             {site.telephone}
           </a>
-          . La location libre, elle, reste ouverte.
+          .{locationLibre ? " La location libre, elle, reste ouverte." : ""}
         </p>
       </div>
     );

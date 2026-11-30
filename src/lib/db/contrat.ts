@@ -15,7 +15,18 @@
 import { listerJours, type DateISO } from "../dates";
 import type { ModificationVente, ResultatModificationVente } from "../modification-vente";
 import { creneauOctobreRose, sortieOctobreRoseDu } from "@/data/octobre-rose";
-import { estOffreGroupe, GAMMES, panierExpire, type GammeVelo } from "@/data/offres";
+import {
+  bloqueLaLocationLibre,
+  estOffreGroupe,
+  EXPIRATION_PANIER_MINUTES,
+  GAMMES,
+  motifSortieReservee,
+  panierExpire,
+  premierDepartDuJour,
+  type GammeVelo,
+  type HorairesLocationLibre,
+  type SortieReservee,
+} from "@/data/offres";
 import type { CodeParrainage, VerificationParrainage } from "../parrainage";
 import type {
   AvisClient,
@@ -90,26 +101,91 @@ export function creneauxSeChevauchent(
  * même réponse qu'avant : une sortie de 8 h à 11 h ne retire plus le vélo
  * de la journée entière. Masquer un vélo libre l'après-midi reviendrait à
  * refuser une location qui peut parfaitement avoir lieu.
+ *
+ * Les heures comptées sont celles de la location libre en ligne réglées
+ * dans l'administration, jour par jour : du premier départ du jour (7 h le
+ * week-end, 8 h en semaine, par défaut) au dernier départ, le vélo rentré à
+ * l'heure du retour.
  */
 export function resteUneHeureLibre(
   creneauxPris: CreneauOccupe[],
   debut: DateISO,
   fin: DateISO,
-  ouverture: number,
-  fermeture: number,
+  horaires: HorairesLocationLibre,
 ): boolean {
+  const prise = (jour: DateISO, heure: number) =>
+    creneauxPris.some((c) => jour >= c.debut && jour <= c.fin && c.heureDebut <= heure && heure < c.heureFin);
   for (const jour of listerJours(debut, fin)) {
-    const prises = new Array(fermeture - ouverture).fill(false);
-    for (const creneau of creneauxPris) {
-      if (jour < creneau.debut || jour > creneau.fin) continue;
-      for (let h = creneau.heureDebut; h < creneau.heureFin; h += 1) {
-        const index = h - ouverture;
-        if (index >= 0 && index < prises.length) prises[index] = true;
-      }
+    const derniere = Math.min(horaires.dernierDepart, horaires.retourAuPlusTard - 1);
+    for (let heure = premierDepartDuJour(jour, horaires); heure <= derniere; heure += 1) {
+      if (!prise(jour, heure)) return true;
     }
-    if (prises.some((prise) => !prise)) return true;
   }
   return false;
+}
+
+/**
+ * Une sortie en groupe réservée, datée : le jour qu'elle prend, sa formule
+ * et ses heures exactes (`sortiesEntre`). Le calendrier d'une gamme s'en
+ * sert pour savoir quelles heures la location libre ne peut pas prendre.
+ */
+export interface SortieDatee extends SortieReservee {
+  date: DateISO;
+}
+
+/** Ce que le calendrier d'une gamme montre de ses jours (`joursDuCalendrier`). */
+export interface JoursDuCalendrier {
+  /** Plus aucun départ de location libre en ligne : barrés « Journée complète ». */
+  pleins: DateISO[];
+  /** Des départs restent, moins que d'habitude : « Partiellement réservé ». */
+  entames: DateISO[];
+}
+
+/**
+ * Les jours du calendrier d'une gamme qui n'ont plus aucun départ de
+ * location libre en ligne, et ceux qui en ont perdu.
+ *
+ * Un jour est plein quand aucun départ, du premier départ du jour (celui du
+ * week-end le samedi et le dimanche) au dernier qui rentre à temps pour la
+ * plus courte durée de la gamme, n'a un vélo de la gamme libre sur toute sa
+ * durée, hors des heures d'une sortie en groupe réservée ce jour-là. Les
+ * heures sont celles réglées dans l'administration : une journée prise de
+ * 8 h à 22 h un samedi reste ouverte si 7 h est libre, une journée prise
+ * jusqu'au dernier départ réglé ne l'est plus.
+ *
+ * `occupees` : les heures où plus aucun vélo de la gamme n'est libre
+ * (`occupationsDeLaGamme`, comptées de 0 h à 24 h) et les jours fermés à la
+ * location libre depuis le tableau de bord, en journées entières.
+ */
+export function joursDuCalendrier(
+  occupees: readonly CreneauOccupe[],
+  sorties: readonly SortieDatee[],
+  horaires: HorairesLocationLibre,
+  dureeMin: number,
+): JoursDuCalendrier {
+  const jours = new Set<DateISO>(sorties.map((sortie) => sortie.date));
+  for (const creneau of occupees) {
+    for (const jour of listerJours(creneau.debut, creneau.fin)) jours.add(jour);
+  }
+  const pleins: DateISO[] = [];
+  const entames: DateISO[] = [];
+  for (const jour of [...jours].sort()) {
+    const prise = (heure: number) =>
+      occupees.some((c) => jour >= c.debut && jour <= c.fin && c.heureDebut <= heure && heure < c.heureFin);
+    const sortiesDuJour = sorties.filter((sortie) => sortie.date === jour);
+    const dernier = Math.min(horaires.dernierDepart, horaires.retourAuPlusTard - dureeMin);
+    let departs = 0;
+    let libres = 0;
+    for (let heure = premierDepartDuJour(jour, horaires); heure <= dernier; heure += 1) {
+      departs += 1;
+      let libre = motifSortieReservee(heure, dureeMin, sortiesDuJour) === null;
+      for (let h = heure; libre && h < heure + dureeMin; h += 1) libre = !prise(h);
+      if (libre) libres += 1;
+    }
+    if (libres === 0) pleins.push(jour);
+    else if (libres < departs) entames.push(jour);
+  }
+  return { pleins, entames };
 }
 
 export interface DemandeReservation {
@@ -700,6 +776,109 @@ export function reservationRetenue(reservation: { statut: StatutReservation; cre
     reservation.statut === "TERMINEE" ||
     (reservation.statut === "EN_ATTENTE_PAIEMENT" && !panierExpire(reservation.creeLe, maintenant))
   );
+}
+
+/* ------------- Les sorties réservées, qui prennent leurs heures à la location libre */
+
+/**
+ * Cette réservation est-elle une sortie en groupe qui prend ses heures à la
+ * location libre en ligne (`bloqueLaLocationLibre`) ? Confirmée, en cours,
+ * ou en attente d'un paiement qui n'a pas expiré. Annulée, terminée ou
+ * jamais payée dans les 30 minutes, elle ne bloque plus rien.
+ */
+export function sortieQuiBloque(
+  reservation: { offre: CodeOffre; statut: StatutReservation; creeLe: string },
+  maintenant = Date.now(),
+): boolean {
+  if (!bloqueLaLocationLibre(reservation.offre)) return false;
+  if (reservation.statut === "CONFIRMEE" || reservation.statut === "EN_COURS") return true;
+  return reservation.statut === "EN_ATTENTE_PAIEMENT" && !panierExpire(reservation.creeLe, maintenant);
+}
+
+/**
+ * Les heures exactes d'une sortie, en minutes depuis minuit : celles notées
+ * au quart d'heure (offres de groupe), sinon ses heures pleines.
+ */
+export function minutesDeLaSortie(reservation: {
+  heureDebut: number;
+  heureFin: number;
+  minuteDebut?: number | null;
+  minuteFin?: number | null;
+}): { debutMinute: number; finMinute: number } {
+  if (
+    typeof reservation.minuteDebut === "number" &&
+    typeof reservation.minuteFin === "number" &&
+    reservation.minuteDebut < reservation.minuteFin
+  ) {
+    return { debutMinute: reservation.minuteDebut, finMinute: reservation.minuteFin };
+  }
+  return { debutMinute: reservation.heureDebut * 60, finMinute: reservation.heureFin * 60 };
+}
+
+/**
+ * Les sorties réservées ce jour-là parmi ces réservations, avec leurs heures
+ * (la règle de `sortiesDuJour`, écrite une fois pour la démonstration).
+ */
+export function sortiesReserveesParmi(
+  reservations: readonly Reservation[],
+  date: DateISO,
+  maintenant = Date.now(),
+  creeesApres?: string,
+): SortieReservee[] {
+  const apres = creeesApres ? Date.parse(creeesApres) : null;
+  return reservations
+    .filter(
+      (r) =>
+        r.dateDebut <= date &&
+        date <= r.dateFin &&
+        sortieQuiBloque(r, maintenant) &&
+        (apres === null || Date.parse(r.creeLe) > apres),
+    )
+    .map((r) => ({ offre: r.offre, ...minutesDeLaSortie(r) }))
+    .sort((a, b) => a.debutMinute - b.debutMinute || a.finMinute - b.finMinute);
+}
+
+/**
+ * Les sorties réservées entre deux jours compris, jour par jour (la règle de
+ * `sortiesEntre`, écrite une fois pour la démonstration).
+ */
+export function sortiesReserveesEntre(
+  reservations: readonly Reservation[],
+  debut: DateISO,
+  fin: DateISO,
+  maintenant = Date.now(),
+): SortieDatee[] {
+  const resultat: SortieDatee[] = [];
+  for (const r of reservations) {
+    if (r.dateFin < debut || r.dateDebut > fin || !sortieQuiBloque(r, maintenant)) continue;
+    const jours = listerJours(r.dateDebut < debut ? debut : r.dateDebut, r.dateFin > fin ? fin : r.dateFin);
+    for (const date of jours) resultat.push({ date, offre: r.offre, ...minutesDeLaSortie(r) });
+  }
+  return resultat.sort((a, b) =>
+    a.date !== b.date ? (a.date < b.date ? -1 : 1) : a.debutMinute - b.debutMinute || a.finMinute - b.finMinute,
+  );
+}
+
+/**
+ * Une location libre payée après son délai : quelle sortie en groupe,
+ * réservée depuis l'expiration de son panier, a pris ses heures ? Son
+ * motif, ou `null`. Le panier expiré, la location n'avait plus de priorité :
+ * la sortie réservée entre-temps garde ses heures, et le paiement tardif est
+ * à rembourser (`confirmerPaiement`, `confirmerParSasPay`). Une sortie
+ * réservée pendant que la location attendait encore son paiement, elle, ne
+ * lui enlève rien : la location était là avant.
+ */
+export function sortiePriseApresExpiration(
+  location: { offre: CodeOffre; heureDebut: number; heureFin: number },
+  sortiesReserveesDepuis: readonly SortieReservee[],
+): string | null {
+  if (location.offre !== "location-libre") return null;
+  return motifSortieReservee(location.heureDebut, location.heureFin - location.heureDebut, sortiesReserveesDepuis);
+}
+
+/** L'instant où le panier d'une réservation a expiré : sa création, plus le délai de paiement. */
+export function expirationDuPanier(creeLe: string): string {
+  return new Date(Date.parse(creeLe) + EXPIRATION_PANIER_MINUTES * 60_000).toISOString();
 }
 
 /* --------------- La réduction des abonnés, une seule fois par client (décision 25) */
@@ -1427,6 +1606,24 @@ export interface Depot {
   parcDuJour(date: DateISO): Promise<ParcDuJour>;
 
   /**
+   * Les sorties en groupe réservées ce jour-là (road trip, Road trip en
+   * groupe, Gbashi bike, Gbashi Bike sur réservation), qui prennent leurs
+   * heures à la location libre en ligne : confirmées, en cours, ou en attente
+   * d'un paiement qui n'a pas expiré (`sortieQuiBloque`). Avec leurs heures
+   * exactes, dans l'ordre de la journée. `creeesApres` (un instant, ISO) :
+   * seulement celles réservées après lui, pour le paiement tardif d'une
+   * location libre (`sortiePriseApresExpiration`).
+   */
+  sortiesDuJour(date: DateISO, creeesApres?: string): Promise<SortieReservee[]>;
+
+  /**
+   * Les mêmes sorties, entre deux jours compris, jour par jour : le
+   * calendrier d'une gamme ne barre pas un jour dont les heures libres
+   * tombent toutes sur une sortie réservée (`joursDuCalendrier`).
+   */
+  sortiesEntre(debut: DateISO, fin: DateISO): Promise<SortieDatee[]>;
+
+  /**
    * Écrit une réservation d'offre de groupe, déjà calculée par le serveur.
    * Dans une seule transaction sérialisable (avec reprise) : revérifie les
    * vélos libres sur le créneau, attribue les vélos (toutes gammes, ou le
@@ -1540,6 +1737,18 @@ export class PreuveReductionInutilisableError extends Error {
     );
     this.name = "PreuveReductionInutilisableError";
     this.raison = raison;
+  }
+}
+
+/**
+ * Erreur métier : l'heure d'une location libre en ligne n'est plus
+ * proposée, une sortie en groupe venant d'être réservée sur ces heures.
+ * Rien n'a été écrit ; le message dit quelles heures sont prises.
+ */
+export class HoraireIndisponibleError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "HoraireIndisponibleError";
   }
 }
 

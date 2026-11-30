@@ -259,7 +259,10 @@ verifier("une réservation annulée ne déclenche pas d'alerte", (await depot.re
 
 console.log("\n— Pénalité de retard");
 verifier("location libre : pas de pénalité de retard", await depot.enregistrerRetard(ref, 10, "admin (Koffi)"), { ok: false, raison: "offre" });
-enOffreDeGroupe(ref);
+// Bike for All : une offre de groupe qui ne prend pas les heures de la
+// location libre en ligne (un road trip en groupe les prendrait, et la
+// demande en ligne de 9 h, plus bas, serait refusée).
+enOffreDeGroupe(ref, "bike-for-all");
 verifier("offre de groupe, réglages illisibles : refusée", await depot.enregistrerRetard(ref, 10, "admin (Koffi)"), { ok: false, raison: "reglages" });
 verifier("rien n'a été rangé sur la réservation", (await depot.trouverReservationParReference(ref))?.retard, undefined);
 const restaure = await appeler(routeReglages, "/api/admin/reglages-offres", { reglages: D, prenom: "Koffi" });
