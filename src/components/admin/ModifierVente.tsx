@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 
 import { usePrenomRetenu } from "@/components/admin/ChampPrenom";
-import { Champ, type VeloComptoir } from "@/components/admin/VenteEspeces";
+import { ACTION_DE_VENTE, Champ, type VeloComptoir } from "@/components/admin/VenteEspeces";
 import { OCTOBRE_ROSE } from "@/data/octobre-rose";
 import { estOffreGroupe, heureAuBenin, nomDeGamme, OUVERTURE_COMPTOIR_HEURE } from "@/data/offres";
 import { jourProgrammePadel } from "@/data/padel-bike";
@@ -93,9 +93,9 @@ export function ModifierVente({
       <button
         type="button"
         onClick={() => setOuvert(true)}
-        className="lien-souligne text-[0.8rem] font-semibold text-orange-sourd"
+        className={`${ACTION_DE_VENTE} text-orange-sourd`}
       >
-        Modifier
+        <span className="lien-souligne">Modifier</span>
       </button>
       {ouvert && (
         <FenetreModification

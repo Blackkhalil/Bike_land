@@ -290,7 +290,7 @@ export default async function PageEspeces({ searchParams }: { searchParams: Rech
               </button>
             </form>
             {jour !== ajd && (
-              <Link href="/admin/especes" className="lien-souligne px-2 font-semibold text-orange-sourd">
+              <Link href="/admin/especes" className="lien-souligne cible-elargie px-2 font-semibold text-orange-sourd">
                 Aujourd&apos;hui
               </Link>
             )}
@@ -418,17 +418,17 @@ export default async function PageEspeces({ searchParams }: { searchParams: Rech
           </p>
         ) : (
           <>
-            <ul className="mt-6 grid gap-3 md:hidden">
+            <ul className="mt-6 grid gap-3 md:grid-cols-2 xl:hidden">
               {duJour.map((reservation) => (
                 <li key={reservation.id} className="rounded-[var(--radius-carte)] bg-white p-4">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
+                  <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+                    <div className="min-w-0 flex-1 basis-40">
                       <p className="font-semibold">
                         {reservation.client.prenom} {reservation.client.nom}
                       </p>
-                      <p className="text-[0.78rem] text-gris-cadre">
+                      <p className="whitespace-nowrap text-[0.78rem] text-gris-cadre">
                         {heureLisible(instantEncaissement(reservation))} ·{" "}
-                        <Link href={`/admin/reservations?reference=${reservation.reference}`} className="font-mono lien-souligne">
+                        <Link href={`/admin/reservations?detail=${reservation.reference}`} className="font-mono lien-souligne cible-elargie">
                           {reservation.reference}
                         </Link>
                       </p>
@@ -437,21 +437,21 @@ export default async function PageEspeces({ searchParams }: { searchParams: Rech
                   </div>
                   <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-[0.84rem]">
                     <div>
-                      <dt className="text-[0.74rem] text-gris-cadre">Montant</dt>
+                      <dt className="text-[0.75rem] text-gris-cadre">Montant</dt>
                       <dd className={`font-semibold tabular-nums`}>
                         {formatXof(reservation.totalXof)}
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-[0.74rem] text-gris-cadre">Encaissé par</dt>
+                      <dt className="text-[0.75rem] text-gris-cadre">Encaissé par</dt>
                       <dd>{paiementPrincipal(reservation)?.encaissePar ?? "non renseigné"}</dd>
                     </div>
                     <div>
-                      <dt className="text-[0.74rem] text-gris-cadre">Formule</dt>
+                      <dt className="text-[0.75rem] text-gris-cadre">Formule</dt>
                       <dd>{resumeOffre(reservation)}</dd>
                     </div>
                     <div>
-                      <dt className="text-[0.74rem] text-gris-cadre">Départ</dt>
+                      <dt className="text-[0.75rem] text-gris-cadre">Départ</dt>
                       <dd>
                         {formatDate(reservation.dateDebut)}
                         <span className="block text-[0.76rem] text-gris-cadre tabular-nums">
@@ -467,7 +467,7 @@ export default async function PageEspeces({ searchParams }: { searchParams: Rech
                     <p className="mt-1 text-[0.76rem] font-semibold text-gris-cadre">{modifieeLe(reservation)}</p>
                   )}
                   {reservation.statut !== "ANNULEE" && (
-                    <div className="mt-2 flex flex-wrap items-start gap-x-5 gap-y-1">
+                    <div className="mt-3 flex flex-wrap items-start gap-2 pointer-fine:gap-x-5">
                       {boutonModifier(reservation)}
                       <RenvoyerFacture reference={reservation.reference} />
                       {annulableAuComptoir(reservation) && (
@@ -479,19 +479,19 @@ export default async function PageEspeces({ searchParams }: { searchParams: Rech
               ))}
             </ul>
 
-            <div className="mt-6 hidden overflow-x-auto rounded-[var(--radius-carte)] bg-white md:block">
+            <div className="mt-6 hidden overflow-x-auto rounded-[var(--radius-carte)] bg-white xl:block">
               <table className="w-full min-w-[56rem] text-left text-[0.85rem]">
                 <caption className="sr-only">Ventes en espèces du jour</caption>
                 <thead className="border-b border-noir-piste/10 text-[0.76rem] text-gris-cadre">
                   <tr>
                     <th scope="col" className="px-3 py-3 font-semibold">Heure</th>
                     <th scope="col" className="px-3 py-3 font-semibold">Client</th>
+                    <th scope="col" className="px-3 py-3 font-semibold">Actions</th>
                     <th scope="col" className="px-3 py-3 font-semibold">Formule et vélo</th>
                     <th scope="col" className="px-3 py-3 font-semibold">Départ</th>
                     <th scope="col" className="px-3 py-3 text-right font-semibold">Montant</th>
                     <th scope="col" className="px-3 py-3 font-semibold whitespace-nowrap">Encaissé par</th>
                     <th scope="col" className="px-3 py-3 font-semibold">Statut</th>
-                    <th scope="col" className="px-3 py-3 font-semibold">Actions</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -500,7 +500,7 @@ export default async function PageEspeces({ searchParams }: { searchParams: Rech
                       <td className="px-3 py-3 whitespace-nowrap tabular-nums">
                         {heureLisible(instantEncaissement(reservation))}
                         <Link
-                          href={`/admin/reservations?reference=${reservation.reference}`}
+                          href={`/admin/reservations?detail=${reservation.reference}`}
                           className="lien-souligne block font-mono text-[0.76rem] text-gris-cadre"
                         >
                           {reservation.reference}
@@ -508,11 +508,24 @@ export default async function PageEspeces({ searchParams }: { searchParams: Rech
                       </td>
                       <td className="px-3 py-3">
                         {reservation.client.prenom} {reservation.client.nom}
-                        <span className="block break-words text-[0.76rem] text-gris-cadre">{reservation.client.email}</span>
+                        <span className="block text-[0.76rem] text-gris-cadre [overflow-wrap:anywhere]">{reservation.client.email}</span>
                       </td>
-                      <td className="px-3 py-3 whitespace-nowrap">
-                        {resumeOffre(reservation)}
-                        <span className="block text-[0.76rem] text-gris-cadre">
+                      <td className="px-3 py-3">
+                        {reservation.statut !== "ANNULEE" && (
+                          <span className="flex flex-col items-start gap-2">
+                            {boutonModifier(reservation)}
+                            <RenvoyerFacture reference={reservation.reference} />
+                            {/* Tant que le vélo n'est pas parti, une erreur
+                                de saisie se corrige ici. */}
+                            {annulableAuComptoir(reservation) && (
+                              <AnnulerVente reference={reservation.reference} montantXof={reservation.totalXof} />
+                            )}
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-3 py-3">
+                        <span className="whitespace-nowrap">{resumeOffre(reservation)}</span>
+                        <span className="block max-w-[16rem] text-[0.76rem] text-gris-cadre">
                           {reservation.lignes.map((ligne) => ligne.veloNom).join(", ")}
                         </span>
                       </td>
@@ -527,7 +540,7 @@ export default async function PageEspeces({ searchParams }: { searchParams: Rech
                       >
                         {formatXof(reservation.totalXof)}
                         {reservation.remiseXof > 0 && (
-                          <span className="block text-[0.74rem] font-normal text-gris-cadre">
+                          <span className="block text-[0.75rem] font-normal text-gris-cadre">
                             code {reservation.codeParrainage}
                           </span>
                         )}
@@ -536,20 +549,7 @@ export default async function PageEspeces({ searchParams }: { searchParams: Rech
                       <td className="px-3 py-3">
                         <Pastille ton={etiquette(reservation).ton}>{etiquette(reservation).texte}</Pastille>
                         {modifieeLe(reservation) && (
-                          <span className="mt-1.5 block max-w-[11rem] text-[0.74rem] text-gris-cadre">{modifieeLe(reservation)}</span>
-                        )}
-                      </td>
-                      <td className="px-3 py-3">
-                        {reservation.statut !== "ANNULEE" && (
-                          <span className="flex flex-col items-start gap-1.5">
-                            {boutonModifier(reservation)}
-                            <RenvoyerFacture reference={reservation.reference} />
-                            {/* Tant que le vélo n'est pas parti, une erreur
-                                de saisie se corrige ici. */}
-                            {annulableAuComptoir(reservation) && (
-                              <AnnulerVente reference={reservation.reference} montantXof={reservation.totalXof} />
-                            )}
-                          </span>
+                          <span className="mt-1.5 block max-w-[11rem] text-[0.75rem] text-gris-cadre">{modifieeLe(reservation)}</span>
                         )}
                       </td>
                     </tr>
@@ -557,11 +557,11 @@ export default async function PageEspeces({ searchParams }: { searchParams: Rech
                 </tbody>
                 <tfoot className="border-t border-noir-piste/15 font-semibold">
                   <tr>
-                    <td className="px-3 py-3" colSpan={4}>
+                    <td className="px-3 py-3" colSpan={5}>
                       Total encaissé ce jour
                     </td>
                     <td className="px-3 py-3 text-right whitespace-nowrap tabular-nums">{formatXof(somme(duJour))}</td>
-                    <td className="px-3 py-3" colSpan={3} />
+                    <td className="px-3 py-3" colSpan={2} />
                   </tr>
                 </tfoot>
               </table>

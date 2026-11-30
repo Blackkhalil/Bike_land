@@ -28,7 +28,7 @@ import { LIBELLE_AGENT, MESSAGE_PRENOM_ATTENDU, ressembleAUnPrenom } from "@/lib
 
 const CHAMP =
   "mt-2 w-full rounded-[var(--radius-bouton)] border border-noir-piste/20 bg-craie px-4 py-2.5 text-[0.92rem] outline-none transition-colors focus:border-orange-signal";
-const ETIQUETTE = "text-[0.8rem] text-gris-cadre";
+const ETIQUETTE = "block text-[0.8rem] leading-snug text-gris-cadre sm:min-h-[2lh]";
 const CLIENT_VIDE = { prenom: "", nom: "", email: "", telephone: "" };
 
 /** Identifiant d'une saisie : la même vente envoyée deux fois ne compte qu'une fois. */
@@ -412,7 +412,7 @@ export function VenteComptoirGroupe({
             </select>
           </Champ>
           {offre === "bike-for-all" && (
-            <label className="flex items-center gap-3 self-end pb-2.5 text-[0.88rem]">
+            <label className="flex min-h-11 items-center gap-3 self-end text-[0.88rem]">
               <input
                 type="checkbox"
                 checked={accompagnateur}
