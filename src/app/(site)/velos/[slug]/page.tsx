@@ -203,7 +203,7 @@ export default async function PageVelo({ params }: { params: Params }) {
               <p className="etiquette text-orange-sourd">
                 {nomGamme}
               </p>
-              <TitreSection as="h1" taille="lg" className="mt-2">
+              <TitreSection as="h1" taille="lg" className="mt-4 lg:mt-5">
                 {velo.nom}
               </TitreSection>
               <p className="mt-4 max-w-xl text-[1.05rem] text-noir-releve">{velo.accroche}</p>
@@ -244,9 +244,10 @@ export default async function PageVelo({ params }: { params: Params }) {
                 )}
               </p>
 
-              {/* Sous 1024 px, l'encart passe sous la description : ce
-                  bouton mène à la réservation d'un geste. */}
-              <BoutonLien href={reservable ? lienGamme : "/produits"} className="mt-6 w-full sm:w-auto lg:hidden">
+              {/* Ce bouton mène à la réservation d'un geste, dès le premier
+                  écran : l'encart arrive sous la description sur téléphone,
+                  sous la grande photo sur ordinateur. */}
+              <BoutonLien href={reservable ? lienGamme : "/produits"} className="mt-6 w-full sm:w-auto">
                 {reservable ? `Réserver un vélo ${nomGamme}` : "Voir nos sorties"}
               </BoutonLien>
             </div>
