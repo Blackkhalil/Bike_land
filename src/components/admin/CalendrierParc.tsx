@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 
-import { ajouterJours, aujourdhui, listerJours, versISO } from "@/lib/dates";
+import { ajouterJours, aujourdhui, listerJours } from "@/lib/dates";
 import { seulementPayees } from "@/lib/reservations";
-import { formatDateCourte, formatPlageReservation } from "@/lib/format";
+import { formatDateAvecJour, formatDateCourte, formatPlageReservation } from "@/lib/format";
 import { DERNIERE_HEURE_REGLABLE } from "@/data/offres";
 
 /**
@@ -33,6 +33,21 @@ import type { Reservation, Velo } from "@/lib/types";
 
 const LARGEUR_JOUR = 34;
 
+/**
+ * Le pas des flèches, sur tous les écrans : une semaine. La grille montre
+ * 30 jours mais n'en laisse voir que 12 à 26 selon l'écran ; sur
+ * téléphone, l'agenda montre justement une semaine.
+ */
+const SEMAINE = 7;
+
+/** Une ligne de vélo : 44 px de haut, dont 8 px de marge en haut et en bas. */
+const HAUTEUR_LIGNE = 44;
+const MARGE_LIGNE = 8;
+const ESPACE_COULOIRS = 2;
+
+/** En dessous de cette largeur, une barre ne porte plus le nom du client (il reste dans l'infobulle et l'agenda). */
+const LARGEUR_BARRE_NOMMEE = 40;
+
 export function CalendrierParc({
   velos,
   reservations,
@@ -46,10 +61,23 @@ export function CalendrierParc({
 
   const debut = ajouterJours(aujourdhui(), decalage);
   const jours = listerJours(debut, ajouterJours(debut, nombreDeJours - 1));
+  const joursAgenda = jours.slice(0, SEMAINE);
 
   // Le calendrier du parc montre ce qui est réellement engagé. Un
   // panier non payé n'immobilise rien au-delà de quelques minutes.
   const actives = seulementPayees(reservations);
+
+  // L'agenda du téléphone : les sorties de la semaine, jour par jour, des
+  // vélos du parc. Une sortie de groupe tient sur une ligne, avec tous ses vélos.
+  const idsDuParc = new Set(velos.map((velo) => velo.id));
+  const sortiesDuParc = actives
+    .filter((reservation) => reservation.lignes.some((ligne) => idsDuParc.has(ligne.veloId)))
+    .sort((a, b) => (a.minuteDebut ?? a.heureDebut * 60) - (b.minuteDebut ?? b.heureDebut * 60));
+  const agenda = joursAgenda.map((jour) => ({
+    jour,
+    sorties: sortiesDuParc.filter((reservation) => reservation.dateDebut <= jour && reservation.dateFin >= jour),
+  }));
+  const aLAtelier = velos.filter((velo) => velo.statut === "MAINTENANCE");
 
   return (
     <div className="rounded-[var(--radius-carte)] bg-white p-6">
@@ -59,7 +87,9 @@ export function CalendrierParc({
             Calendrier du parc
           </h2>
           <p className="mt-1 text-[0.8rem] text-gris-cadre">
-            {formatDateCourte(jours[0])} - {formatDateCourte(jours[jours.length - 1])}
+            {formatDateCourte(jours[0])} -{" "}
+            <span className="sm:hidden">{formatDateCourte(joursAgenda[joursAgenda.length - 1])}</span>
+            <span className="max-sm:hidden">{formatDateCourte(jours[jours.length - 1])}</span>
           </p>
         </div>
         {/* Sur téléphone, les flèches seules : les trois libellés complets
@@ -67,9 +97,9 @@ export function CalendrierParc({
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => setDecalage((valeur) => valeur - nombreDeJours)}
-            aria-label="Précédent"
-            className="min-h-11 min-w-11 whitespace-nowrap rounded-full border border-noir-piste/20 px-3.5 py-1.5 text-[0.8rem] font-semibold transition-colors hover:bg-craie sm:min-h-0 sm:min-w-0"
+            onClick={() => setDecalage((valeur) => valeur - SEMAINE)}
+            aria-label="Semaine précédente"
+            className="min-h-11 min-w-11 whitespace-nowrap rounded-full border border-noir-piste/20 px-3.5 py-1.5 text-[0.8rem] font-semibold transition-colors hover:bg-craie pointer-fine:min-h-0 pointer-fine:min-w-0"
           >
             ‹<span className="hidden sm:inline"> Précédent</span>
           </button>
@@ -77,22 +107,75 @@ export function CalendrierParc({
             type="button"
             onClick={() => setDecalage(0)}
             disabled={decalage === 0}
-            className="min-h-11 whitespace-nowrap rounded-full border border-noir-piste/20 px-3.5 py-1.5 text-[0.8rem] font-semibold transition-colors hover:bg-craie disabled:opacity-35 sm:min-h-0"
+            className="min-h-11 whitespace-nowrap rounded-full border border-noir-piste/20 px-3.5 py-1.5 text-[0.8rem] font-semibold transition-colors hover:bg-craie disabled:opacity-35 pointer-fine:min-h-0"
           >
             Aujourd&apos;hui
           </button>
           <button
             type="button"
-            onClick={() => setDecalage((valeur) => valeur + nombreDeJours)}
-            aria-label="Suivant"
-            className="min-h-11 min-w-11 whitespace-nowrap rounded-full border border-noir-piste/20 px-3.5 py-1.5 text-[0.8rem] font-semibold transition-colors hover:bg-craie sm:min-h-0 sm:min-w-0"
+            onClick={() => setDecalage((valeur) => valeur + SEMAINE)}
+            aria-label="Semaine suivante"
+            className="min-h-11 min-w-11 whitespace-nowrap rounded-full border border-noir-piste/20 px-3.5 py-1.5 text-[0.8rem] font-semibold transition-colors hover:bg-craie pointer-fine:min-h-0 pointer-fine:min-w-0"
           >
             <span className="hidden sm:inline">Suivant </span>›
           </button>
         </div>
       </div>
 
-      <div className="mt-6 overflow-x-auto">
+      {/* Sur téléphone, la grille ne laissait voir que trois à cinq jours,
+          avec des barres de 16 px à viser au doigt : une liste jour par
+          jour à la place, chaque sortie ouvre sa fiche. */}
+      <div className="mt-5 sm:hidden">
+        {aLAtelier.length > 0 && (
+          <p className="mb-3 rounded-[var(--radius-bouton)] bg-craie-ombre/70 px-3 py-2 text-[0.8rem]">
+            Immobilisé{aLAtelier.length > 1 ? "s" : ""} à l&apos;atelier&nbsp;: {aLAtelier.map((velo) => velo.nom).join(", ")}
+          </p>
+        )}
+        {agenda.every(({ sorties }) => sorties.length === 0) ? (
+          <p className="py-4 text-center text-[0.85rem] text-gris-cadre">Aucune sortie sur ces sept jours.</p>
+        ) : (
+          agenda.map(({ jour, sorties }) =>
+            sorties.length === 0 ? null : (
+              <section key={jour} className="border-t border-noir-piste/8 py-2 first:border-t-0">
+                <h3 className="pt-1 text-[0.8rem] font-semibold first-letter:uppercase">{formatDateAvecJour(jour)}</h3>
+                <ul>
+                  {sorties.map((reservation) => (
+                    <li key={reservation.id}>
+                      <a
+                        href={`/admin/reservations?detail=${reservation.reference}`}
+                        className="flex min-h-11 items-center gap-3 py-1.5 text-[0.85rem]"
+                      >
+                        <span
+                          aria-hidden="true"
+                          className={`h-2.5 w-2.5 shrink-0 rounded-full ${
+                            reservation.statut === "EN_COURS" ? "bg-orange-signal" : "bg-noir-releve"
+                          }`}
+                        />
+                        <span className="w-[5.5rem] shrink-0 text-[0.8rem] tabular-nums">
+                          {formatPlageReservation(reservation)}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate font-semibold">
+                            {reservation.lignes.map((ligne) => ligne.veloNom).join(", ")}
+                          </span>
+                          <span className="block truncate text-[0.75rem] text-gris-cadre">
+                            {reservation.client.prenom} {reservation.client.nom}
+                          </span>
+                        </span>
+                        <span aria-hidden="true" className="shrink-0 text-gris-cadre">
+                          ›
+                        </span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ),
+          )
+        )}
+      </div>
+
+      <div className="mt-6 overflow-x-auto max-sm:hidden">
         <div className="w-max min-w-full">
           {/* En-tête des jours */}
           <div className="flex border-b border-noir-piste/12 pb-2">
@@ -105,7 +188,7 @@ export function CalendrierParc({
                   key={jour}
                   style={{ width: LARGEUR_JOUR }}
                   className={`shrink-0 text-center text-[0.75rem] leading-tight ${
-                    weekend ? "text-orange-signal" : "text-gris-cadre"
+                    weekend ? "text-orange-sourd" : "text-gris-cadre"
                   }`}
                 >
                   <span className="block">
@@ -135,6 +218,7 @@ export function CalendrierParc({
                 ),
               }))
               .filter((creneau) => creneau.indexDebut >= 0 && creneau.indexFin >= creneau.indexDebut);
+            const barres = disposerBarres(creneaux);
 
             return (
               <div key={velo.id} className="flex items-center border-b border-noir-piste/8">
@@ -148,7 +232,7 @@ export function CalendrierParc({
                   </p>
                 </div>
 
-                <div className="relative flex" style={{ height: 44 }}>
+                <div className="relative flex" style={{ height: HAUTEUR_LIGNE }}>
                   {jours.map((jour) => (
                     <div
                       key={jour}
@@ -166,24 +250,29 @@ export function CalendrierParc({
                     </div>
                   )}
 
-                  {/* Une sortie d'une heure ne fait que 16 px : le
-                      pseudo-élément élargit la zone tactile de 4 px de chaque
-                      côté. Pas d'overflow-hidden sur le lien, il la rognerait. */}
-                  {creneaux.map((creneau) => (
-                    <a
-                      key={creneau.reservation.id}
-                      href={`/admin/reservations?reference=${creneau.reservation.reference}`}
-                      title={`${creneau.reservation.reference} : ${creneau.reservation.client.prenom} ${creneau.reservation.client.nom} · ${formatPlageReservation(creneau.reservation)}`}
-                      className={`absolute inset-y-2 flex items-center rounded-[var(--radius-bouton)] px-2 text-[0.7rem] font-semibold text-craie transition-opacity after:absolute after:inset-y-0 after:-inset-x-1 after:content-[''] hover:opacity-85 ${
-                        creneau.reservation.statut === "EN_COURS" ? "bg-orange-signal" : "bg-noir-releve"
-                      }`}
-                      style={positionBarre(creneau)}
-                    >
-                      <span className="truncate">
-                        {creneau.reservation.client.prenom} {creneau.reservation.client.nom[0]}.
-                      </span>
-                    </a>
-                  ))}
+                  {/* Une sortie d'une heure ne fait que 16 px. Deux sorties
+                      qui se toucheraient passent sur deux couloirs, l'une
+                      au-dessus de l'autre : aucune n'en cache une autre. Pas
+                      de zone tactile élargie, elle déborderait sur la
+                      voisine ; au doigt, l'agenda du téléphone prend le relais. */}
+                  {barres.map((barre) => {
+                    const nommee = barre.couloirs === 1 && barre.width >= LARGEUR_BARRE_NOMMEE;
+                    return (
+                      <a
+                        key={barre.reservation.id}
+                        href={`/admin/reservations?detail=${barre.reservation.reference}`}
+                        title={`${barre.reservation.reference} : ${barre.reservation.client.prenom} ${barre.reservation.client.nom} · ${formatPlageReservation(barre.reservation)}`}
+                        className={`absolute flex items-center overflow-hidden rounded-[var(--radius-bouton)] text-[0.7rem] font-semibold text-craie transition-opacity hover:opacity-85 ${
+                          nommee ? "px-2" : ""
+                        } ${barre.reservation.statut === "EN_COURS" ? "bg-orange-signal" : "bg-noir-releve"}`}
+                        style={{ left: barre.left, width: barre.width, top: barre.top, height: barre.height }}
+                      >
+                        <span className={nommee ? "truncate" : "sr-only"}>
+                          {barre.reservation.client.prenom} {barre.reservation.client.nom[0]}.
+                        </span>
+                      </a>
+                    );
+                  })}
                 </div>
               </div>
             );
@@ -205,8 +294,6 @@ export function CalendrierParc({
     </div>
   );
 }
-
-export const premierJourVisible = () => versISO(new Date());
 
 /**
  * Place une barre de réservation dans la grille.
@@ -232,6 +319,46 @@ function positionBarre(creneau: {
   const droite = (creneau.indexFin + finRelative) * LARGEUR_JOUR;
 
   // Deux pixels de marge, et une largeur minimale pour qu'une location
-  // d'une heure reste cliquable.
-  return { left: gauche + 1, width: Math.max(14, droite - gauche - 2) };
+  // d'une heure reste cliquable. Élargie, une sortie du soir déborderait
+  // sur le lendemain : elle est ramenée dans sa journée.
+  const largeur = Math.max(14, droite - gauche - 2);
+  const gaucheMax = (creneau.indexFin + 1) * LARGEUR_JOUR - largeur - 1;
+  return { left: Math.min(gauche + 1, gaucheMax), width: largeur };
+}
+
+/**
+ * Range les barres d'un vélo en couloirs (8.2). Deux sorties du même jour,
+ * élargies à 14 px, peuvent se recouvrir : la seconde passe sur un autre
+ * couloir, dans la même ligne. Seules les barres d'un même groupe de
+ * sorties qui se touchent partagent la hauteur ; une sortie seule garde
+ * toute la hauteur de la ligne.
+ */
+function disposerBarres<T extends Parameters<typeof positionBarre>[0]>(
+  creneaux: T[],
+): (T & { left: number; width: number; top: number; height: number; couloirs: number })[] {
+  const barres = creneaux
+    .map((creneau) => ({ ...creneau, ...positionBarre(creneau), couloir: 0, couloirs: 1 }))
+    .sort((a, b) => a.left - b.left);
+  let groupe: typeof barres = [];
+  // Le bord droit de la dernière barre de chaque couloir, dans le groupe en cours.
+  let finsDesCouloirs: number[] = [];
+  const clore = () => {
+    for (const barre of groupe) barre.couloirs = finsDesCouloirs.length;
+    groupe = [];
+    finsDesCouloirs = [];
+  };
+  for (const barre of barres) {
+    // Un pixel d'écart au moins entre deux barres d'un même couloir.
+    if (finsDesCouloirs.length > 0 && finsDesCouloirs.every((fin) => fin + 1 <= barre.left)) clore();
+    let couloir = finsDesCouloirs.findIndex((fin) => fin + 1 <= barre.left);
+    if (couloir === -1) couloir = finsDesCouloirs.length;
+    finsDesCouloirs[couloir] = barre.left + barre.width;
+    barre.couloir = couloir;
+    groupe.push(barre);
+  }
+  clore();
+  return barres.map((barre) => {
+    const height = (HAUTEUR_LIGNE - 2 * MARGE_LIGNE - (barre.couloirs - 1) * ESPACE_COULOIRS) / barre.couloirs;
+    return { ...barre, top: MARGE_LIGNE + barre.couloir * (height + ESPACE_COULOIRS), height };
+  });
 }
