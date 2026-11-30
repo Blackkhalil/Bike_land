@@ -74,25 +74,3 @@ export function BoutonLien({
     </Link>
   );
 }
-
-/** Flèche des liens « en savoir plus », inclinée comme sur les maquettes. */
-export function FlecheDiagonale({ className = "" }: { className?: string }) {
-  return (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 14 14"
-      fill="none"
-      aria-hidden="true"
-      className={`transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 ${className}`}
-    >
-      <path
-        d="M3.5 10.5 10.5 3.5M10.5 3.5H4.9M10.5 3.5v5.6"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}

@@ -3,18 +3,17 @@ import type { ReactNode } from "react";
 
 /**
  * Petites briques de mise en page partagées par toutes les sections.
- * Elles portent l'essentiel du rythme visuel : étiquette numérotée,
- * grand titre éditorial, filet horizontal fin.
+ * Elles portent l'essentiel du rythme visuel : intertitre, grand titre
+ * éditorial, lien d'action, pastille.
  */
 
 /**
  * Fonds de section.
  *
- * Les quatre premiers sont la nouvelle charte. Les quatre derniers
- * (`sable`, `blanc`, `encre`, `olive`) sont des ALIAS DE MIGRATION vers
- * l'ancienne charte : ils permettent aux pages pas encore reprises de
- * continuer à compiler et à s'afficher correctement. À supprimer une
- * fois toutes les pages passées aux nouveaux noms.
+ * Tous sont la nouvelle charte, sauf `sable` : ALIAS DE MIGRATION vers
+ * l'ancienne charte, qui permet aux pages pas encore reprises de continuer
+ * à compiler et à s'afficher correctement. À supprimer une fois toutes les
+ * pages passées aux nouveaux noms.
  */
 type FondSection =
   | "noir"
@@ -23,10 +22,7 @@ type FondSection =
   | "lagune"
   | "rose"
   | "transparent"
-  | "sable"
-  | "blanc"
-  | "encre"
-  | "olive";
+  | "sable";
 
 /**
  * Section pleine largeur.
@@ -62,9 +58,6 @@ export function Section({
     transparent: "",
     // Alias de migration, voir FondSection.
     sable: "bg-craie text-noir-piste",
-    blanc: "bg-craie text-noir-piste",
-    encre: "bg-noir-piste text-craie",
-    olive: "bg-vert-lagune text-craie",
   } as const;
 
   return (
@@ -81,14 +74,13 @@ export function Section({
  *
  * Le composant est conservé le temps de la migration pour que les
  * sections pas encore reprises restent lisibles : il rend désormais un
- * simple intertitre gris, et ignore volontairement `numero`. Chaque lot
- * supprime ses usages ; le composant part avec le dernier.
+ * simple intertitre gris, sans numéro. Chaque lot supprime ses usages ;
+ * le composant part avec le dernier.
  */
 export function Etiquette({
   children,
   className = "",
 }: {
-  numero?: string;
   children: ReactNode;
   className?: string;
 }) {
@@ -115,14 +107,10 @@ export function TitreSection({
   return <Balise className={`titre-editorial ${tailles[taille]} ${className}`}>{children}</Balise>;
 }
 
-export function Filet({ className = "" }: { className?: string }) {
-  return <hr className={`border-0 border-t border-current/15 ${className}`} />;
-}
-
 /**
  * Lien d'action secondaire. Sans flèche accolée : le brief §2 la range
  * parmi les tics à éviter. Le soulignement au survol suffit à signaler
- * l'interaction.
+ * l'interaction. Toujours isolé, sa zone tactile passe à 45 px.
  */
 export function LienFleche({
   href,
@@ -136,7 +124,7 @@ export function LienFleche({
   return (
     <Link
       href={href}
-      className={`lien-souligne cible-elargie inline-flex items-center text-[0.8rem] font-semibold uppercase tracking-[0.08em] ${className}`}
+      className={`lien-souligne cible-elargie inline-flex items-center text-[0.8rem] font-semibold uppercase tracking-[0.08em] after:-inset-y-[13px] ${className}`}
     >
       {children}
     </Link>

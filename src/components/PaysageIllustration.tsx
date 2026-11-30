@@ -12,14 +12,12 @@ interface Props {
   ambiance: Ambiance;
   teintes: [string, string];
   className?: string;
-  avecCycliste?: boolean;
 }
 
 export function PaysageIllustration({
   ambiance,
   teintes,
   className = "",
-  avecCycliste = true,
 }: Props) {
   const [accent, clair] = teintes;
 
@@ -122,7 +120,7 @@ export function PaysageIllustration({
           </g>
         ))}
 
-      {avecCycliste && <Cycliste x={392} y={432} />}
+      <Cycliste x={392} y={432} />
     </svg>
   );
 }
