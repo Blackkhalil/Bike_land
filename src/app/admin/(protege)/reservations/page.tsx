@@ -161,13 +161,13 @@ export default async function PageReservationsAdmin({ searchParams }: { searchPa
                 1280 px, sa ligne du tableau au-delà. */}
             <Link
               href={`${lienSansFiche}#resa-${fiche?.reference ?? detail}`}
-              className="lien-souligne cible-elargie text-[0.82rem] font-semibold xl:hidden"
+              className="lien-souligne cible-elargie text-[0.82rem] font-semibold after:-inset-y-[13px] xl:hidden"
             >
               Fermer la fiche
             </Link>
             <Link
               href={`${lienSansFiche}#ligne-${fiche?.reference ?? detail}`}
-              className="lien-souligne cible-elargie text-[0.82rem] font-semibold max-xl:hidden"
+              className="lien-souligne cible-elargie text-[0.82rem] font-semibold after:-inset-y-[13px] max-xl:hidden"
             >
               Fermer la fiche
             </Link>
@@ -347,7 +347,7 @@ export default async function PageReservationsAdmin({ searchParams }: { searchPa
               <p className="mt-2 text-[0.76rem] text-gris-cadre [overflow-wrap:anywhere]">{reservation.client.email}</p>
               <Link
                 href={lienFiche(reservation.reference)}
-                className="lien-souligne cible-elargie mt-2 inline-block text-[0.8rem] font-semibold text-orange-sourd"
+                className="lien-souligne cible-elargie mt-2 inline-block text-[0.8rem] font-semibold text-orange-sourd after:-inset-y-[13px]"
               >
                 Ouvrir la fiche
               </Link>
@@ -491,7 +491,7 @@ function FicheReservation({
             {reservation.client.prenom} {reservation.client.nom}
             <span className="block text-[0.78rem] font-normal text-gris-cadre [overflow-wrap:anywhere]">{reservation.client.email}</span>
             {telephone && (
-              <a href={`tel:${telephone.replace(/\s/g, "")}`} className="lien-souligne cible-elargie block whitespace-nowrap text-[0.82rem] font-semibold">
+              <a href={`tel:${telephone.replace(/\s/g, "")}`} className="lien-souligne cible-elargie block w-fit whitespace-nowrap text-[0.82rem] font-semibold">
                 {telephone}
               </a>
             )}

@@ -250,9 +250,10 @@ export function IndisponibilitesVelos({
                       type="button"
                       onClick={() => void envoyer(ligne.id, { action: "retirer", id: ligne.id, prenom })}
                       disabled={occupe(ligne.id)}
-                      className="lien-souligne cible-elargie min-h-11 text-[0.82rem] font-semibold text-orange-sourd disabled:opacity-40"
+                      className="min-h-11 text-[0.82rem] font-semibold text-orange-sourd disabled:opacity-40"
                     >
-                      {envoi === ligne.id ? "…" : "Rendre au parc"}
+                      {/* Le soulignement sur le texte seul : posé sur le bouton de 44 px, il tomberait sous le mot. */}
+                      <span className="lien-souligne">{envoi === ligne.id ? "…" : "Rendre au parc"}</span>
                     </button>
                   </li>
                 ))}

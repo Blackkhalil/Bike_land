@@ -290,7 +290,7 @@ export default async function PageEspeces({ searchParams }: { searchParams: Rech
               </button>
             </form>
             {jour !== ajd && (
-              <Link href="/admin/especes" className="lien-souligne cible-elargie px-2 font-semibold text-orange-sourd">
+              <Link href="/admin/especes" className="lien-souligne cible-elargie mx-2 font-semibold text-orange-sourd">
                 Aujourd&apos;hui
               </Link>
             )}
@@ -501,7 +501,7 @@ export default async function PageEspeces({ searchParams }: { searchParams: Rech
                         {heureLisible(instantEncaissement(reservation))}
                         <Link
                           href={`/admin/reservations?detail=${reservation.reference}`}
-                          className="lien-souligne block font-mono text-[0.76rem] text-gris-cadre"
+                          className="lien-souligne block w-fit font-mono text-[0.76rem] text-gris-cadre"
                         >
                           {reservation.reference}
                         </Link>
