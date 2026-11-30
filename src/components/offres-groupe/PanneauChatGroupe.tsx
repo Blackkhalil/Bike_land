@@ -239,7 +239,7 @@ export function PanneauChatGroupe({
   // du client. Recommencer remonte en haut.
   const ecrit = botEcrit(etat);
   const hauteurVisible = zoneVisible?.hauteur ?? null;
-  const { messages, prochainId } = etat;
+  const { messages, prochainId, etape } = etat;
   useEffect(() => {
     const zone = defilement.current;
     if (!zone) return;
@@ -268,8 +268,17 @@ export function PanneauChatGroupe({
     // Une carte figée (l'offre, le paiement) prend la place de la carte que le client
     // vient de lire : la vue vise ce qui suit, sa réponse et celle de Bike Land.
     while (premiere >= 0 && premiere < messages.length - 1 && messages[premiere].recap) premiere += 1;
-    if (premiere >= 0) aller(premiere, true);
-  }, [messages, prochainId]);
+    if (premiere < 0) return;
+    // Presque plus de place au-dessus du clavier, et la réponse suivante se
+    // tape aussi (prénom, nom, numéro, email) : la question passe d'abord.
+    // Calée sur la réponse du client, la vue la laissait sous la barre du bas.
+    if (compact && etape === "coordonnees") {
+      defilementVise.current = zone.scrollHeight;
+      zone.scrollTo({ top: zone.scrollHeight });
+      return;
+    }
+    aller(premiere, true);
+  }, [messages, prochainId, etape, compact]);
 
   // « Bike Land écrit… » : les trois petits points ne font descendre la vue
   // que si elle était déjà en bas. Personne n'est tiré de sa lecture, et

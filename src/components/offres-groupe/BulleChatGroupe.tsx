@@ -190,12 +190,12 @@ export function BulleChatGroupe({ faits }: { faits: FaitsChat }) {
     return () => window.clearTimeout(fin);
   }, [invitation]);
 
-  // La mesure porte sur tout le groupe, bulle et petit message (70 px de haut
-  // à 320 px, contre 56 pour la bulle seule). Monter au-dessus d'un élément
-  // protégé peut poser le groupe sur un autre (le bandeau de l'exploitant,
-  // puis la commande du son juste au-dessus) : on recommence jusqu'à ce que
-  // plus rien ne se croise. Le message qui arrive ou s'en va change la taille
-  // du groupe : la mesure repart aussitôt.
+  // La mesure porte sur tout le groupe, bulle et petit message, bien plus
+  // large que la bulle seule. Monter au-dessus d'un élément protégé peut
+  // poser le groupe sur un autre (le bandeau de l'exploitant, puis la
+  // commande du son juste au-dessus) : on recommence jusqu'à ce que plus
+  // rien ne se croise. Le message qui arrive ou s'en va change la taille du
+  // groupe : la mesure repart aussitôt.
   useEffect(() => {
     if (!visible || ouvert) return;
     let image = 0;
@@ -338,7 +338,7 @@ function Invitation({
         className="min-h-11 max-w-[min(15rem,calc(100vw-9.5rem))] rounded-l-2xl py-2 pl-4 pr-1 text-left text-[0.9rem] font-semibold leading-tight"
       >
         <span className="min-[360px]:hidden">Une réservation personnalisée&nbsp;?</span>
-        <span className="max-[359px]:hidden">Cliquez ici pour une réservation personnalisée</span>
+        <span className="max-[360px]:hidden">Cliquez ici pour une réservation personnalisée</span>
       </button>
       <button
         type="button"
