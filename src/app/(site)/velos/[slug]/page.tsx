@@ -63,8 +63,10 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const libelle = libelleVelo(velo);
   // L'accroche saisie dans l'admin peut finir par un point : on n'en veut qu'un.
   const accroche = velo.accroche.trim().replace(/\.+$/, "");
-  // Le prix d'entrée de la grille réglée dans l'administration.
-  const reglages = await lireReglages().catch(() => REGLAGES_PAR_DEFAUT);
+  // Le prix d'entrée de la grille réglée dans l'administration, tant que la
+  // location libre se réserve en ligne : fermée, plus de prix à l'heure.
+  const [reglages, ouverture] = await Promise.all([lireReglages().catch(() => REGLAGES_PAR_DEFAUT), lireOuverture()]);
+  const locationLibre = locationLibreEnLigne(ouverture);
   const heure = formatXof(prixEntreeLocation(velo.gamme, reglages.locationLibre.grille));
   // Le road trip du samedi, pour un vélo Premium ou Prestige. Un Classique
   // n'a pas de sortie encadrée en ligne : Gbashi bike se commande sur WhatsApp.
@@ -79,8 +81,14 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const enSortieCourt = !sortie
     ? ""
     : `, ${sortie.nomDansLaPhrase} ${sortie.avantPrix} ${prixSortie}`;
-  const prixLong = `À louer à Cotonou dès ${heure} l'heure${enSortie}.`;
-  const prixCourt = `À louer à Cotonou dès ${heure} l'heure${enSortieCourt}.`;
+  const prixLong = locationLibre
+    ? `À louer à Cotonou dès ${heure} l'heure${enSortie}.`
+    : sortie
+      ? `À Cotonou, en ${sortie.nomDansLaPhrase} ${sortie.avantPrix} ${prixSortie} par personne.`
+      : "Sur la route des Pêches, à Cotonou.";
+  const prixCourt = locationLibre ? `À louer à Cotonou dès ${heure} l'heure${enSortieCourt}.` : prixLong;
+  // Rien à réserver en ligne pour ce vélo : la description ne le promet pas.
+  const enLigne = locationLibre || sortie ? " Réservation en ligne." : "";
   const metadonnees = metadonneesPage({
     titre: premierQuiTient(
       [`${libelle} à louer à Cotonou`, `${libelle} à louer`, velo.nom],
@@ -88,11 +96,11 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
     ),
     description: premierQuiTient(
       [
-        `${accroche}. ${prixLong} Réservation en ligne.`,
+        `${accroche}. ${prixLong}${enLigne}`,
         `${accroche}. ${prixLong}`,
         `${accroche}. ${prixCourt}`,
-        `${accroche}. À Cotonou dès ${heure} l'heure.`,
-        `${libelle}. ${prixLong} Réservation en ligne.`,
+        locationLibre ? `${accroche}. À Cotonou dès ${heure} l'heure.` : `${accroche}. À Cotonou.`,
+        `${libelle}. ${prixLong}${enLigne}`,
         `${libelle}. ${prixLong}`,
       ],
       DESCRIPTION_MAX,
@@ -322,12 +330,26 @@ export default async function PageVelo({ params }: { params: Params }) {
             <div className="mt-12 rounded-[var(--radius-carte)] bg-white p-6">
               <p className="text-[0.85rem] font-semibold">Bon à savoir</p>
               <p className="mt-3 text-[0.92rem] leading-relaxed text-gris-cadre">
-                Le prix dépend de la gamme du vélo et de la formule : forfait par personne pour
-                {sortie && sortie.nom !== "Road trip"
-                  ? ` ${sortie.nom} ${sortie.avantPrix.replace(/ à$/, "")}`
-                  : " le road trip encadré"}
-                , grille horaire pour la location libre. Formule et jour se choisissent sur la page
-                de la gamme.{horsGamme && ` ${horsGamme}`}
+                {locationLibre ? (
+                  <>
+                    Le prix dépend de la gamme du vélo et de la formule&nbsp;: forfait par personne pour
+                    {sortie && sortie.nom !== "Road trip"
+                      ? ` ${sortie.nom} ${sortie.avantPrix.replace(/ à$/, "")}`
+                      : " le road trip encadré"}
+                    , grille horaire pour la location libre. Formule et jour se choisissent sur la page
+                    de la gamme.
+                  </>
+                ) : sortie ? (
+                  // Fermée en ligne : plus de grille horaire à annoncer.
+                  <>
+                    Le prix dépend de la gamme du vélo&nbsp;: forfait par personne pour
+                    {sortie.nom !== "Road trip" ? ` ${sortie.nom} ${sortie.avantPrix.replace(/ à$/, "")}` : " le road trip encadré"}
+                    . Le jour se choisit sur la page de la gamme.
+                  </>
+                ) : (
+                  <>La location libre ne se réserve pas en ligne pour le moment&nbsp;: nos sorties en groupe, elles, vous attendent.</>
+                )}
+                {horsGamme && ` ${horsGamme}`}
               </p>
             </div>
           </div>

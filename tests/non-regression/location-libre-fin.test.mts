@@ -156,6 +156,18 @@ verifier(
   "Le road trip se fait en groupe de 10 personnes au moins, un vélo par personne. À moins de 10, choisissez la location libre.",
 );
 
+console.log("\n— Les textes du site, location libre fermée en ligne");
+const { etapesLocation, questionsFrequentes } = await charger("src/data/contenus.ts");
+const etape02 = (locationLibre: boolean) => (etapesLocation(locationLibre) as { numero: string; detail: string }[]).find((e) => e.numero === "02")!.detail;
+verifier("étape 02, ouverte : « ou location libre à l'heure »", etape02(true).includes("ou location libre à l'heure"), true);
+verifier("étape 02, fermée : plus de location libre", /location libre/i.test(etape02(false)), false);
+const reponseDelai = (cautionXof: number, locationLibre: boolean) =>
+  (questionsFrequentes(cautionXof, locationLibre) as { questions: { question: string; reponse: string }[] }[])
+    .flatMap((groupe) => groupe.questions)
+    .find((item) => item.question === "Combien de temps à l'avance faut-il réserver ?")!.reponse;
+verifier("FAQ, ouverte : « se réserve à toute heure, même la nuit »", reponseDelai(5000, true).includes("La location libre se réserve à toute heure, même la nuit."), true);
+verifier("FAQ, fermée : la phrase disparaît", reponseDelai(5000, false).includes("La location libre"), false);
+
 console.log("\n— Les horaires publics, tirés des réglages");
 verifier("week-end plus tôt : les deux horaires", horairesEnClair(DEFAUT), "Du lundi au vendredi 8 h - 22 h, samedi et dimanche dès 7 h");
 verifier(

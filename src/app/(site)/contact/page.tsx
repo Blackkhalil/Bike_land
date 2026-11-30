@@ -4,8 +4,9 @@ import { Accordeon } from "@/components/Accordeon";
 import { FormulaireContact } from "@/components/FormulaireContact";
 import { Section, TitreSection } from "@/components/ui";
 import { questionsFrequentes } from "@/data/contenus";
-import { horairesEnClair } from "@/data/offres";
+import { horairesEnClair, locationLibreEnLigne } from "@/data/offres";
 import { REGLAGES_PAR_DEFAUT } from "@/data/reglages";
+import { lireOuverture } from "@/lib/ouverture";
 import { lireReglages } from "@/lib/reglages";
 import { site } from "@/lib/site";
 import { DonneesStructurees } from "@/components/DonneesStructurees";
@@ -24,9 +25,10 @@ export const metadata: Metadata = metadonneesPage({
 export const revalidate = 300;
 
 export default async function PageContact() {
-  // La caution de la location libre réglée dans l'administration.
-  const reglages = await lireReglages().catch(() => REGLAGES_PAR_DEFAUT);
-  const faq = questionsFrequentes(reglages.locationLibre.cautionXof);
+  // La caution de la location libre réglée dans l'administration, et son
+  // interrupteur en ligne : fermée, la FAQ ne la propose plus.
+  const [reglages, ouverture] = await Promise.all([lireReglages().catch(() => REGLAGES_PAR_DEFAUT), lireOuverture()]);
+  const faq = questionsFrequentes(reglages.locationLibre.cautionXof, locationLibreEnLigne(ouverture));
   // Données structurées : permet l'affichage des questions dans les
   // résultats de recherche.
   const donneesStructurees = {

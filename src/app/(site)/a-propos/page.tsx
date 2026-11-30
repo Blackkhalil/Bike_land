@@ -4,8 +4,10 @@ import Image from "next/image";
 import { BoutonLien } from "@/components/Bouton";
 import { Section, TitreSection } from "@/components/ui";
 import { chiffresCles } from "@/data/contenus";
+import { horairesEnClair, locationLibreEnLigne } from "@/data/offres";
 import { REGLAGES_PAR_DEFAUT } from "@/data/reglages";
 import { depot } from "@/lib/db";
+import { lireOuverture } from "@/lib/ouverture";
 import { lireReglages } from "@/lib/reglages";
 import { site } from "@/lib/site";
 import { DonneesStructurees } from "@/components/DonneesStructurees";
@@ -20,8 +22,11 @@ export const metadata: Metadata = metadonneesPage({
   chemin: "/a-propos",
 });
 
-/** Les valeurs de l'atelier ; la première compte les vélos réellement au parc. */
-const valeursDuParc = (nombreDeVelos: number) => [
+/**
+ * Les valeurs de l'atelier ; la première compte les vélos réellement au parc,
+ * la troisième parle de la caution réglée (aucune quand elle vaut 0).
+ */
+const valeursDuParc = (nombreDeVelos: number, cautionXof: number) => [
   {
     titre: `${nombreDeVelos} vélos, bien suivis`,
     detail:
@@ -35,7 +40,10 @@ const valeursDuParc = (nombreDeVelos: number) => [
   {
     titre: "Le prix affiché est le prix payé",
     detail:
-      "Pas de frais de dossier, pas de supplément découvert au comptoir. Le road trip est au forfait, la location libre à l'heure. La caution de la location libre vous est rendue au retour du vélo, le road trip n'en demande aucune.",
+      "Pas de frais de dossier, pas de supplément découvert au comptoir. Le road trip est au forfait, la location libre à l'heure. " +
+      (cautionXof > 0
+        ? "La caution de la location libre vous est rendue au retour du vélo, le road trip n'en demande aucune."
+        : "Aucune caution à laisser, ni pour la location libre ni pour le road trip."),
   },
   {
     titre: "Le Bénin d'abord",
@@ -45,15 +53,19 @@ const valeursDuParc = (nombreDeVelos: number) => [
 ];
 
 export default async function PageAPropos() {
-  const [points, velos, reglages] = await Promise.all([
+  const [points, velos, reglages, ouverture] = await Promise.all([
     depot.listerPointsDeRetrait(),
     depot.listerVelos(),
     lireReglages().catch(() => REGLAGES_PAR_DEFAUT),
+    lireOuverture(),
   ]);
   // Le parc réel, et non un chiffre écrit une fois pour toutes ; le prix de
-  // la première heure en Classique, celui de la grille réglée.
-  const valeurs = valeursDuParc(velos.length);
-  const premiereHeure = reglages.locationLibre.grille.CLASSIQUE.find((palier) => palier.heures === 1)?.prixXof;
+  // la première heure en Classique, celui de la grille réglée, tant que la
+  // location libre se réserve en ligne (fermée : plus de prix à l'heure).
+  const valeurs = valeursDuParc(velos.length, reglages.locationLibre.cautionXof);
+  const premiereHeure = locationLibreEnLigne(ouverture)
+    ? reglages.locationLibre.grille.CLASSIQUE.find((palier) => palier.heures === 1)?.prixXof
+    : undefined;
   const chiffres: { valeur: string; unite: string; detail: string }[] = chiffresCles.flatMap(
     (chiffre): { valeur: string; unite: string; detail: string }[] =>
       chiffre.unite === "vélos"
@@ -158,8 +170,10 @@ export default async function PageAPropos() {
                 {point.nom}
               </h3>
               <p className="mt-4 text-[0.92rem] leading-relaxed text-gris-cadre">{point.adresse}</p>
+              {/* Les horaires du point de départ, tirés des réglages comme le
+                  pied de page : dès 7 h le samedi et le dimanche. */}
               <p className="mt-3 border-t border-noir-piste/12 pt-3 text-[0.85rem] text-gris-cadre">
-                {point.horaires}
+                {horairesEnClair(reglages.locationLibre)}
               </p>
             </div>
           ))}

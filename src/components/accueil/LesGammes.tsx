@@ -7,9 +7,10 @@ import {
   GAMME_LA_PLUS_PRISE,
   GAMMES,
   GRILLE_HORAIRE,
-  MESSAGE_LOCATION_LIBRE_FERMEE,
   prixEntreeLocation,
   sortieEncadreeDe,
+  SUITE_LOCATION_LIBRE_FERMEE,
+  TITRE_LOCATION_LIBRE_FERMEE,
   velosEnEtatDe,
   type GammeVelo,
 } from "@/data/offres";
@@ -49,6 +50,7 @@ export function LesGammes({
   offresGroupe = false,
   locationLibre = true,
   grille = GRILLE_HORAIRE,
+  cautionXof,
 }: {
   velos: Velo[];
   offresGroupe?: boolean;
@@ -60,6 +62,8 @@ export function LesGammes({
   locationLibre?: boolean;
   /** La grille réglée dans l'administration (Réglages des produits). */
   grille?: Record<GammeVelo, readonly { heures: number; prixXof: number }[]>;
+  /** La caution réglée de la location libre : aucune quand elle vaut 0. */
+  cautionXof: number;
 }) {
   // Les durées qu'au moins une gamme propose, dans l'ordre.
   const durees = DUREES_LOCATION_LIBRE.filter((heures) =>
@@ -78,15 +82,18 @@ export function LesGammes({
 
   return (
     <Section fond="craie" className="py-20 sm:py-28">
-      <TitreSection className="max-w-2xl">Trois gammes, trois tarifs</TitreSection>
+      {/* Fermée en ligne, la location libre n'affiche plus ses tarifs : le
+          titre et l'introduction parlent alors des machines. */}
+      <TitreSection className="max-w-2xl">{locationLibre ? "Trois gammes, trois tarifs" : "Trois gammes de vélos"}</TitreSection>
       <p className="mt-4 max-w-2xl text-[1rem] leading-relaxed text-gris-cadre">
-        Le prix dépend du vélo, pas de la durée seule. Plus la machine encaisse la piste, plus
-        elle coûte, et vous voyez exactement ce que vous payez en plus.
+        {locationLibre
+          ? "Le prix dépend du vélo, pas de la durée seule. Plus la machine encaisse la piste, plus elle coûte, et vous voyez exactement ce que vous payez en plus."
+          : "Ce qui change d'une gamme à l'autre, c'est la machine : plus elle encaisse la piste, plus la route des Pêches se roule en douceur."}
       </p>
       {!locationLibre && (
         <div className="mt-6 max-w-2xl rounded-[var(--radius-carte)] border border-noir-piste/15 bg-white px-5 py-4">
-          <p className="text-[0.95rem] font-semibold">Location libre fermée pour le moment</p>
-          <p className="mt-1 text-[0.9rem] leading-relaxed text-gris-cadre">{MESSAGE_LOCATION_LIBRE_FERMEE}</p>
+          <p className="text-[0.95rem] font-semibold">{TITRE_LOCATION_LIBRE_FERMEE}</p>
+          <p className="mt-1 text-[0.9rem] leading-relaxed text-gris-cadre">{SUITE_LOCATION_LIBRE_FERMEE}</p>
           <Link href="/produits" className="lien-souligne cible-elargie mt-2 inline-block text-[0.88rem] font-semibold text-orange-sourd">
             Voir nos sorties
           </Link>
@@ -195,6 +202,15 @@ export function LesGammes({
                   Réserver un vélo {gamme.nom}
                 </Link>
               )}
+              {/* Rien à réserver dans la gamme : la carte mène aux sorties. */}
+              {!locationLibre && !sortie && (
+                <Link
+                  href="/produits"
+                  className="mt-6 inline-flex justify-center rounded-[var(--radius-bouton)] border border-noir-piste/25 px-5 py-3 text-[0.88rem] font-semibold text-noir-piste transition-opacity hover:opacity-85"
+                >
+                  Voir nos sorties
+                </Link>
+              )}
             </article>
           );
         })}
@@ -234,7 +250,12 @@ export function LesGammes({
                           téléphone : répétée dans chaque case, elle faisait
                           déborder le tableau et cachait les 3 h et 4 h. */}
                       {prix === undefined ? (
-                        <span className="text-gris-cadre">–</span>
+                        <>
+                          <span aria-hidden="true" className="text-gris-cadre">
+                            -
+                          </span>
+                          <span className="sr-only">non proposé</span>
+                        </>
                       ) : (
                         <>
                           <span className="sm:hidden">{formatNombre(prix)}</span>
@@ -253,8 +274,9 @@ export function LesGammes({
       <p className="mt-5 text-[0.84rem] leading-relaxed text-gris-cadre">
         {/* Dit seulement quand la grille réglée le rend vrai pour chaque gamme. */}
         {forfaitLePlusAvantageux && `Le forfait de ${durees[durees.length - 1]} heures est le plus avantageux de chaque ligne. `}
-        La location libre demande une caution, rendue à la restitution du vélo ; le road trip
-        n&apos;en demande aucune, la sortie étant encadrée.
+        {cautionXof > 0
+          ? "La location libre demande une caution, rendue à la restitution du vélo ; le road trip n'en demande aucune, la sortie étant encadrée."
+          : "Aucune caution à laisser, ni pour la location libre ni pour le road trip."}
       </p>
       </>
       )}

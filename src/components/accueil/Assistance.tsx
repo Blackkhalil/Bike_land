@@ -6,8 +6,11 @@ import { site } from "@/lib/site";
  * Bloc de clôture : un grand titre centré, le numéro d'assistance et
  * les deux actions principales, la construction du pied de page de la
  * maquette, avec la roue en filigrane.
+ *
+ * `locationLibre` faux (fermée en ligne depuis le tableau de bord) : le
+ * premier bouton mène aux sorties, comme celui du Hero.
  */
-export function Assistance() {
+export function Assistance({ locationLibre = true }: { locationLibre?: boolean }) {
   return (
     <Section fond="noir" className="py-24 sm:py-32">
       <div className="mx-auto max-w-3xl text-center">
@@ -29,8 +32,8 @@ export function Assistance() {
         </a>
 
         <div className="mt-9 flex flex-wrap justify-center gap-3">
-          <BoutonLien href="/velos" variante="primaire" taille="lg">
-            Réserver un vélo
+          <BoutonLien href={locationLibre ? "/velos" : "/produits"} variante="primaire" taille="lg">
+            {locationLibre ? "Réserver un vélo" : "Voir nos sorties"}
           </BoutonLien>
           <BoutonLien href="/contact" variante="contour" taille="lg" className="text-craie">
             Écrire à l&apos;équipe

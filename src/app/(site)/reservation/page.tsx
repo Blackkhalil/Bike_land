@@ -14,10 +14,11 @@ import {
   DUREE_ROAD_TRIP_HEURES,
   GAMMES,
   locationLibreEnLigne,
-  MESSAGE_LOCATION_LIBRE_FERMEE,
   motifRoadTripGamme,
   roadTripPossible,
   sortieEncadreeDe,
+  SUITE_LOCATION_LIBRE_FERMEE,
+  TITRE_LOCATION_LIBRE_FERMEE,
 } from "@/data/offres";
 import { MESSAGES_WHATSAPP } from "@/data/produits";
 import type { CodeOffre } from "@/lib/types";
@@ -159,7 +160,9 @@ export default async function PageReservation({ searchParams }: { searchParams: 
   // mène au road trip en groupe, avec le chatbot (décision 1).
   const roadTripRemplace = enGroupe && offre === "road-trip" && !surCommande;
   const horsGamme =
-    !roadTripRemplace && offre === "road-trip" && creneauDuJour(debut) ? motifRoadTripGamme(gamme.code, debut) : null;
+    !roadTripRemplace && offre === "road-trip" && creneauDuJour(debut)
+      ? motifRoadTripGamme(gamme.code, debut, locationLibre)
+      : null;
   if (surCommande || horsGamme || roadTripRemplace) {
     disponible = false;
   } else if (offre === "road-trip") {
@@ -196,16 +199,17 @@ export default async function PageReservation({ searchParams }: { searchParams: 
   const apercu = veloDuLien ?? enEtat.find((velo) => velo.photo) ?? enEtat[0];
   const lienGamme = `/reserver/${gamme.code.toLowerCase()}`;
 
-  // La location libre en ligne fermée : un lien vers elle, ou un road trip
-  // que la gamme ne roule pas (le tunnel retomberait sur elle), mène à
-  // l'explication. Le road trip de la gamme, lui, reste au tunnel.
+  // La location libre en ligne fermée : un lien vers elle mène à
+  // l'explication. Un road trip que la gamme ne roule pas en ce moment (le
+  // tunnel retomberait sur la location libre) le dit, lui, sans parler de la
+  // location libre. Le road trip de la gamme reste au tunnel.
   const roadTripAuTunnel =
     offre === "road-trip" &&
     sortieEncadreeDe(gamme.code, personnesMax) !== null &&
     departs.creneaux.length + departs.complets.length > 0;
-  const locationLibreFermee =
-    !locationLibre &&
-    (offre === "location-libre" || (!surCommande && !horsGamme && !roadTripRemplace && !roadTripAuTunnel));
+  const locationLibreFermee = !locationLibre && offre !== "road-trip";
+  const roadTripIntrouvable =
+    !locationLibre && offre === "road-trip" && !surCommande && !horsGamme && !roadTripRemplace && !roadTripAuTunnel;
 
   const optionsDemandees = (
     Array.isArray(parametres.option) ? parametres.option : parametres.option ? [parametres.option] : []
@@ -217,11 +221,16 @@ export default async function PageReservation({ searchParams }: { searchParams: 
         Plus que quelques minutes
       </TitreSection>
 
-      {locationLibreFermee ? (
+      {locationLibreFermee || roadTripIntrouvable ? (
         <div className="mt-12 max-w-xl rounded-[var(--radius-bloc)] bg-white p-8">
-          <p className="titre-editorial text-[1.4rem]">Location libre fermée pour le moment</p>
+          <p className="titre-editorial text-[1.4rem]">
+            {roadTripIntrouvable ? `Pas de road trip en ${gamme.nom} pour le moment` : TITRE_LOCATION_LIBRE_FERMEE}
+          </p>
           <p className="mt-4 text-[0.95rem] leading-relaxed text-gris-cadre">
-            {MESSAGE_LOCATION_LIBRE_FERMEE} Aucun montant n&apos;a été prélevé.
+            {roadTripIntrouvable
+              ? `Aucun départ de road trip ne se réserve en ${gamme.nom} en ce moment. Nos autres sorties vous attendent.`
+              : SUITE_LOCATION_LIBRE_FERMEE}{" "}
+            Aucun montant n&apos;a été prélevé.
           </p>
           <div className="mt-6 flex flex-wrap gap-3">
             {enGroupe && (
@@ -266,12 +275,15 @@ export default async function PageReservation({ searchParams }: { searchParams: 
             <BoutonChatGroupe offre="gbashi-groupe" variante="sombre">
               Réserver Gbashi Bike
             </BoutonChatGroupe>
-            <Link
-              href={lienGamme}
-              className="inline-flex rounded-full border border-noir-piste/30 px-6 py-3 text-sm font-semibold text-noir-piste"
-            >
-              Réserver un vélo {gamme.nom}
-            </Link>
+            {/* La location libre fermée en ligne : la page de la gamme n'aurait rien à réserver. */}
+            {locationLibre && (
+              <Link
+                href={lienGamme}
+                className="inline-flex rounded-full border border-noir-piste/30 px-6 py-3 text-sm font-semibold text-noir-piste"
+              >
+                Réserver un vélo {gamme.nom}
+              </Link>
+            )}
           </div>
         </div>
       ) : roadTripRemplace ? (
@@ -286,12 +298,15 @@ export default async function PageReservation({ searchParams }: { searchParams: 
             <BoutonChatGroupe offre="road-trip-groupe" variante="sombre">
               Road trip en groupe
             </BoutonChatGroupe>
-            <Link
-              href={lienGamme}
-              className="inline-flex rounded-full border border-noir-piste/30 px-6 py-3 text-sm font-semibold text-noir-piste"
-            >
-              Louer un vélo {gamme.nom} à l&apos;heure
-            </Link>
+            {/* La location libre fermée en ligne : plus de vélo à l'heure à proposer. */}
+            {locationLibre && (
+              <Link
+                href={lienGamme}
+                className="inline-flex rounded-full border border-noir-piste/30 px-6 py-3 text-sm font-semibold text-noir-piste"
+              >
+                Louer un vélo {gamme.nom} à l&apos;heure
+              </Link>
+            )}
           </div>
         </div>
       ) : surCommande ? (
@@ -314,12 +329,14 @@ export default async function PageReservation({ searchParams }: { searchParams: 
             >
               Commander sur WhatsApp
             </a>
-            <Link
-              href={lienGamme}
-              className="inline-flex rounded-full border border-noir-piste/30 px-6 py-3 text-sm font-semibold text-noir-piste"
-            >
-              Réserver un vélo {gamme.nom}
-            </Link>
+            {locationLibre && (
+              <Link
+                href={lienGamme}
+                className="inline-flex rounded-full border border-noir-piste/30 px-6 py-3 text-sm font-semibold text-noir-piste"
+              >
+                Réserver un vélo {gamme.nom}
+              </Link>
+            )}
           </div>
         </div>
       ) : horsGamme ? (
@@ -343,11 +360,12 @@ export default async function PageReservation({ searchParams }: { searchParams: 
                 Road trip en {autre.nom}
               </Link>
             ))}
+            {/* Fermée en ligne, la location libre n'est plus une solution : les sorties le sont. */}
             <Link
-              href={`${lienGamme}?debut=${debut}`}
+              href={locationLibre ? `${lienGamme}?debut=${debut}` : "/produits"}
               className="inline-flex rounded-full border border-noir-piste/30 px-6 py-3 text-sm font-semibold text-noir-piste"
             >
-              Rester en {gamme.nom}
+              {locationLibre ? `Rester en ${gamme.nom}` : "Voir nos sorties"}
             </Link>
           </div>
         </div>

@@ -82,7 +82,7 @@ export async function generateMetadata(): Promise<Metadata> {
       `Padel bike à ${formatXof(padel.prixXof)} à Cotonou. ` +
       `Sur commande : Gbashi bike dès ${formatXof(PRIX_MINIMUM_GBASHI_BIKE_XOF)}.`;
   return metadonneesPage({
-    titre: "Road trip, Padel bike, Gbashi bike et location",
+    titre: location ? "Road trip, Padel bike, Gbashi bike et location" : "Road trip, Padel bike et Gbashi bike",
     description,
     chemin: "/produits",
   });

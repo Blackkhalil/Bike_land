@@ -48,8 +48,10 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const gamme = gammeDeLAdresse((await params).gamme);
   if (!gamme) return { title: "Gamme introuvable" };
-  // Le prix d'entrée de la grille réglée dans l'administration.
-  const reglages = await lireReglages().catch(() => REGLAGES_PAR_DEFAUT);
+  // Le prix d'entrée de la grille réglée dans l'administration, tant que la
+  // location libre se réserve en ligne : fermée, la description ne l'annonce plus.
+  const [reglages, ouverture] = await Promise.all([lireReglages().catch(() => REGLAGES_PAR_DEFAUT), lireOuverture()]);
+  const locationLibre = locationLibreEnLigne(ouverture);
   const heure = formatXof(prixEntreeLocation(gamme.code, reglages.locationLibre.grille));
   // Le road trip encadré du samedi, en groupe de dix au moins : pour une
   // gamme qui a ce prix et assez de vélos en état (le Premium). Sinon (le
@@ -62,14 +64,23 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
     ? `, ou en ${quoi} ${sortie.avantPrix} ${prixSortie} par personne`
     : `, de 1 à ${Math.max(...reglages.locationLibre.grille[gamme.code].map((palier) => palier.heures))} heures : ${machine}`;
   const enSortieCourt = sortie ? `, ${quoi} ${sortie.avantPrix} ${prixSortie} par personne` : "";
+  // Fermée en ligne : la sortie de la gamme s'il y en a une, sinon la machine.
+  const sansLocation = sortie
+    ? [
+        `Vélo ${gamme.nom} à Cotonou, en ${quoi} ${sortie.avantPrix} ${prixSortie} par personne. Réservez en ligne, payez en Mobile Money.`,
+        `Vélo ${gamme.nom} à Cotonou, en ${quoi} ${sortie.avantPrix} ${prixSortie} par personne.`,
+      ]
+    : [`Vélo ${gamme.nom} à Cotonou, sur la route des Pêches : ${machine}.`, `Vélo ${gamme.nom} à Cotonou, sur la route des Pêches.`];
   return metadonneesPage({
     titre: `Location de vélo ${gamme.nom} à Cotonou`,
     description: premierQuiTient(
-      [
-        `Vélo ${gamme.nom} à louer à Cotonou dès ${heure} l'heure${enSortie}. Réservez en ligne, payez en Mobile Money.`,
-        `Vélo ${gamme.nom} à louer à Cotonou dès ${heure} l'heure${enSortie}. Réservation en ligne.`,
-        `Vélo ${gamme.nom} à louer à Cotonou dès ${heure} l'heure${enSortieCourt}.`,
-      ],
+      locationLibre
+        ? [
+            `Vélo ${gamme.nom} à louer à Cotonou dès ${heure} l'heure${enSortie}. Réservez en ligne, payez en Mobile Money.`,
+            `Vélo ${gamme.nom} à louer à Cotonou dès ${heure} l'heure${enSortie}. Réservation en ligne.`,
+            `Vélo ${gamme.nom} à louer à Cotonou dès ${heure} l'heure${enSortieCourt}.`,
+          ]
+        : sansLocation,
       DESCRIPTION_MAX,
     ),
     chemin: `/reserver/${gamme.code.toLowerCase()}`,

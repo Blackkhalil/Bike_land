@@ -96,16 +96,17 @@ export default async function PageAccueil() {
         offresGroupe={Boolean(await offresGroupeEnVente(ouverture))}
         locationLibre={locationLibre}
         grille={grille}
+        cautionXof={reglages.locationLibre.cautionXof}
       />
       <ItinerairesApercu />
-      <CommentCaMarche />
+      <CommentCaMarche locationLibre={locationLibre} />
       <VeloEnVedette locationLibre={locationLibre} grille={grille} />
       <Avis />
       {/* Les photos, en bas : on laisse la page dire d'abord ce qu'on
           fait, avant de montrer l'ambiance. Le dossier public/carrousel
           les fournit, rien à tenir à jour ici. */}
       <CarrouselPhotos photos={photos} />
-      <Assistance />
+      <Assistance locationLibre={locationLibre} />
     </>
   );
 }

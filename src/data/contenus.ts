@@ -95,7 +95,12 @@ export function itineraireOctobreRose(): Itineraire | null {
 // pour donner sa forme à la page, pas pour être mis en ligne tels quels :
 // dès les premières sorties, remplacez-les par les retours réels de vos
 // clients, avec leur accord.
-export const etapesLocation = [
+/**
+ * Les étapes d'une réservation. `locationLibre` faux (fermée en ligne depuis
+ * le tableau de bord) : l'étape 02 ne la propose plus.
+ */
+export function etapesLocation(locationLibre = true) {
+  return [
   {
     numero: "01",
     titre: "Choisissez votre gamme",
@@ -106,7 +111,8 @@ export const etapesLocation = [
     numero: "02",
     titre: "Choisissez votre formule et votre jour",
     detail:
-      `Road trip encadré le samedi ou le dimanche matin (${gammesDuDepart("samedi-matin")}, en groupe de ${PERSONNES_MIN_ROAD_TRIP} personnes au moins) ou location libre à l'heure ; Padel bike se réserve sur sa propre page, Gbashi bike sur WhatsApp. ` +
+      `Road trip encadré le samedi ou le dimanche matin (${gammesDuDepart("samedi-matin")}, en groupe de ${PERSONNES_MIN_ROAD_TRIP} personnes au moins)` +
+      `${locationLibre ? " ou location libre à l'heure" : ""} ; Padel bike se réserve sur sa propre page, Gbashi bike sur WhatsApp. ` +
       "Le calendrier ne propose que les jours où il reste des vélos dans votre gamme. Pas de compte à créer, pas de mot de passe à retenir.",
   },
   {
@@ -127,13 +133,16 @@ export const etapesLocation = [
     detail:
       "Le coordinateur roule avec le groupe et récupère les vélos et les kits à l'arrivée. Rien à rapporter, et aucune caution en road trip.",
   },
-] as const;
+  ] as const;
+}
 
 /**
  * Les questions fréquentes. La caution de la location libre est celle
- * réglée dans l'administration : la page qui les affiche la passe.
+ * réglée dans l'administration : la page qui les affiche la passe, avec
+ * l'interrupteur de la location libre en ligne (fermée : la réponse sur le
+ * délai de réservation ne la propose plus).
  */
-export function questionsFrequentes(cautionXof: number = CAUTION_LOCATION_LIBRE_XOF) {
+export function questionsFrequentes(cautionXof: number = CAUTION_LOCATION_LIBRE_XOF, locationLibre = true) {
   return [
   {
     categorie: "Réservation",
@@ -156,7 +165,9 @@ export function questionsFrequentes(cautionXof: number = CAUTION_LOCATION_LIBRE_
       {
         question: "Combien de temps à l'avance faut-il réserver ?",
         reponse:
-          "Pour un road trip, la veille suffit souvent, à condition de réserver avant 22 h : le départ du samedi se ferme le vendredi à 22 h, celui du dimanche le samedi à 22 h, et le road trip ne se réserve plus en ligne entre 22 h et 8 h. La location libre se réserve à toute heure, même la nuit. Entre novembre et mars, comptez plutôt trois à quatre jours : le parc est volontairement restreint et les samedis partent vite.",
+          "Pour un road trip, la veille suffit souvent, à condition de réserver avant 22 h : le départ du samedi se ferme le vendredi à 22 h, celui du dimanche le samedi à 22 h, et le road trip ne se réserve plus en ligne entre 22 h et 8 h. " +
+          (locationLibre ? "La location libre se réserve à toute heure, même la nuit. " : "") +
+          "Entre novembre et mars, comptez plutôt trois à quatre jours : le parc est volontairement restreint et les samedis partent vite.",
       },
     ],
   },

@@ -9,10 +9,11 @@ import {
   GAMME_LA_PLUS_PRISE,
   GAMMES,
   locationLibreEnLigne,
-  MESSAGE_LOCATION_LIBRE_FERMEE,
   prixEntreeLocation,
   prixMinimumLocation,
   sortieEncadreeDe,
+  SUITE_LOCATION_LIBRE_FERMEE,
+  TITRE_LOCATION_LIBRE_FERMEE,
   velosEnEtatDe,
 } from "@/data/offres";
 import { REGLAGES_PAR_DEFAUT } from "@/data/reglages";
@@ -30,13 +31,16 @@ export async function generateMetadata(): Promise<Metadata> {
     lireReglages().catch(() => REGLAGES_PAR_DEFAUT),
     lireOuverture(),
   ]);
+  const locationLibre = locationLibreEnLigne(ouverture);
   return metadonneesPage({
-    titre: locationLibreEnLigne(ouverture)
+    titre: locationLibre
       ? `Vélos à louer à Cotonou dès ${formatXof(prixMinimumLocation(reglages.locationLibre.grille))} l'heure`
       : "Nos vélos à Cotonou, route des Pêches",
     description:
       "Trois gammes de vélos sur la route des Pêches à Cotonou : Classique, Premium et Prestige. " +
-      "Choisissez votre gamme et votre jour, réservez en ligne.",
+      (locationLibre
+        ? "Choisissez votre gamme et votre jour, réservez en ligne."
+        : "Chaque vélo est préparé et réglé à votre taille au départ."),
     chemin: "/velos",
   });
 }
@@ -90,14 +94,24 @@ export default async function PageCatalogue() {
           pour la route des Pêches
         </TitreSection>
         <p className="mt-6 max-w-xl text-[0.98rem] leading-relaxed text-craie/70">
-          Trois gammes, trois tarifs. Choisissez votre gamme, puis votre formule et votre jour&nbsp;:
-          nous vous attribuons un vélo libre de la gamme, réglé à votre taille au départ, et un
-          coordinateur vérifie freins et pression avant que vous partiez.
+          {locationLibre ? (
+            <>
+              Trois gammes, trois tarifs. Choisissez votre gamme, puis votre formule et votre jour&nbsp;:
+              nous vous attribuons un vélo libre de la gamme, réglé à votre taille au départ, et un
+              coordinateur vérifie freins et pression avant que vous partiez.
+            </>
+          ) : (
+            // Fermée en ligne : ni tarif à l'heure, ni formule à choisir ici.
+            <>
+              Trois gammes, chacune avec sa machine. Chaque vélo est réglé à votre taille au départ, et un
+              coordinateur vérifie freins et pression avant que vous partiez.
+            </>
+          )}
         </p>
         {!locationLibre && (
           <div className="mt-8 max-w-xl rounded-[var(--radius-carte)] border border-craie/15 bg-noir-releve p-5">
-            <p className="font-semibold">Location libre fermée pour le moment</p>
-            <p className="mt-2 text-[0.9rem] leading-relaxed text-craie/75">{MESSAGE_LOCATION_LIBRE_FERMEE}</p>
+            <p className="font-semibold">{TITRE_LOCATION_LIBRE_FERMEE}</p>
+            <p className="mt-2 text-[0.9rem] leading-relaxed text-craie/75">{SUITE_LOCATION_LIBRE_FERMEE}</p>
             <BoutonLien href="/produits" variante="primaire" className="mt-4">
               Voir nos sorties
             </BoutonLien>
@@ -190,7 +204,9 @@ export default async function PageCatalogue() {
                           </span>
                         </>
                       ) : (
-                        <span className="block text-[0.85rem] text-craie/60">Location libre fermée pour le moment</span>
+                        // Fermée en ligne, dit une seule fois en tête de page : la carte
+                        // décrit la machine.
+                        <span className="block text-[0.85rem] text-craie/60">{gamme.machine}</span>
                       )}
                     </span>
                     <span className="mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-craie/15 pt-4 text-[0.85rem]">
