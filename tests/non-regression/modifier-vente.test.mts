@@ -200,7 +200,7 @@ const decalee = await modifier(refLocation, { heureDebut: 15, dureeHeures: 3, to
 const lueLocation = await lire(refLocation);
 verifier("location libre : 14 h, 2 h → 15 h, 3 h, au prix de 3 h", [decalee.statut, lueLocation.heureDebut, lueLocation.heureFin, lueLocation.dureeHeures, lueLocation.totalXof], [200, 15, 18, 3, prix(3)]);
 verifier("location libre : le même vélo garde la sortie", lueLocation.lignes.map((l: Ligne) => l.veloId), [veloLibre!.id]);
-verifier("location libre : retour après 22 h refusé", (await modifier(refLocation, { heureDebut: 20, totalAttenduXof: prix(3), nouveauTotalXof: prix(3), modifiePar: "Zayed" })).donnees.champs?.heureDebut?.includes("22 h"), true);
+verifier("location libre : retour après 22 h refusé", (await modifier(refLocation, { heureDebut: 20, totalAttenduXof: prix(3), nouveauTotalXof: prix(3), modifiePar: "Zayed" })).donnees.champs?.heureDebut?.replace(/[  ]/g, " ").includes("22 h"), true);
 
 /* ----------------------------------------------- 4. Le client et le vendeur */
 

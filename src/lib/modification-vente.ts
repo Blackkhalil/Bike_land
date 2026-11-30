@@ -45,6 +45,7 @@ import {
 import { blocPadel, type ReglagesProduits } from "@/data/reglages";
 import { ajouterJours, estDateISOValide, type DateISO } from "@/lib/dates";
 import { ordreAttribution } from "@/lib/db/contrat";
+import { insecables } from "@/lib/offres-groupe/textes-chat";
 import { reductionPour } from "@/lib/parrainage";
 import { calculerDevis, DureeNonTarifeeError, TarifIntrouvableError } from "@/lib/tarification";
 import type { CodeOffre, EvenementJournal, Reservation, StatutReservation } from "@/lib/types";
@@ -303,10 +304,11 @@ export function calculerModification(
       if (!Number.isInteger(heureDebut) || heureDebut < OUVERTURE_COMPTOIR_HEURE || heureDebut > retour - 1) {
         champs.heureDebut = `Départ entre ${OUVERTURE_COMPTOIR_HEURE} h et ${retour - 1} h.`;
       } else if (heureFin > retour) {
-        champs.heureDebut =
+        champs.heureDebut = insecables(
           vente.offre === "location-libre"
             ? `Le vélo rentrerait après ${retour} h : partez plus tôt, ou louez moins longtemps.`
-            : `La sortie dure ${duree} h et rentrerait après ${retour} h : partez au plus tard à ${retour - duree} h.`;
+            : `La sortie dure ${duree} h et rentrerait après ${retour} h : partez au plus tard à ${retour - duree} h.`,
+        );
       }
     }
   } else if (vente.offre === "road-trip" && date !== vente.dateDebut) {
