@@ -85,14 +85,14 @@ export function FormulaireAvis({
   return (
     <div className="mt-8 rounded-[var(--radius-bloc)] border border-noir-piste/15 bg-white p-6 sm:p-7">
       <h2 className="titre-editorial text-[1.25rem]">
-        {noteExistante ? "Modifier votre avis" : "Comment s'est passée votre sortie avec nous ?"}
+        {noteExistante ? "Modifier votre avis" : "Comment s'est passée votre sortie avec nous\u00a0?"}
       </h2>
       <p className="mt-2 text-[0.9rem] leading-relaxed text-gris-cadre">
         {noteExistante
           ? dejaPublie
             ? "Votre avis est publié. Le modifier le repasse en relecture."
             : "Votre avis est en cours de relecture. Vous pouvez encore le modifier."
-          : "L'accueil, le vélo, le parcours, la restitution : dites ce que vous avez vécu. Seule la note est obligatoire."}
+          : "L'accueil, le vélo, le parcours, la restitution\u00a0: dites ce que vous avez vécu. Seule la note est obligatoire."}
       </p>
 
       {erreur && (

@@ -657,7 +657,7 @@ export function TunnelReservation({
           // et le bouton attend une autre heure.
           if (typeof donnees.places === "number") setLibresGamme({ cle: cleCreneau, nombre: donnees.places });
           setErreurGlobale(
-            `${donnees.erreur ?? `Plus aucun vélo ${nomGamme(gamme)} n'est libre sur ce créneau : choisissez une autre heure, un autre jour ou une autre gamme.`} Aucun montant n'a été prélevé.`,
+            `${donnees.erreur ?? `Plus aucun vélo ${nomGamme(gamme)} n'est libre sur ce créneau\u00a0: choisissez une autre heure, un autre jour ou une autre gamme.`} Aucun montant n'a été prélevé.`,
           );
         } else {
           setErreurGlobale(
@@ -957,7 +957,7 @@ export function TunnelReservation({
             {offre === "location-libre" && (
               <fieldset className="mt-7">
                 <legend className="text-[0.9rem] font-semibold">
-                  Combien de temps ?
+                  Combien de temps&nbsp;?
                 </legend>
                 <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
                   {grilleGamme.map((palier) => {
@@ -991,7 +991,7 @@ export function TunnelReservation({
             {offre === "location-libre" && (
               <fieldset className="mt-7">
                 <legend className="text-[0.9rem] font-semibold">
-                  À quelle heure ?
+                  À quelle heure&nbsp;?
                 </legend>
                 <p className="mt-1.5 text-[0.8rem] text-gris-cadre">
                   Ce jour-là, départs de {formatHeure(heuresDuJour.premierDepart)} à{" "}
@@ -1048,10 +1048,10 @@ export function TunnelReservation({
             {offre === "road-trip" && (
               <fieldset className="mt-7">
                 <legend className="text-[0.9rem] font-semibold">
-                  Quel départ ?
+                  Quel départ&nbsp;?
                 </legend>
                 <p className="mt-1.5 text-[0.8rem] text-gris-cadre">
-                  La sortie est encadrée : elle part en groupe, à heure fixe,
+                  La sortie est encadrée&nbsp;: elle part en groupe, à heure fixe,
                   avec un coordinateur qui ouvre la route.
                 </p>
                 {creneaux.length === 0 && (
@@ -1059,7 +1059,7 @@ export function TunnelReservation({
                   <p className="rounded-[var(--radius-carte)] border border-noir-piste/15 bg-white px-4 py-3 text-[0.85rem] leading-relaxed">
                     {complets.length > 0
                       ? `Les prochains départs de ${sortie?.nomDansLaPhrase ?? "road trip"} sont sold out. `
-                      : `Aucun départ de ${sortie?.nomDansLaPhrase ?? "road trip"} n'est ouvert à la réservation en ce moment : les prochaines sorties sont complètes. `}
+                      : `Aucun départ de ${sortie?.nomDansLaPhrase ?? "road trip"} n'est ouvert à la réservation en ce moment\u00a0: les prochaines sorties sont complètes. `}
                     {locationLibreProposee ? "La location libre reste possible, ou appelez-nous au " : "Appelez-nous au "}
                     <span className="whitespace-nowrap">{site.telephone}</span>.
                   </p>
@@ -1125,7 +1125,7 @@ export function TunnelReservation({
               // croire à une panne.
               <p className="mt-7 rounded-[var(--radius-carte)] border border-noir-piste/15 bg-white px-4 py-3 text-[0.86rem] leading-relaxed">
                 <span className="font-semibold">Une personne.</span> La gamme {nomGamme(gamme)} ne
-                compte qu&apos;un vélo : il se réserve pour une seule personne. Pour venir à
+                compte qu&apos;un vélo&nbsp;: il se réserve pour une seule personne. Pour venir à
                 plusieurs, choisissez la gamme{" "}
                 {/* Celles qui roulent ce départ : le samedi, le Premium seul. */}
                 {GAMMES.filter((autre) => autre.code !== gamme && roadTripPossible(autre.code, dateDebut))
@@ -1148,7 +1148,7 @@ export function TunnelReservation({
             {velosMax > 1 && !groupeImpossible && (
               <fieldset className="mt-7">
                 <legend className="text-[0.9rem] font-semibold">
-                  {offre === "road-trip" ? "Combien de personnes ?" : "Combien de vélos ?"}
+                  {offre === "road-trip" ? "Combien de personnes\u00a0?" : "Combien de vélos\u00a0?"}
                 </legend>
                 <p className="mt-1.5 text-[0.8rem] text-gris-cadre">
                   {offre === "road-trip"
@@ -1339,7 +1339,7 @@ export function TunnelReservation({
 
             <label className="mt-6 block">
               <span className="etiquette opacity-75">
-                Un mot pour nous ? (facultatif)
+                Un mot pour nous&nbsp;? (facultatif)
               </span>
               <textarea
                 value={message}
@@ -1388,7 +1388,7 @@ export function TunnelReservation({
             <p className="mt-3 max-w-lg text-[0.92rem] leading-relaxed text-gris-cadre">
               Une demande de paiement partira sur votre téléphone, que vous validerez avec votre
               code Mobile Money. Aucune coordonnée de paiement ne transite ni n&apos;est conservée
-              par Bike Land : nous ne connaissons que votre numéro.
+              par Bike Land&nbsp;: nous ne connaissons que votre numéro.
             </p>
 
             {/* La demande est partie : on attend que le client valide sur
@@ -1691,7 +1691,7 @@ export function TunnelReservation({
               </p>
             ) : (
               <p className="mt-3 text-[0.78rem] leading-relaxed text-vert-lagune">
-                Aucune caution : la sortie est encadrée par un coordinateur, qui
+                Aucune caution&nbsp;: la sortie est encadrée par un coordinateur, qui
                 récupère le vélo et le kit à l&apos;arrivée.
               </p>
             )}

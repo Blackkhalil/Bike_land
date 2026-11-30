@@ -149,7 +149,7 @@ export function PaiementEnAttente({
       ) : (
         <p className="mt-2 text-[0.92rem] leading-relaxed">
           {places ? "Vos places sont retenues" : "Votre vélo est retenu"}, mais le règlement de{" "}
-          {formatXof(montantXof)} n&apos;est pas encore passé. Relancez la demande ici : elle
+          {formatXof(montantXof)} n&apos;est pas encore passé. Relancez la demande ici&nbsp;: elle
           repartira sur le numéro indiqué.
         </p>
       )}

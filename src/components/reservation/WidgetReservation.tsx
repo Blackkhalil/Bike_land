@@ -202,7 +202,7 @@ export function WidgetReservation({
         <>
           {/* ----------------------------------------- Choix de formule */}
           <fieldset>
-            <legend className="text-[0.95rem] font-semibold">Comment voulez-vous rouler ?</legend>
+            <legend className="text-[0.95rem] font-semibold">Comment voulez-vous rouler&nbsp;?</legend>
             {/* Une seule formule (le road trip passé en groupe, ou la location
                 libre fermée) : sa carte prend toute la largeur, sans moitié vide. */}
             <div className={`mt-3 grid gap-2 ${sortie && locationLibre ? "sm:grid-cols-2" : ""}`}>
@@ -268,7 +268,7 @@ export function WidgetReservation({
           {/* ------------------------------- Road trip : créneaux fixes */}
           {offre === "road-trip" ? (
             <fieldset className="mt-6">
-              <legend className="text-[0.95rem] font-semibold">Quel départ ?</legend>
+              <legend className="text-[0.95rem] font-semibold">Quel départ&nbsp;?</legend>
               <p className="mt-1.5 text-[0.78rem] leading-relaxed text-gris-cadre">
                 La sortie part en groupe, avec un coordinateur qui ouvre la route.
               </p>
@@ -277,7 +277,7 @@ export function WidgetReservation({
                   <p className="rounded-[var(--radius-carte)] border border-noir-piste/15 bg-white px-4 py-3 text-[0.85rem] leading-relaxed">
                     {complets.length > 0
                       ? `Les prochains départs de ${sortie?.nomDansLaPhrase ?? "road trip"} sont sold out. `
-                      : `Aucun départ de ${sortie?.nomDansLaPhrase ?? "road trip"} n'est ouvert à la réservation en ce moment : les prochaines sorties sont complètes. `}
+                      : `Aucun départ de ${sortie?.nomDansLaPhrase ?? "road trip"} n'est ouvert à la réservation en ce moment\u00a0: les prochaines sorties sont complètes. `}
                     {locationLibre ? "La location libre reste possible, ou appelez-nous au " : "Appelez-nous au "}
                     <span className="whitespace-nowrap">{site.telephone}</span>.
                   </p>
@@ -316,7 +316,7 @@ export function WidgetReservation({
             </fieldset>
           ) : (
             <div className="mt-6">
-              <p className="text-[0.95rem] font-semibold">Quel jour voulez-vous rouler ?</p>
+              <p className="text-[0.95rem] font-semibold">Quel jour voulez-vous rouler&nbsp;?</p>
               <div className="mt-4">
                 <Calendrier
                   joursPleins={joursPleins}

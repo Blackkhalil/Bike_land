@@ -430,7 +430,7 @@ export function ReponsesDeLEtape({ etat, faits, maintenant, actions }: Propriete
           </button>
           {reduction.etat === "en_attente" && (
             <button type="button" className={PUCE} onClick={() => envoyer({ type: "verifier-preuve" })}>
-              Est-ce que c&apos;est validé ?
+              Est-ce que c&apos;est validé&nbsp;?
             </button>
           )}
           <button type="button" className={PUCE} onClick={() => envoyer({ type: "renvoyer-preuve" })}>

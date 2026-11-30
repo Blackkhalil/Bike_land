@@ -67,7 +67,7 @@ export function NoteHoraires({
         role="status"
         className={`rounded-[var(--radius-carte)] border-l-4 border-orange-signal bg-orange-signal/10 px-4 py-3 ${className}`}
       >
-        <p className="text-[0.9rem] font-semibold">Road trip : réservations fermées pour la nuit</p>
+        <p className="text-[0.9rem] font-semibold">Road trip&nbsp;: réservations fermées pour la nuit</p>
         <p className="mt-1 text-[0.84rem] leading-relaxed">
           Le road trip ne se réserve plus en ligne après {FERMETURE_RESERVATIONS_HEURE} h. Revenez{" "}
           {reouvertureReservations()}, ou appelez-nous au{" "}

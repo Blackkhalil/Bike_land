@@ -212,14 +212,14 @@ export default async function PageReserverGamme({ params }: { params: Params }) 
               <p className="mt-2 text-[0.88rem] leading-relaxed text-craie/70">
                 {nombre > 1
                   ? `Nous vous attribuons des vélos ${gamme.nom} libres sur votre créneau, un par personne, parmi les ${nombre} de la gamme.`
-                  : `La gamme ${gamme.nom} compte un seul vélo : il vous est réservé s'il est libre sur votre créneau.`}{" "}
+                  : `La gamme ${gamme.nom} compte un seul vélo\u00a0: il vous est réservé s'il est libre sur votre créneau.`}{" "}
                 Il est réglé à votre taille au départ, et un coordinateur vérifie freins et pression
                 avant que vous partiez.
               </p>
             </div>
 
             <p className="mt-8 text-[0.88rem] text-craie/70">
-              Une autre gamme ?{" "}
+              Une autre gamme&nbsp;?{" "}
               {autres.map((autre, index) => (
                 <span key={autre.code}>
                   {index > 0 && " ou "}
@@ -266,7 +266,7 @@ export default async function PageReserverGamme({ params }: { params: Params }) 
           <p className="mt-4 max-w-2xl text-[0.95rem] leading-relaxed text-gris-cadre">
             {nombre > 1
               ? "Vous roulerez sur l'un d'eux, selon ceux qui sont libres sur votre créneau."
-              : "Exemplaire unique : c'est lui que vous roulerez."}
+              : "Exemplaire unique\u00a0: c'est lui que vous roulerez."}
           </p>
           <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {deLaGamme.map((velo) => (

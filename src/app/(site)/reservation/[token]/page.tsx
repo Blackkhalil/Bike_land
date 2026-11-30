@@ -124,7 +124,7 @@ export default async function PageSuiviReservation({
           </p>
           <p className="mt-2 text-[0.92rem] leading-relaxed text-vert-lagune">
             Un email de confirmation et votre facture {facture} viennent de partir vers{" "}
-            {reservation.client.email}. Gardez ce lien : il vous donne accès à votre réservation
+            {reservation.client.email}. Gardez ce lien&nbsp;: il vous donne accès à votre réservation
             à tout moment, sans mot de passe.
           </p>
         </div>
@@ -158,7 +158,7 @@ export default async function PageSuiviReservation({
         <div className="mb-10 rounded-[var(--radius-carte)] border-l-4 border-orange-signal bg-orange-signal/10 px-6 py-5">
           <p className="font-display text-[1.1rem] font-bold uppercase">Délai de paiement dépassé</p>
           <p className="mt-2 text-[0.92rem] leading-relaxed">
-            Cette réservation n&apos;a pas été réglée dans les {EXPIRATION_PANIER_MINUTES} minutes :
+            Cette réservation n&apos;a pas été réglée dans les {EXPIRATION_PANIER_MINUTES} minutes&nbsp;:
             {reservation.offre === "padel-bike"
               ? " les places sont reparties à la réservation. Réservez de nouveau sur la page Padel bike, ou "
               : reservation.offre === "octobre-rose"
@@ -293,7 +293,7 @@ export default async function PageSuiviReservation({
               <p className="mt-2 text-[0.85rem] text-gris-cadre">
                 {sortie
                   ? "Au point de départ, où les vélos sont rendus."
-                  : "Merci d'être à l'heure : le vélo peut être attendu juste après."}
+                  : "Merci d'être à l'heure\u00a0: le vélo peut être attendu juste après."}
               </p>
             </div>
           </div>

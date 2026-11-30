@@ -206,14 +206,14 @@ export function ReservationPadelBike({
           pastille: "Bientôt",
           titre: `Réservations en ligne dès le ${jourOuverturePadel(reglages)}`,
           texte:
-            `Padel bike ouvre officiellement le ${jourOuverturePadel(reglages)} : la réservation en ligne ` +
+            `Padel bike ouvre officiellement le ${jourOuverturePadel(reglages)}\u00a0: la réservation en ligne ` +
             "s'ouvrira ici ce jour-là. D'ici là, écrivez-nous sur WhatsApp pour réserver votre sortie.",
         }
       : !ouvertEnLigne
         ? {
             pastille: "Complet pour le moment",
             titre: "La réservation en ligne est fermée pour le moment",
-            texte: "Écrivez-nous sur WhatsApp : nous trouvons un créneau avec vous.",
+            texte: "Écrivez-nous sur WhatsApp\u00a0: nous trouvons un créneau avec vous.",
           }
         : jours.length === 0
           ? {
@@ -222,7 +222,7 @@ export function ReservationPadelBike({
               pastille: "Bientôt",
               titre: "Les prochaines dates arrivent bientôt",
               texte:
-                "Aucun départ de Padel bike n'est ouvert à la réservation pour le moment. Écrivez-nous sur WhatsApp : nous vous disons quand part le prochain.",
+                "Aucun départ de Padel bike n'est ouvert à la réservation pour le moment. Écrivez-nous sur WhatsApp\u00a0: nous vous disons quand part le prochain.",
             }
           : null;
 
@@ -388,8 +388,9 @@ export function ReservationPadelBike({
               {joursAffiches.map((jour) => {
                 const actif = date === jour;
                 const ferme = joursFermes.includes(jour);
-                // Un jour fermé se lit à son fond et à sa bordure en pointillés,
-                // sans transparence : « Complet » reste lisible en plein soleil.
+                // Un jour fermé se lit à son fond et à sa bordure en pointillés.
+                // Son texte est en encre noire, comme un départ « Sold out » : sur
+                // ce fond, le gris et l'orange restent sous le contraste AA (4,5:1).
                 return (
                   <label
                     key={jour}
@@ -410,10 +411,10 @@ export function ReservationPadelBike({
                       onChange={() => setChoix(jour)}
                       className="sr-only"
                     />
-                    <span className={`first-letter:uppercase ${ferme ? "text-gris-cadre" : ""}`}>
+                    <span className={`first-letter:uppercase ${ferme ? "text-noir-piste/70" : ""}`}>
                       {formatteurPastille.format(new Date(`${jour}T12:00:00Z`))}
                     </span>
-                    {ferme && <span className="block text-xs font-semibold text-orange-sourd">Complet</span>}
+                    {ferme && <span className="block text-xs font-semibold text-noir-piste">Complet</span>}
                   </label>
                 );
               })}
@@ -466,9 +467,9 @@ export function ReservationPadelBike({
             </div>
             <p className={`mt-1.5 text-[0.8rem] ${complet ? "text-orange-sourd" : "text-gris-cadre"}`}>
               {complet
-                ? `Pas assez de vélos libres ce jour-là pour ${reglages.personnesMin} personnes : choisissez un autre jour.`
+                ? `Pas assez de vélos libres ce jour-là pour ${reglages.personnesMin} personnes\u00a0: choisissez un autre jour.`
                 : libresCeJour !== null
-                  ? `De ${reglages.personnesMin} à ${plafond} personnes : ${libresCeJour} vélo${libresCeJour > 1 ? "s" : ""} libre${libresCeJour > 1 ? "s" : ""} ce jour-là, un par personne.`
+                  ? `De ${reglages.personnesMin} à ${plafond} personnes\u00a0: ${libresCeJour} vélo${libresCeJour > 1 ? "s" : ""} libre${libresCeJour > 1 ? "s" : ""} ce jour-là, un par personne.`
                   : `De ${reglages.personnesMin} à ${reglages.personnesMax} personnes, un vélo par personne, d'un seul paiement.`}
             </p>
             {erreurs.nombrePersonnes && (
@@ -603,7 +604,7 @@ export function ReservationPadelBike({
               {!date
                 ? "Choisissez votre jour pour payer."
                 : complet
-                  ? "Ce jour est complet : choisissez un autre jour."
+                  ? "Ce jour est complet\u00a0: choisissez un autre jour."
                   : !coordonneesValides
                     ? "Prénom, nom, email et numéro Mobile Money sont nécessaires pour payer."
                     : "Acceptez les conditions générales pour payer."}

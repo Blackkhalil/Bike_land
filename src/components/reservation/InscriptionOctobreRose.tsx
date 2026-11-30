@@ -201,14 +201,14 @@ export function InscriptionOctobreRose({
         ? {
             pastille: "Merci",
             titre: "La sortie a eu lieu",
-            texte: "Merci à toutes celles et à tous ceux qui ont roulé en rose avec nous. Rendez-vous l'an prochain !",
+            texte: "Merci à toutes celles et à tous ceux qui ont roulé en rose avec nous. Rendez-vous l'an prochain\u00a0!",
             whatsapp: false,
           }
         : ouvertsALHeure.length === 0
           ? {
               pastille: "Inscriptions closes",
               titre: "Les inscriptions en ligne sont closes",
-              texte: "Il reste peut-être un vélo : écrivez-nous sur WhatsApp avant le rassemblement.",
+              texte: "Il reste peut-être un vélo\u00a0: écrivez-nous sur WhatsApp avant le rassemblement.",
               whatsapp: true,
             }
           : ouvertsALHeure.some((etat) => etat.motif === "Complet pour le moment")
@@ -221,7 +221,7 @@ export function InscriptionOctobreRose({
             : {
                 pastille: "Sold out",
                 titre: "Toutes les places sont prises",
-                texte: "Écrivez-nous sur WhatsApp : si une place se libère, nous vous la gardons.",
+                texte: "Écrivez-nous sur WhatsApp\u00a0: si une place se libère, nous vous la gardons.",
                 whatsapp: true,
               };
 
@@ -396,7 +396,8 @@ export function InscriptionOctobreRose({
                 const actif = jourChoisi?.date === etat.date;
                 const possible = etat.motif === null;
                 // Un jour impossible se lit à son fond et à sa bordure en
-                // pointillés, sans transparence : sa raison reste lisible.
+                // pointillés. Son texte est en encre noire : sur ce fond, le gris
+                // et l'orange restent sous le contraste AA (4,5:1).
                 return (
                   <label
                     key={etat.date}
@@ -418,12 +419,12 @@ export function InscriptionOctobreRose({
                       onChange={() => setChoix(etat.date)}
                       className="sr-only"
                     />
-                    <span className={`block font-semibold ${possible ? "" : "text-gris-cadre"}`}>{jourDeLaSortie(etat.sortie)}</span>
+                    <span className={`block font-semibold ${possible ? "" : "text-noir-piste/70"}`}>{jourDeLaSortie(etat.sortie)}</span>
                     <span className="mt-0.5 block text-[0.85rem]">
                       {horaireDeLaSortie(etat.sortie)}, rassemblement à {formatHoraire(etat.sortie.rassemblement)}
                     </span>
                     <span
-                      className={`mt-1.5 block text-[0.8rem] font-semibold ${possible ? "text-noir-piste/75" : "text-orange-sourd"}`}
+                      className={`mt-1.5 block text-[0.8rem] font-semibold ${possible ? "text-noir-piste/75" : "text-noir-piste"}`}
                       lang={etat.motif === "Sold out" ? "en" : undefined}
                     >
                       {etat.motif ?? placesRestantes(etat.places)}
