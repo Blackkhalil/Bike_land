@@ -4,7 +4,12 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
 import { ChampPrenom, usePrenomRetenu } from "@/components/admin/ChampPrenom";
-import { BARRE_COLLANTE, useAvertirSiNonEnregistre, useMontrerLeMessage } from "@/components/admin/ReglagesProduits";
+import {
+  BarreEnregistrement,
+  FOCUS_AU_DESSUS_DE_LA_BARRE,
+  useAvertirSiNonEnregistre,
+  useMontrerLeMessage,
+} from "@/components/admin/ReglagesProduits";
 import {
   heureEnClair,
   lireChemin,
@@ -125,7 +130,7 @@ export function ReglagesOffresGroupe({
 
   const modifie = JSON.stringify(valeurs) !== JSON.stringify(reference);
   useAvertirSiNonEnregistre(modifie);
-  const zoneMessage = useMontrerLeMessage(erreur ?? succes);
+  const zoneMessage = useMontrerLeMessage(erreur);
   // Illisibles en base : il faut enregistrer, même sans rien changer, pour
   // que la vente reprenne.
   const aEnregistrer = modifie || source === "illisible";
@@ -266,7 +271,7 @@ export function ReglagesOffresGroupe({
       >
         {/* Rien ne se modifie pendant l'enregistrement : la réponse du serveur
             remplace le formulaire, un changement fait entre-temps serait perdu. */}
-        <fieldset disabled={envoi} className="m-0 min-w-0 border-0 p-0">
+        <fieldset disabled={envoi} className={`m-0 min-w-0 border-0 p-0 ${FOCUS_AU_DESSUS_DE_LA_BARRE}`}>
           <div className="grid gap-5">
             {RUBRIQUES_REGLAGES_OFFRES.map((rubrique) => (
               <fieldset
@@ -295,7 +300,7 @@ export function ReglagesOffresGroupe({
             <ChampPrenom id="reglages-offres-prenom" valeur={prenom} onChange={setPrenom} erreur={erreurs.prenom} />
           </div>
 
-          <div ref={zoneMessage} className="scroll-mb-24">
+          <div ref={zoneMessage} className="scroll-mb-28">
           {erreur && (
             <div
               role="alert"
@@ -320,26 +325,20 @@ export function ReglagesOffresGroupe({
             </div>
           )}
           {succes && !modifie && (
-            <p role="status" className="mt-4 rounded-[var(--radius-carte)] bg-vert-lagune/12 px-4 py-3 text-[0.86rem] text-vert-lagune">
+            <p className="mt-4 rounded-[var(--radius-carte)] bg-vert-lagune/12 px-4 py-3 text-[0.86rem] text-vert-lagune">
               {succes}
             </p>
           )}
           </div>
 
-          {/* Collée en bas de l'écran tant que des changements attendent :
-              sur téléphone, le bouton était à huit écrans de la première case. */}
-          <div className={`mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 ${modifie ? BARRE_COLLANTE : ""}`}>
-            <button
-              type="submit"
-              disabled={!aEnregistrer || envoi || enCours}
-              className="min-h-11 rounded-[var(--radius-bouton)] bg-noir-piste px-5 py-2.5 text-[0.85rem] font-semibold text-craie transition-opacity hover:opacity-85 disabled:opacity-40"
-            >
-              {envoi ? "Enregistrement…" : "Enregistrer les réglages"}
-            </button>
-            {modifie && (
-              <p className="min-w-0 flex-1 text-[0.78rem] font-semibold text-orange-sourd">Modifications non enregistrées</p>
-            )}
-          </div>
+          <BarreEnregistrement
+            libelle="Enregistrer les réglages"
+            modifie={modifie}
+            aEnregistrer={aEnregistrer}
+            succes={succes !== null}
+            envoi={envoi}
+            enCours={enCours}
+          />
           <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-5">
             {modifie && (
               <button

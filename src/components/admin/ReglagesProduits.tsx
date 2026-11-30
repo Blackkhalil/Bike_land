@@ -46,11 +46,12 @@ export function useAvertirSiNonEnregistre(modifie: boolean) {
 }
 
 /**
- * Le message d'un enregistrement (réussi ou refusé) est amené à l'écran :
- * avec la barre collante, on enregistre parfois loin de lui. Sa marge du
- * bas le garde au-dessus de la barre.
+ * Le message d'un enregistrement refusé est amené à l'écran : avec la barre
+ * collante, on enregistre parfois loin de lui. Sa marge du bas le garde
+ * au-dessus de la barre. Une réussite se lit dans la barre, sans déplacer
+ * la page.
  */
-export function useMontrerLeMessage(message: unknown) {
+export function useMontrerLeMessage(message: string | null) {
   const zone = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (message) zone.current?.scrollIntoView({ block: "nearest" });
@@ -58,9 +59,67 @@ export function useMontrerLeMessage(message: unknown) {
   return zone;
 }
 
-/** La barre d'enregistrement, collée en bas de l'écran tant que des changements attendent. */
-export const BARRE_COLLANTE =
+/**
+ * À poser sur le formulaire : ce qui reçoit le focus avec la touche Tab
+ * s'arrête au-dessus de la barre collante. Sans cette marge, le navigateur
+ * croyait visible une case cachée derrière elle, et on y tapait sans la voir.
+ */
+export const FOCUS_AU_DESSUS_DE_LA_BARRE = "[&_:is(a,button,input,select)]:scroll-mb-28";
+
+/** La barre d'enregistrement collée en bas de l'écran : 96 px de haut au plus. */
+const BARRE_COLLANTE =
   "sticky bottom-0 z-10 -mx-4 border-t border-noir-piste/10 bg-white px-4 py-3 sm:-mx-6 sm:px-6";
+
+/** À côté du bouton ; en dessous sous 400 px, où le bouton prend presque toute la largeur. */
+const ETAT_DE_LA_BARRE = "basis-full text-[0.78rem] font-semibold min-[400px]:flex-1";
+
+/**
+ * Le bouton d'enregistrement d'un formulaire de réglages, et où en sont ses
+ * changements. La barre reste collée en bas de l'écran tant qu'il faut
+ * enregistrer (sur téléphone, le bouton était à plusieurs écrans des
+ * cases), puis pour dire que c'est enregistré, là où l'on se trouve.
+ */
+export function BarreEnregistrement({
+  libelle = "Enregistrer",
+  modifie,
+  aEnregistrer = modifie,
+  succes,
+  envoi,
+  enCours,
+}: {
+  libelle?: string;
+  /** Des changements attendent. */
+  modifie: boolean;
+  /** Il faut enregistrer, même sans changement : les réglages ne se lisent plus en base. */
+  aEnregistrer?: boolean;
+  succes: boolean;
+  envoi: boolean;
+  /** La page se relit, juste après un enregistrement. */
+  enCours: boolean;
+}) {
+  return (
+    <div
+      className={`mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 ${aEnregistrer || succes ? BARRE_COLLANTE : ""}`}
+    >
+      <button
+        type="submit"
+        disabled={!aEnregistrer || envoi || enCours}
+        className="min-h-11 rounded-[var(--radius-bouton)] bg-noir-piste px-5 py-2.5 text-[0.85rem] font-semibold text-craie transition-opacity hover:opacity-85 disabled:opacity-40"
+      >
+        {envoi ? "Enregistrement…" : libelle}
+      </button>
+      {modifie ? (
+        <p className={`${ETAT_DE_LA_BARRE} text-orange-sourd`}>Modifications non enregistrées</p>
+      ) : succes ? (
+        <p role="status" className={`${ETAT_DE_LA_BARRE} text-vert-lagune`}>
+          Enregistré
+        </p>
+      ) : aEnregistrer ? (
+        <p className={`${ETAT_DE_LA_BARRE} text-orange-sourd`}>Réglages à vérifier et à enregistrer</p>
+      ) : null}
+    </div>
+  );
+}
 
 /**
  * Les réglages des produits, produit par produit : un formulaire par
@@ -167,7 +226,7 @@ function CarteLocationLibre({
 
   const modifie = JSON.stringify(valeurs) !== JSON.stringify(reference);
   useAvertirSiNonEnregistre(modifie);
-  const zoneMessage = useMontrerLeMessage(erreur ?? succes);
+  const zoneMessage = useMontrerLeMessage(erreur);
   const changer = (champ: Exclude<keyof FormulaireLocation, "grille">, valeur: string) => {
     setValeurs((avant) => ({ ...avant, [champ]: valeur }));
     setSucces(false);
@@ -336,7 +395,7 @@ function CarteLocationLibre({
           if (modifie && !envoi) void enregistrer();
         }}
       >
-        <fieldset disabled={envoi} className="m-0 min-w-0 border-0 p-0">
+        <fieldset disabled={envoi} className={`m-0 min-w-0 border-0 p-0 ${FOCUS_AU_DESSUS_DE_LA_BARRE}`}>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <Champ
               id="libre-premier-semaine"
@@ -455,7 +514,7 @@ function CarteLocationLibre({
             )}
           </p>
 
-          <div ref={zoneMessage} className="scroll-mb-24">
+          <div ref={zoneMessage} className="scroll-mb-28">
           {erreur && (
             <p
               role="alert"
@@ -466,26 +525,13 @@ function CarteLocationLibre({
             </p>
           )}
           {succes && !modifie && (
-            <p role="status" className="mt-4 rounded-[var(--radius-carte)] bg-vert-lagune/12 px-4 py-3 text-[0.86rem] text-vert-lagune">
+            <p className="mt-4 rounded-[var(--radius-carte)] bg-vert-lagune/12 px-4 py-3 text-[0.86rem] text-vert-lagune">
               Enregistré&nbsp;: le site et le comptoir appliquent maintenant ces réglages.
             </p>
           )}
           </div>
 
-          {/* Collée en bas de l'écran tant que des changements attendent :
-              sur téléphone, le bouton était à plusieurs écrans des cases. */}
-          <div className={`mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 ${modifie ? BARRE_COLLANTE : ""}`}>
-            <button
-              type="submit"
-              disabled={!modifie || envoi || enCours}
-              className="min-h-11 rounded-[var(--radius-bouton)] bg-noir-piste px-5 py-2.5 text-[0.85rem] font-semibold text-craie transition-opacity hover:opacity-85 disabled:opacity-40"
-            >
-              {envoi ? "Enregistrement…" : "Enregistrer"}
-            </button>
-            {modifie && (
-              <p className="min-w-0 flex-1 text-[0.78rem] font-semibold text-orange-sourd">Modifications non enregistrées</p>
-            )}
-          </div>
+          <BarreEnregistrement modifie={modifie} succes={succes} envoi={envoi} enCours={enCours} />
           <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-5">
             {modifie && (
               <button
@@ -586,7 +632,7 @@ function CartePadel({
 
   const modifie = JSON.stringify(valeurs) !== JSON.stringify(reference);
   useAvertirSiNonEnregistre(modifie);
-  const zoneMessage = useMontrerLeMessage(erreur ?? succes);
+  const zoneMessage = useMontrerLeMessage(erreur);
   const changer = <C extends keyof FormulairePadel>(champ: C, valeur: FormulairePadel[C]) => {
     setValeurs((avant) => ({ ...avant, [champ]: valeur }));
     setSucces(false);
@@ -672,7 +718,7 @@ function CartePadel({
       >
         {/* Rien ne se modifie pendant l'enregistrement : la réponse du serveur
             remplace le formulaire, un changement fait entre-temps serait perdu. */}
-        <fieldset disabled={envoi} className="m-0 min-w-0 border-0 p-0">
+        <fieldset disabled={envoi} className={`m-0 min-w-0 border-0 p-0 ${FOCUS_AU_DESSUS_DE_LA_BARRE}`}>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <Champ
             id="padel-prix"
@@ -859,7 +905,7 @@ function CartePadel({
           )}
         </p>
 
-        <div ref={zoneMessage} className="scroll-mb-24">
+        <div ref={zoneMessage} className="scroll-mb-28">
         {erreur && (
           <p
             role="alert"
@@ -870,25 +916,13 @@ function CartePadel({
           </p>
         )}
         {succes && !modifie && (
-          <p role="status" className="mt-4 rounded-[var(--radius-carte)] bg-vert-lagune/12 px-4 py-3 text-[0.86rem] text-vert-lagune">
+          <p className="mt-4 rounded-[var(--radius-carte)] bg-vert-lagune/12 px-4 py-3 text-[0.86rem] text-vert-lagune">
             Enregistré&nbsp;: le site et le comptoir appliquent maintenant ces réglages.
           </p>
         )}
         </div>
 
-        {/* Collée en bas de l'écran tant que des changements attendent. */}
-        <div className={`mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 ${modifie ? BARRE_COLLANTE : ""}`}>
-          <button
-            type="submit"
-            disabled={!modifie || envoi || enCours}
-            className="min-h-11 rounded-[var(--radius-bouton)] bg-noir-piste px-5 py-2.5 text-[0.85rem] font-semibold text-craie transition-opacity hover:opacity-85 disabled:opacity-40"
-          >
-            {envoi ? "Enregistrement…" : "Enregistrer"}
-          </button>
-          {modifie && (
-            <p className="min-w-0 flex-1 text-[0.78rem] font-semibold text-orange-sourd">Modifications non enregistrées</p>
-          )}
-        </div>
+        <BarreEnregistrement modifie={modifie} succes={succes} envoi={envoi} enCours={enCours} />
         <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-5">
           {modifie && (
             <button
