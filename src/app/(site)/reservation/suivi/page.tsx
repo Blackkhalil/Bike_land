@@ -42,7 +42,7 @@ export default function PageSuivi() {
             <a href={`mailto:${site.email}`} className="lien-souligne font-semibold text-orange-sourd">
               {site.email}
             </a>
-            . Munissez-vous de votre référence, au format BL-XXXXXX.
+            . Munissez-vous de votre référence, au format <span className="whitespace-nowrap">BL-XXXXXX</span>.
           </p>
         </div>
 

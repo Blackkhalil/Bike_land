@@ -206,14 +206,14 @@ export function ReservationPadelBike({
           pastille: "Bientôt",
           titre: `Réservations en ligne dès le ${jourOuverturePadel(reglages)}`,
           texte:
-            `Padel bike ouvre officiellement le ${jourOuverturePadel(reglages)} : la réservation en ligne ` +
+            `Padel bike ouvre officiellement le ${jourOuverturePadel(reglages)} : la réservation en ligne ` +
             "s'ouvrira ici ce jour-là. D'ici là, écrivez-nous sur WhatsApp pour réserver votre sortie.",
         }
       : !ouvertEnLigne
         ? {
             pastille: "Complet pour le moment",
             titre: "La réservation en ligne est fermée pour le moment",
-            texte: "Écrivez-nous sur WhatsApp : nous trouvons un créneau avec vous.",
+            texte: "Écrivez-nous sur WhatsApp : nous trouvons un créneau avec vous.",
           }
         : jours.length === 0
           ? {
@@ -222,7 +222,7 @@ export function ReservationPadelBike({
               pastille: "Bientôt",
               titre: "Les prochaines dates arrivent bientôt",
               texte:
-                "Aucun départ de Padel bike n'est ouvert à la réservation pour le moment. Écrivez-nous sur WhatsApp : nous vous disons quand part le prochain.",
+                "Aucun départ de Padel bike n'est ouvert à la réservation pour le moment. Écrivez-nous sur WhatsApp : nous vous disons quand part le prochain.",
             }
           : null;
 
@@ -388,6 +388,8 @@ export function ReservationPadelBike({
               {joursAffiches.map((jour) => {
                 const actif = date === jour;
                 const ferme = joursFermes.includes(jour);
+                // Un jour fermé se lit à son fond et à sa bordure en pointillés,
+                // sans transparence : « Complet » reste lisible en plein soleil.
                 return (
                   <label
                     key={jour}
@@ -395,7 +397,7 @@ export function ReservationPadelBike({
                       actif
                         ? "border-orange-signal bg-orange-signal/12"
                         : ferme
-                          ? "cursor-not-allowed border-noir-piste/10 bg-craie opacity-55"
+                          ? "cursor-not-allowed border-dashed border-noir-piste/25 bg-craie-ombre"
                           : "cursor-pointer border-noir-piste/15 bg-craie"
                     }`}
                   >
@@ -408,8 +410,10 @@ export function ReservationPadelBike({
                       onChange={() => setChoix(jour)}
                       className="sr-only"
                     />
-                    <span className="first-letter:uppercase">{formatteurPastille.format(new Date(`${jour}T12:00:00Z`))}</span>
-                    {ferme && <span className="block text-[0.72rem] font-normal text-orange-sourd">Complet</span>}
+                    <span className={`first-letter:uppercase ${ferme ? "text-gris-cadre" : ""}`}>
+                      {formatteurPastille.format(new Date(`${jour}T12:00:00Z`))}
+                    </span>
+                    {ferme && <span className="block text-xs font-semibold text-orange-sourd">Complet</span>}
                   </label>
                 );
               })}
@@ -418,7 +422,7 @@ export function ReservationPadelBike({
               <button
                 type="button"
                 onClick={() => setTousLesJours(!tousLesJours)}
-                className="lien-souligne cible-elargie mt-3 text-[0.85rem] font-semibold"
+                className="lien-souligne cible-elargie mt-3 text-[0.85rem] font-semibold after:-inset-y-[13px]"
               >
                 {tousLesJours ? "Moins de dates" : "Voir les dates suivantes"}
               </button>

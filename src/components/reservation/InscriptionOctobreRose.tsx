@@ -382,6 +382,8 @@ export function InscriptionOctobreRose({
               {aVenir.map((etat) => {
                 const actif = jourChoisi?.date === etat.date;
                 const possible = etat.motif === null;
+                // Un jour impossible se lit à son fond et à sa bordure en
+                // pointillés, sans transparence : sa raison reste lisible.
                 return (
                   <label
                     key={etat.date}
@@ -390,7 +392,7 @@ export function InscriptionOctobreRose({
                         ? "border-rose-octobre bg-rose-octobre/15"
                         : possible
                           ? "cursor-pointer border-noir-piste/15 bg-craie"
-                          : "cursor-not-allowed border-noir-piste/10 bg-craie opacity-60"
+                          : "cursor-not-allowed border-dashed border-noir-piste/25 bg-craie-ombre"
                     }`}
                   >
                     <input
@@ -403,7 +405,7 @@ export function InscriptionOctobreRose({
                       onChange={() => setChoix(etat.date)}
                       className="sr-only"
                     />
-                    <span className="block font-semibold">{jourDeLaSortie(etat.sortie)}</span>
+                    <span className={`block font-semibold ${possible ? "" : "text-gris-cadre"}`}>{jourDeLaSortie(etat.sortie)}</span>
                     <span className="mt-0.5 block text-[0.85rem]">
                       {horaireDeLaSortie(etat.sortie)}, rassemblement à {formatHoraire(etat.sortie.rassemblement)}
                     </span>
