@@ -72,8 +72,9 @@ prix, nombre de personnes, dates) se changent sur `/admin/reglages`, voir
 `/admin/especes`, pour le client qui paie au comptoir. Le commercial choisit la
 formule, le créneau et le vélo, saisit le client et son nom à lui, et encaisse le
 montant affiché. La location libre y part à l'heure que tape le commercial (une heure
-pleine), et rentre à 22 h au plus tard (`OUVERTURE_COMPTOIR_HEURE`, `FERMETURE_COMPTOIR_HEURE`) ; en
-ligne, elle garde les horaires de l'atelier. Octobre rose s'y vend aussi, à la
+pleine), et rentre à 22 h au plus tard, ou à l'heure du retour réglée si elle est plus
+tardive (`OUVERTURE_COMPTOIR_HEURE`, `retourComptoirLocation`) ; en ligne, elle suit les
+heures réglées sur `/admin/reglages`. Octobre rose s'y vend aussi, à la
 personne, sans vélo à choisir, comme Padel bike, à l'heure et au prix de ses
 réglages. Gbashi bike, sur commande, ne se vend qu'ici, sur un vélo choisi dont la
 gamme fixe le prix ; pas de code de parrainage sur ces deux sorties. Ce montant vient de `calculerDevis`, comme en ligne, au prix de la
@@ -199,6 +200,10 @@ widget, le tunnel, l'API et l'admin lisent la même grille.
 | 3 h | 3 125 | 4 625 | 6 125 |
 | 4 h | 3 625 | 5 625 | 7 125 |
 
+C'est la grille avant tout réglage (`GRILLE_HORAIRE`). Les prix, les heures et la
+caution de la location libre se changent sur `/admin/reglages`, voir
+[Réglages des produits](#réglages-des-produits).
+
 ### Road trip encadré, par personne
 
 | Gamme | Road trip, samedi et dimanche (en ligne) | Gbashi bike (sur commande) |
@@ -246,10 +251,15 @@ vendredi à 22 h, chaque semaine. Le road trip ne se réserve
 pas non plus en ligne entre 22 h et 8 h. Le site le signale et le serveur refuse la
 réservation ; un paiement déjà commencé, lui, peut se terminer.
 
-**La location libre se réserve à toute heure**, la nuit comprise. Le samedi et le
-dimanche, elle commence à 11 h, après le road trip de 8 h à 11 h, et le jour
-même seules les heures à venir sont proposées. Toutes les règles horaires sont lues à
-l'heure de Cotonou (UTC+1), pas sur l'horloge du serveur.
+**La location libre se réserve à toute heure**, la nuit comprise. Avant tout réglage, elle
+part de 8 h à 20 h, dès 7 h le samedi et le dimanche, et le vélo rentre à 22 h au plus tard
+(`HORAIRES_LOCATION_LIBRE_PAR_DEFAUT`) : ces heures se changent sur `/admin/reglages`. Une
+sortie en groupe réservée (road trip, Gbashi bike) lui prend ses heures ; sans
+réservation, le matin du week-end reste ouvert (`motifHoraireLocation`). Le jour même,
+seules les heures à venir sont proposées. Un interrupteur du tableau de bord (code
+`location-libre-en-ligne`), aussi sur `/admin/reglages`, la ferme en ligne : le comptoir la
+vend toujours. Toutes les règles horaires sont lues à l'heure de Cotonou (UTC+1), pas sur
+l'horloge du serveur.
 
 **Rappel de la veille** : chaque soir à 18 h (heure du Bénin), une tâche planifiée de
 Vercel (`vercel.json`, `/api/cron/rappels`) écrit aux clients qui partent le lendemain.
@@ -444,17 +454,17 @@ le code de parrainage et les références de transaction. Le formulaire de conta
 Ce que l'exploitant change lui-même, sans passer par le code, est décrit dans
 [`src/data/reglages.ts`](src/data/reglages.ts) : pour chaque produit, une interface,
 les valeurs par défaut, un schéma de validation et une clé. Les réglages enregistrés
-sont rangés en JSON dans la table `ParametreAdmin` (clé `reglages:padel-bike`), sur
-les valeurs par défaut : sans ligne, rien ne change. La page `/admin/reglages` les
-enregistre (`/api/admin/reglages`, session d'administration exigée), puis demande au
-site public de se régénérer.
+sont rangés en JSON dans la table `ParametreAdmin` (clés `reglages:padel-bike` et
+`reglages:location-libre`), sur les valeurs par défaut : sans ligne, rien ne change. La
+page `/admin/reglages` les enregistre (`/api/admin/reglages`, session d'administration
+exigée), puis demande au site public de se régénérer.
 
 Le prix et les heures ne viennent jamais de l'appelant : la couche de données relit
 les réglages au moment d'écrire la réservation. Chaque réservation garde ce qu'on lui
 a vendu : son prix, et pour une sortie réglée à la minute, son horaire exact
 (`Booking.startTime`, `endTime`). Changer un réglage ne touche donc aucune
-réservation déjà prise. Padel bike a ses réglages ; les autres produits suivront le
-même modèle.
+réservation déjà prise. Padel bike et la location libre (heures, caution, prix) ont
+leurs réglages ; les autres produits suivront le même modèle.
 
 ## Déploiement
 
