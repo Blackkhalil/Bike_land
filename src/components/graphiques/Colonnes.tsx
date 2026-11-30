@@ -22,6 +22,9 @@ import {
 
 const HAUTEUR = 200;
 const MARGE_GAUCHE = 34;
+// La dernière étiquette est centrée sur la dernière colonne, étroite sur un
+// téléphone : « mars 27 » (46 px) y dépassait du cadre, le 7 rogné.
+const MARGE_DROITE = 18;
 const MARGE_HAUTE = 12;
 const MARGE_BASSE = 26;
 const EPAISSEUR_MAX = 24;
@@ -68,7 +71,7 @@ export function Colonnes({
   const echelle = graduations(maximum);
   const plafond = Math.max(...echelle, maximum);
 
-  const zoneLargeur = largeur - MARGE_GAUCHE - 12;
+  const zoneLargeur = largeur - MARGE_GAUCHE - MARGE_DROITE;
   const zoneHauteur = HAUTEUR - MARGE_HAUTE - MARGE_BASSE;
   const pas = zoneLargeur / points.length;
   const epaisseur = Math.min(pas - 8, EPAISSEUR_MAX);
@@ -86,7 +89,7 @@ export function Colonnes({
           <LignesGrille
             valeurs={echelle}
             hauteur={MARGE_HAUTE + zoneHauteur}
-            largeur={largeur - 12}
+            largeur={largeur - MARGE_DROITE}
             maximum={plafond}
             margeGauche={MARGE_GAUCHE}
             formater={(valeur) => formatNombre(valeur)}
@@ -96,7 +99,9 @@ export function Colonnes({
             const hauteurBarre = (point.valeur / plafond) * zoneHauteur;
             const x = MARGE_GAUCHE + index * pas + (pas - epaisseur) / 2;
             const y = MARGE_HAUTE + zoneHauteur - hauteurBarre;
-            const rayon = Math.min(4, hauteurBarre / 2);
+            // Jamais plus de la moitié de l'épaisseur : à 320 px, une barre
+            // fait moins de 8 px et ses deux arrondis se croisaient.
+            const rayon = Math.min(4, epaisseur / 2, hauteurBarre / 2);
 
             return (
               <g key={point.clef}>

@@ -96,7 +96,7 @@ export function Infobulle({
       className="pointer-events-none absolute z-10 min-w-[9rem] rounded-[var(--radius-bouton)] bg-noir-piste px-3.5 py-2.5 text-craie shadow-lg"
       style={{ top: Math.max(y - 12, 0) }}
     >
-      <p className="text-[0.72rem] font-semibold uppercase tracking-[0.08em] opacity-70">{titre}</p>
+      <p className="text-[0.75rem] font-semibold uppercase tracking-[0.08em] opacity-70">{titre}</p>
       <ul className="mt-1.5 space-y-1">
         {lignes.map((ligne) => (
           <li key={ligne.libelle} className="flex items-center gap-2 text-[0.82rem]">
@@ -192,7 +192,7 @@ export function graduations(maximum: number, nombre = 4): number[] {
 
 /**
  * Tous les combien de points écrire une étiquette d'abscisse, `pas` étant
- * leur écart en pixels. Un mois en 12 px fait jusqu'à 46 px (« févr 26 ») :
+ * leur écart en pixels. Un mois en 12 px fait jusqu'à 46 px (« mars 26 ») :
  * 52 px d'un centre à l'autre les gardent séparés, à toutes les largeurs.
  */
 export function intervalleEtiquettes(pas: number): number {
