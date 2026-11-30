@@ -24,9 +24,11 @@ export function EnTete() {
   const [defile, setDefile] = useState(false);
   // Le menu s'ouvre pour une page donnée : dès que le chemin change (logo,
   // « Réserver », retour en arrière), il se referme de lui-même, sans
-  // effet ni rendu en cascade.
+  // effet. Son chemin est alors oublié, pendant ce même rendu : sans cela,
+  // revenir plus tard sur la page rouvrait le menu tout seul.
   const [cheminDuMenu, setCheminDuMenu] = useState<string | null>(null);
   const menuOuvert = cheminDuMenu === chemin;
+  if (cheminDuMenu !== null && !menuOuvert) setCheminDuMenu(null);
   const fermerMenu = () => setCheminDuMenu(null);
   const boutonMenu = useRef<HTMLButtonElement>(null);
 
@@ -40,12 +42,16 @@ export function EnTete() {
     return () => window.removeEventListener("scroll", auDefilement);
   }, []);
 
-  // Menu ouvert : la page derrière ne défile plus et devient inerte, la
-  // touche Tab ne mène plus aux liens cachés sous le panneau. Échap
-  // referme le menu et rend le focus au bouton qui l'a ouvert.
+  // Menu ouvert : la page derrière ne défile plus, et ce que le panneau
+  // recouvre devient inerte (le contenu, le pied de page, la bulle du
+  // chatbot) : la touche Tab n'y mène plus. Le bandeau de l'exploitant,
+  // affiché par-dessus le panneau, reste utilisable. Échap referme le menu
+  // et rend le focus au bouton qui l'a ouvert.
   useEffect(() => {
     if (!menuOuvert) return;
-    const derriere = document.querySelectorAll<HTMLElement>("#contenu, #contenu ~ footer");
+    const derriere = document.querySelectorAll<HTMLElement>(
+      "#contenu, #contenu ~ footer, #contenu ~ div:not([data-evite-bulle])",
+    );
     document.body.style.overflow = "hidden";
     derriere.forEach((element) => (element.inert = true));
     const auClavier = (evenement: KeyboardEvent) => {
@@ -54,10 +60,19 @@ export function EnTete() {
       boutonMenu.current?.focus();
     };
     document.addEventListener("keydown", auClavier);
+    // Une tablette qu'on tourne peut passer à la largeur `lg`, où le panneau
+    // et son bouton disparaissent : le menu se referme, sinon la page
+    // resterait inerte, sans plus rien pour la débloquer.
+    const grandEcran = window.matchMedia("(min-width: 64rem)");
+    const auChangementDeLargeur = () => {
+      if (grandEcran.matches) setCheminDuMenu(null);
+    };
+    grandEcran.addEventListener("change", auChangementDeLargeur);
     return () => {
       document.body.style.overflow = "";
       derriere.forEach((element) => (element.inert = false));
       document.removeEventListener("keydown", auClavier);
+      grandEcran.removeEventListener("change", auChangementDeLargeur);
     };
   }, [menuOuvert]);
 
