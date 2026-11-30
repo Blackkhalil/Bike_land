@@ -134,6 +134,21 @@ r = await reserverLocation(location(10, 1, "PREMIUM"));
 verifier("l'envoi est refusé, 403 FERME, rien de prélevé", [r.statut, r.donnees.code, r.donnees.erreur], [403, "FERME", `${MESSAGE_LOCATION_LIBRE_FERMEE} Aucun montant n'a été prélevé.`]);
 await appeler(ouvrirOuFermer, "/api/admin/ouverture", { action: "creneau", code: CODE_LOCATION_LIBRE, actif: true });
 
+console.log("\n— Le journal ne garde que les vrais changements d'interrupteur");
+const lignes = async (type: string) => ((await depot.listerJournal({ type })) as unknown[]).length;
+const avantOuvrir = await lignes("interrupteur-location-libre");
+r = await appeler(ouvrirOuFermer, "/api/admin/ouverture", { action: "creneau", code: CODE_LOCATION_LIBRE, actif: true });
+verifier("ouvrir la location libre déjà ouverte : 200, aucune ligne de plus", [r.statut, (await lignes("interrupteur-location-libre")) - avantOuvrir], [200, 0]);
+await appeler(ouvrirOuFermer, "/api/admin/ouverture", { action: "creneau", code: CODE_LOCATION_LIBRE, actif: false });
+await appeler(ouvrirOuFermer, "/api/admin/ouverture", { action: "creneau", code: CODE_LOCATION_LIBRE, actif: false });
+verifier("fermer deux fois de suite : une seule ligne", (await lignes("interrupteur-location-libre")) - avantOuvrir, 1);
+await appeler(ouvrirOuFermer, "/api/admin/ouverture", { action: "creneau", code: CODE_LOCATION_LIBRE, actif: true });
+verifier("rouvrir : une ligne de plus", (await lignes("interrupteur-location-libre")) - avantOuvrir, 2);
+const { CODE_INTERRUPTEUR_OFFRES } = await charger("src/data/reglages-offres.ts");
+const avantOffres = await lignes("interrupteur-offres");
+await appeler(ouvrirOuFermer, "/api/admin/ouverture", { action: "creneau", code: CODE_INTERRUPTEUR_OFFRES, actif: false });
+verifier("offres de groupe déjà fermées, refermées : aucune ligne", (await lignes("interrupteur-offres")) - avantOffres, 0);
+
 console.log("\n— Les refus du road trip ne renvoient plus vers la location libre fermée");
 verifier(
   "Classique le samedi, location libre ouverte : la phrase d'avant",

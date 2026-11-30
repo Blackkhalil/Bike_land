@@ -9,6 +9,7 @@ import { sessionAdminValide } from "@/lib/admin";
 import { estDateISOValide } from "@/lib/dates";
 import { depot } from "@/lib/db";
 import { auteurAdmin } from "@/lib/journal";
+import { lireOuverture } from "@/lib/ouverture";
 import { rafraichirSitePublic } from "@/lib/rafraichir";
 import { schemaPrenom } from "@/lib/saisie-admin";
 
@@ -76,16 +77,19 @@ export async function POST(requete: Request) {
 
   try {
     if (demande.action === "creneau") {
-      await depot.reglerCreneau(demande.code, demande.actif);
       // Montrer ou cacher les offres de groupe aux clients, ouvrir ou fermer
-      // la location libre en ligne : chaque geste se trace au journal.
+      // la location libre en ligne : chaque changement se trace au journal.
+      // Un geste qui ne change rien (double clic, onglet resté sur l'ancien
+      // état) n'y ajoute pas de ligne.
       const typeAuJournal =
         demande.code === CODE_INTERRUPTEUR_OFFRES
           ? "interrupteur-offres"
           : demande.code === CODE_LOCATION_LIBRE
             ? "interrupteur-location-libre"
             : null;
-      if (typeAuJournal) {
+      const avant = typeAuJournal ? (await lireOuverture()).creneauxActifs.has(demande.code) : null;
+      await depot.reglerCreneau(demande.code, demande.actif);
+      if (typeAuJournal && avant !== demande.actif) {
         const prenom = schemaPrenom.safeParse(demande.prenom);
         await depot
           .journaliser({

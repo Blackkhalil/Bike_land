@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
 import { ChampPrenom, usePrenomRetenu } from "@/components/admin/ChampPrenom";
+import { CODE_LOCATION_LIBRE } from "@/data/offres";
 import { formatDate } from "@/lib/format";
 import type { FormuleFermee, JourFerme } from "@/lib/types";
 
@@ -114,6 +115,8 @@ export function PilotageOuverture({
         <p className="mt-1 text-[0.82rem] leading-relaxed text-gris-cadre">
           Un départ fermé ne se réserve plus en ligne, toutes les semaines, jusqu&apos;à ce que
           vous le rouvriez. Le site l&apos;affiche «&nbsp;Sold out&nbsp;» au lieu de le retirer.
+          {creneaux.some((c) => c.code === CODE_LOCATION_LIBRE) &&
+            " La location libre fermée, elle, disparaît du site ; le comptoir la vend toujours."}
         </p>
         {creneaux.some((c) => c.mots) && (
           <div className="mt-4 max-w-xs">

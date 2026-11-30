@@ -343,7 +343,7 @@ export default async function PageTableauDeBord({ searchParams }: { searchParams
             {
               code: CODE_LOCATION_LIBRE,
               libelle: "Location libre en ligne",
-              horaire: "Le vélo à l'heure, réservé sur le site",
+              horaire: "le vélo à l'heure, réservé sur le site",
               actif: locationLibre,
               mots: { actif: "Ouverte", inactif: "Fermée", ouvrir: "Ouvrir", fermer: "Fermer" },
               confirmationOuverture:
