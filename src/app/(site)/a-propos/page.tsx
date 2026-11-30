@@ -35,7 +35,7 @@ const valeursDuParc = (nombreDeVelos: number, cautionXof: number) => [
   {
     titre: "On répond, vraiment",
     detail:
-      "Un numéro, une personne au bout, du lundi au samedi. Et pendant toute la durée de votre sortie, quel que soit le jour : c'est la moindre des choses quand on confie quelqu'un à une piste de latérite.",
+      "Un numéro, une personne au bout, du lundi au samedi. Et pendant toute la durée de votre sortie, quel que soit le jour\u00a0: c'est la moindre des choses quand on confie quelqu'un à une piste de latérite.",
   },
   {
     titre: "Le prix affiché est le prix payé",
@@ -48,7 +48,7 @@ const valeursDuParc = (nombreDeVelos: number, cautionXof: number) => [
   {
     titre: "Le Bénin d'abord",
     detail:
-      "Nos itinéraires sont tracés avec des gens d'ici, un coordinateur ouvre la route sur chaque sortie encadrée, et le Mobile Money passe avant tout le reste : MTN, Moov et Celtiis.",
+      "Nos itinéraires sont tracés avec des gens d'ici, un coordinateur ouvre la route sur chaque sortie encadrée, et le Mobile Money passe avant tout le reste\u00a0: MTN, Moov et Celtiis.",
   },
 ];
 

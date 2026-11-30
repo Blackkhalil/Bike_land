@@ -234,7 +234,7 @@ export function motifRefusPadel(
       message:
         reglages.jours.length === 0 && reglages.dates.length === 0
           ? "Aucun départ de Padel bike n'est programmé pour le moment. Écrivez-nous sur WhatsApp."
-          : `Padel bike ne part pas ce jour-là : il part ${programme}, à ${horairePadel(reglages)}. Choisissez un autre jour.`,
+          : `Padel bike ne part pas ce jour-là\u00a0: il part ${programme}, à ${horairePadel(reglages)}. Choisissez un autre jour.`,
     };
   }
   if (departEnConflit(reglages, date)) {
@@ -247,7 +247,7 @@ export function motifRefusPadel(
     return {
       code: "DATE",
       message:
-        `La réservation en ligne de ce départ est close : on réserve ${delaiPadelEnClair(reglages)}. ` +
+        `La réservation en ligne de ce départ est close\u00a0: on réserve ${delaiPadelEnClair(reglages)}. ` +
         "Écrivez-nous sur WhatsApp, il reste peut-être de la place, ou choisissez un autre jour.",
     };
   }

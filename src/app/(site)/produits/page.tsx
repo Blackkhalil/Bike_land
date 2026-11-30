@@ -747,10 +747,10 @@ export default async function PageProduits() {
               </BoutonLien>
               <p className="mt-3 max-w-md text-[0.85rem] leading-relaxed text-gris-cadre">
                 {padelReservable
-                  ? "Choisissez votre jour et le nombre de personnes, et payez en Mobile Money : un vélo est attribué à chacun."
+                  ? "Choisissez votre jour et le nombre de personnes, et payez en Mobile Money\u00a0: un vélo est attribué à chacun."
                   : padelLance
-                    ? "Les prochaines dates arrivent bientôt. Écrivez-nous sur WhatsApp : nous vous disons quand part la prochaine sortie."
-                    : `Réservation en ligne sur sa page dès le ${jourOuverturePadel(padel)}. D'ici là, écrivez-nous sur WhatsApp : nous organisons la sortie.`}
+                    ? "Les prochaines dates arrivent bientôt. Écrivez-nous sur WhatsApp\u00a0: nous vous disons quand part la prochaine sortie."
+                    : `Réservation en ligne sur sa page dès le ${jourOuverturePadel(padel)}. D'ici là, écrivez-nous sur WhatsApp\u00a0: nous organisons la sortie.`}
               </p>
             </div>
           </div>

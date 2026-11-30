@@ -20,7 +20,7 @@ export const itineraires: Itineraire[] = [
     niveau: "Facile",
     denivele: 25,
     resume:
-      "Le littoral en ligne droite : cocotiers d'un côté, Atlantique de l'autre, et pas une côte du départ à l'arrivée. On roule ensemble jusqu'à la plage de Togbin, on souffle, et on rentre par le même chemin.",
+      "Le littoral en ligne droite\u00a0: cocotiers d'un côté, Atlantique de l'autre, et pas une côte du départ à l'arrivée. On roule ensemble jusqu'à la plage de Togbin, on souffle, et on rentre par le même chemin.",
     veloConseille: "VTC",
     teintes: ["#f25c05", "#f2efe9"],
     etapes: [
@@ -34,7 +34,7 @@ export const itineraires: Itineraire[] = [
         jour: "Pause",
         titre: "La plage de Togbin",
         detail:
-          "Arrêt sur le sable : coco frais et eau pour tout le monde. Le temps de se baigner si le cœur vous en dit.",
+          "Arrêt sur le sable\u00a0: coco frais et eau pour tout le monde. Le temps de se baigner si le cœur vous en dit.",
       },
       {
         jour: "Retour",
@@ -106,7 +106,7 @@ export function etapesLocation(locationLibre = true) {
     numero: "01",
     titre: "Choisissez votre gamme",
     detail:
-      "Classique, Premium ou Prestige : c'est la gamme qui fixe le prix. Nous vous attribuons un vélo libre de la gamme, réglé à votre taille au départ.",
+      "Classique, Premium ou Prestige\u00a0: c'est la gamme qui fixe le prix. Nous vous attribuons un vélo libre de la gamme, réglé à votre taille au départ.",
   },
   {
     numero: "02",
@@ -212,7 +212,7 @@ export function questionsFrequentes(cautionXof: number = CAUTION_LOCATION_LIBRE_
     ],
   },
   {
-    categorie: "Un problème ?",
+    categorie: "Un problème\u00a0?",
     questions: [
       {
         question: "J'ai un problème avec ma réservation : qui contacter ?",

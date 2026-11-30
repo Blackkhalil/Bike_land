@@ -132,7 +132,7 @@ export default async function PageDonneesPersonnelles() {
               plus tard {CONSERVATION_CAPTURE_JOURS}&nbsp;jours après son envoi
               {iaActive ? (
                 <>
-                  {" "}; {CONSERVATION_ANTHROPIC_JOURS}&nbsp;jours chez Anthropic (voir plus bas).
+                  &nbsp;; {CONSERVATION_ANTHROPIC_JOURS}&nbsp;jours chez Anthropic (voir plus bas).
                 </>
               ) : (
                 "."
@@ -273,7 +273,7 @@ export default async function PageDonneesPersonnelles() {
             </>
           ) : (
             <>
-              Ces informations ne nous sont pas transmises, et vous pouvez les effacer en vidant les
+              Cette information ne nous est pas transmise, et vous pouvez l&apos;effacer en vidant les
               données du site dans votre navigateur.
             </>
           )}
