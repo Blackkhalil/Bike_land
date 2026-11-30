@@ -24,9 +24,10 @@ export const metadata: Metadata = metadonneesPage({
 
 /**
  * Les valeurs de l'atelier ; la première compte les vélos réellement au parc,
- * la troisième parle de la caution réglée (aucune quand elle vaut 0).
+ * la troisième parle de la caution réglée (aucune quand elle vaut 0) et ne
+ * cite la location libre que si elle se réserve en ligne.
  */
-const valeursDuParc = (nombreDeVelos: number, cautionXof: number) => [
+const valeursDuParc = (nombreDeVelos: number, cautionXof: number, locationLibre: boolean) => [
   {
     titre: `${nombreDeVelos} vélos, bien suivis`,
     detail:
@@ -40,10 +41,13 @@ const valeursDuParc = (nombreDeVelos: number, cautionXof: number) => [
   {
     titre: "Le prix affiché est le prix payé",
     detail:
-      "Pas de frais de dossier, pas de supplément découvert au comptoir. Le road trip est au forfait, la location libre à l'heure. " +
-      (cautionXof > 0
-        ? "La caution de la location libre vous est rendue au retour du vélo, le road trip n'en demande aucune."
-        : "Aucune caution à laisser, ni pour la location libre ni pour le road trip."),
+      "Pas de frais de dossier, pas de supplément découvert au comptoir. " +
+      (!locationLibre
+        ? "Le road trip est au forfait, sans caution à laisser."
+        : "Le road trip est au forfait, la location libre à l'heure. " +
+          (cautionXof > 0
+            ? "La caution de la location libre vous est rendue au retour du vélo, le road trip n'en demande aucune."
+            : "Aucune caution à laisser, ni pour la location libre ni pour le road trip.")),
   },
   {
     titre: "Le Bénin d'abord",
@@ -62,8 +66,9 @@ export default async function PageAPropos() {
   // Le parc réel, et non un chiffre écrit une fois pour toutes ; le prix de
   // la première heure en Classique, celui de la grille réglée, tant que la
   // location libre se réserve en ligne (fermée : plus de prix à l'heure).
-  const valeurs = valeursDuParc(velos.length, reglages.locationLibre.cautionXof);
-  const premiereHeure = locationLibreEnLigne(ouverture)
+  const locationLibre = locationLibreEnLigne(ouverture);
+  const valeurs = valeursDuParc(velos.length, reglages.locationLibre.cautionXof, locationLibre);
+  const premiereHeure = locationLibre
     ? reglages.locationLibre.grille.CLASSIQUE.find((palier) => palier.heures === 1)?.prixXof
     : undefined;
   const chiffres: { valeur: string; unite: string; detail: string }[] = chiffresCles.flatMap(
