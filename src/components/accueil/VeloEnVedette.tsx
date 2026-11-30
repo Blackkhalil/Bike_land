@@ -70,7 +70,9 @@ export function VeloEnVedette({
       <div className="mx-auto grid max-w-[1280px] grid-cols-1 items-center gap-10 px-5 py-20 sm:px-8 lg:grid-cols-[1fr_1.15fr] lg:gap-0 lg:py-28">
         {/* Plan 3, le vélo à cheval sur la bande. Premier dans le
             balisage : c'est le sujet, et un lecteur d'écran comme un
-            téléphone le rencontrent d'abord. */}
+            téléphone le rencontrent d'abord. Sur tablette, `w-full` garde
+            sa place pendant le chargement de la photo : centré par ses
+            marges, un élément de grille se réduit sinon à son contenu. */}
         <VeloTilt
           source="/images/micke-lindstrom-Vz4O-jhHvfk-unsplash.jpg"
           alt="Vélo vu de profil"
@@ -79,7 +81,7 @@ export function VeloEnVedette({
           surFondSombre
           rotationEntree={-18}
           fusionEcran
-          className="-mx-5 sm:mx-auto sm:max-w-md lg:order-2 lg:mx-0 lg:max-w-none lg:-ml-24 lg:w-[calc(100%+10rem)]"
+          className="-mx-5 sm:mx-auto sm:w-full sm:max-w-md lg:order-2 lg:mx-0 lg:max-w-none lg:-ml-24 lg:w-[calc(100%+10rem)]"
         />
 
         <div className="relative z-10 max-w-xl lg:order-1">

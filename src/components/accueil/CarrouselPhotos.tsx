@@ -167,21 +167,30 @@ export function CarrouselPhotos({ photos }: { photos: PhotoCarrousel[] }) {
         ))}
       </div>
 
-      {/* Les points : ils situent, et ils permettent d'aller directement
-          à une photo. Ils passent à la ligne quand il y en a beaucoup
-          plutôt que de déborder. */}
+      {/* Sur téléphone, un compteur situe : on glisse d'une photo à
+          l'autre, et les points y prenaient jusqu'à trois rangées. */}
       {photos.length > 1 && (
-        <div className="mt-2 flex flex-wrap justify-center">
+        <p className="mt-2 text-center text-[0.85rem] tabular-nums text-gris-cadre sm:hidden">
+          <span className="sr-only">Photo </span>
+          {actif + 1}&nbsp;/&nbsp;{photos.length}
+        </p>
+      )}
+
+      {/* Dès 640 px, les points : ils situent, et ils permettent d'aller
+          directement à une photo. Ils passent à la ligne quand il y en a
+          beaucoup plutôt que de déborder. */}
+      {photos.length > 1 && (
+        <div className="mt-2 hidden flex-wrap justify-center sm:flex">
           {photos.map((photo, index) => (
             // Le point se voit à 8 px, mais on le touche sur 24. Mesuré
             // sur téléphone, le bouton faisait 8 px de côté : bien trop
             // petit pour un doigt, qui tombait à côté ou sur le voisin.
             // La zone tactile est le bouton, le point n'en est que le
             // dessin. Les boutons se touchent bord à bord, sans espace
-            // perdu entre eux. Au-delà d'une quinzaine de photos, ils
-            // passent à la ligne sur téléphone plutôt que de rétrécir :
-            // deux rangées de points lisibles valent mieux qu'une rangée
-            // qu'on ne peut plus toucher.
+            // perdu entre eux. Au-delà d'une vingtaine de photos, ils
+            // passent à la ligne sur petite tablette plutôt que de
+            // rétrécir : deux rangées de points lisibles valent mieux
+            // qu'une rangée qu'on ne peut plus toucher.
             <button
               key={photo.source}
               type="button"
