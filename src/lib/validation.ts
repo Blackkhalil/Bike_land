@@ -199,6 +199,17 @@ export const schemaReservation = z
      * de frappe.
      */
     codeParrainage: z.string().trim().max(32).optional().or(z.literal("")),
+    // Location libre : le total avant remise et la caution que la page a
+    // montrés au client. Le serveur les compare à la grille et à la caution
+    // du moment et refuse s'ils ont changé, avant toute demande de paiement.
+    // Facultatif pour une page ouverte avant cet ajout ; le prix ne vient
+    // jamais de là.
+    attendu: z
+      .object({
+        totalXof: z.number().int().min(0).max(5_000_000),
+        cautionXof: z.number().int().min(0).max(5_000_000),
+      })
+      .optional(),
     client: clientEnLigne,
     moyenPaiement: moyenEnLigne,
     message: z.string().trim().max(1000).optional(),

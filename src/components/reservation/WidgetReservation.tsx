@@ -9,10 +9,12 @@ import {
   creneauDuJour,
   formatHeure,
   GAMMES,
-  GRILLE_HORAIRE,
   MESSAGE_LOCATION_LIBRE_FERMEE,
   noteDepartsHorsGamme,
+  prixEntreeLocation,
   sortieEncadreeDe,
+  SUITE_LOCATION_LIBRE_FERMEE,
+  TITRE_LOCATION_LIBRE_FERMEE,
   type GammeVelo,
 } from "@/data/offres";
 import { CLE_CHOIX_PRODUIT } from "@/data/produits";
@@ -187,8 +189,8 @@ export function WidgetReservation({
         // La location libre en ligne fermée, et pas de road trip pour cette
         // gamme : rien à réserver ici, l'encart dit où aller.
         <div>
-          <p className="text-[0.95rem] font-semibold">Location libre fermée pour le moment</p>
-          <p className="mt-2 text-[0.86rem] leading-relaxed text-gris-cadre">{MESSAGE_LOCATION_LIBRE_FERMEE}</p>
+          <p className="text-[0.95rem] font-semibold">{TITRE_LOCATION_LIBRE_FERMEE}</p>
+          <p className="mt-2 text-[0.86rem] leading-relaxed text-gris-cadre">{SUITE_LOCATION_LIBRE_FERMEE}</p>
           {roadTripEnGroupe && <RoadTripEnGroupe />}
           <BoutonLien href="/produits" variante={roadTripEnGroupe ? "contour" : "primaire"} taille="lg" className="mt-4 w-full">
             Voir nos sorties
@@ -218,7 +220,7 @@ export function WidgetReservation({
                         {
                           code: "location-libre" as const,
                           titre: "Location libre",
-                          detail: `dès ${formatXof(prixHeure ?? GRILLE_HORAIRE[gamme][0].prixXof)} l'heure`,
+                          detail: `dès ${formatXof(prixHeure ?? prixEntreeLocation(gamme))} l'heure`,
                         },
                       ]
                     : []),
@@ -272,7 +274,8 @@ export function WidgetReservation({
                     {complets.length > 0
                       ? `Les prochains départs de ${sortie?.nomDansLaPhrase ?? "road trip"} sont sold out. `
                       : `Aucun départ de ${sortie?.nomDansLaPhrase ?? "road trip"} n'est ouvert à la réservation en ce moment : les prochaines sorties sont complètes. `}
-                    La location libre reste possible, ou appelez-nous au {site.telephone}.
+                    {locationLibre ? "La location libre reste possible, ou appelez-nous au " : "Appelez-nous au "}
+                    <span className="whitespace-nowrap">{site.telephone}</span>.
                   </p>
                 )}
                 {departsDansLOrdre(creneaux, complets).map(({ depart: item, complet }) => {
@@ -323,7 +326,7 @@ export function WidgetReservation({
             </div>
           )}
 
-          <NoteHoraires offre={offre} className="mt-6" />
+          <NoteHoraires offre={offre} locationLibre={locationLibre} className="mt-6" />
 
           <Bouton
             onClick={continuer}

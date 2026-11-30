@@ -190,7 +190,7 @@ verifier(
 );
 r = await reserverLocation(S4, 10, 1);
 verifier("le site refuse : 403 FERME", [r.statut, r.donnees.code], [403, "FERME"]);
-verifier("…avec le message", r.donnees.erreur, MESSAGE_LOCATION_LIBRE_FERMEE);
+verifier("…avec le message, et rien n'est prélevé", r.donnees.erreur, `${MESSAGE_LOCATION_LIBRE_FERMEE} Aucun montant n'a été prélevé.`);
 jour = await heuresDu(S4);
 verifier("aucune heure proposée", [jour.ouverte, jour.parDuree["1"]], [false, []]);
 // Le comptoir vend toujours : un mardi proche (la vente au comptoir se prend

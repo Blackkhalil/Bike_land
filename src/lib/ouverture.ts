@@ -461,10 +461,13 @@ export async function heuresDuJourEnLigne(
   ouverture?: Ouverture,
 ): Promise<HeuresLocationDuJour> {
   const [reglees, contexte] = await Promise.all([ouverture ?? lireOuverture(), contexteLocationLibre(date)]);
-  const ouverte = locationLibreEnLigne(reglees) && !estJourFerme(reglees.joursFermes, date, "location-libre");
+  // Fermée en ligne, tous les jours, ou ce jour-là seulement : le tunnel ne
+  // dit pas la même chose au client (`fermeeEnLigne`).
+  const fermeeEnLigne = !locationLibreEnLigne(reglees);
+  const ouverte = !fermeeEnLigne && !estJourFerme(reglees.joursFermes, date, "location-libre");
   // Les durées que la grille réglée propose pour cette gamme.
   const durees = contexte.reglages.grille[gamme].map((palier) => palier.heures);
-  return heuresLocationDuJour(date, durees, { ...contexte, ouverte }, maintenant);
+  return heuresLocationDuJour(date, durees, { ...contexte, ouverte, fermeeEnLigne }, maintenant);
 }
 
 /**

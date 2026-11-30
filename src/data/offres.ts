@@ -475,14 +475,15 @@ export function personnesMinRoadTrip(date: string): number {
 /**
  * Pourquoi ce groupe est trop petit pour le road trip de ce jour, ou
  * `null` s'il convient. Le même texte en ligne, au comptoir et dans le
- * tunnel.
+ * tunnel. `locationLibre` faux (fermée en ligne, sur le site) : la phrase ne
+ * renvoie plus vers elle ; le comptoir, qui la vend toujours, garde la sienne.
  */
-export function motifGroupeRoadTrip(date: string, nombrePersonnes: number): string | null {
+export function motifGroupeRoadTrip(date: string, nombrePersonnes: number, locationLibre = true): string | null {
   const minimum = personnesMinRoadTrip(date);
   if (nombrePersonnes >= minimum) return null;
   return (
-    `Le road trip se fait en groupe de ${minimum} personnes au moins, un vélo par personne. ` +
-    `À moins de ${minimum}, choisissez la location libre.`
+    `Le road trip se fait en groupe de ${minimum} personnes au moins, un vélo par personne.` +
+    (locationLibre ? ` À moins de ${minimum}, choisissez la location libre.` : "")
   );
 }
 
@@ -558,8 +559,10 @@ function listeOu(noms: string[]): string {
  * Prestige. En Classique, choisissez la location libre. » Le même texte en
  * ligne, au comptoir et dans le
  * tunnel. Sans jour, comme pour le prix : le road trip du samedi.
+ * `locationLibre` faux (fermée en ligne, sur le site) : la phrase ne renvoie
+ * plus vers elle ; le comptoir, qui la vend toujours, garde la sienne.
  */
-export function motifRoadTripGamme(gamme: GammeVelo, date?: string): string | null {
+export function motifRoadTripGamme(gamme: GammeVelo, date?: string, locationLibre = true): string | null {
   if (prixRoadTripDu(gamme, date) !== null) return null;
   const creneau = (date ? creneauDuJour(date) : undefined) ?? CRENEAUX_ROAD_TRIP[0];
   const roulent = GAMMES.filter((autre) => prixSurLeCreneau(creneau, autre.code) !== undefined).map(
@@ -574,6 +577,12 @@ export function motifRoadTripGamme(gamme: GammeVelo, date?: string): string | nu
     (autre) =>
       `${autre.produit ?? "le road trip"} le ${autre.libelle.toLowerCase()}${autre.enLigne ? "" : ", sur commande"}`,
   );
+  if (!locationLibre) {
+    return (
+      `${depart} se fait en vélo ${listeOu(roulent)}.` +
+      (ailleurs.length > 0 ? ` En ${nomDeGamme(gamme)}, choisissez ${listeOu(ailleurs)}.` : "")
+    );
+  }
   return (
     `${depart} se fait en vélo ${listeOu(roulent)}. En ${nomDeGamme(gamme)}, choisissez la location libre` +
     `${ailleurs.length > 0 ? `, ou ${listeOu(ailleurs)}` : ""}.`
@@ -763,6 +772,10 @@ export const CODE_LOCATION_LIBRE = "location-libre-en-ligne";
 /** Ce que le site répond quand la location libre en ligne est fermée. */
 export const MESSAGE_LOCATION_LIBRE_FERMEE =
   "La location libre est fermée pour le moment. Découvrez nos sorties en groupe.";
+
+/** Le titre des encarts qui le disent, et la phrase qui le suit sans le répéter. */
+export const TITRE_LOCATION_LIBRE_FERMEE = "Location libre fermée pour le moment";
+export const SUITE_LOCATION_LIBRE_FERMEE = "En attendant son retour, découvrez nos sorties en groupe.";
 
 /**
  * Une sortie en groupe réservée, telle que la location libre en ligne la
@@ -1053,6 +1066,12 @@ export interface HeuresLocationDuJour {
   date: string;
   /** La location libre se réserve en ligne ce jour-là : ni fermée, ni le jour complet. */
   ouverte: boolean;
+  /**
+   * Pourquoi elle ne l'est pas, quand `ouverte` est faux : la location libre
+   * en ligne est fermée depuis le tableau de bord, tous les jours (vrai), ou
+   * seulement ce jour-là, complet (faux). Le tunnel ne dit pas la même chose.
+   */
+  fermeeEnLigne: boolean;
   premierDepart: number;
   dernierDepart: number;
   retourAuPlusTard: number;
@@ -1066,12 +1085,19 @@ export interface HeuresLocationDuJour {
 export function heuresLocationDuJour(
   date: string,
   durees: readonly number[],
-  contexte: { horaires: HorairesLocationLibre; sorties: readonly SortieReservee[]; ouverte: boolean },
+  contexte: {
+    horaires: HorairesLocationLibre;
+    sorties: readonly SortieReservee[];
+    ouverte: boolean;
+    /** Fermée en ligne depuis le tableau de bord, tous les jours. */
+    fermeeEnLigne?: boolean;
+  },
   maintenant: Date | number = new Date(),
 ): HeuresLocationDuJour {
   return {
     date,
     ouverte: contexte.ouverte,
+    fermeeEnLigne: contexte.fermeeEnLigne ?? false,
     premierDepart: premierDepartDuJour(date, contexte.horaires),
     dernierDepart: contexte.horaires.dernierDepart,
     retourAuPlusTard: contexte.horaires.retourAuPlusTard,
