@@ -71,11 +71,11 @@ export function ChampPrenom({
         onChange={(evenement) => onChange(evenement.target.value)}
         aria-invalid={erreur ? true : undefined}
         aria-describedby={`${id}-note`}
-        className={`mt-1 h-10 w-full rounded-[var(--radius-bouton)] border bg-white px-3 text-[0.88rem] ${
+        className={`mt-1 h-11 w-full rounded-[var(--radius-bouton)] border bg-white px-3 text-[0.88rem] pointer-fine:h-10 ${
           erreur ? "border-orange-signal" : "border-noir-piste/20"
         }`}
       />
-      <span id={`${id}-note`} className={`mt-1 block text-[0.74rem] ${erreur ? "text-orange-sourd" : "text-gris-cadre"}`}>
+      <span id={`${id}-note`} className={`mt-1 block text-[0.75rem] ${erreur ? "text-orange-sourd" : "text-gris-cadre"}`}>
         {erreur ?? aide}
       </span>
     </label>

@@ -128,7 +128,7 @@ export function IndisponibilitesVelos({
               value={veloId}
               onChange={(evenement) => setVeloId(evenement.target.value)}
               aria-invalid={erreurs.veloId ? true : undefined}
-              className="mt-1 h-10 w-full rounded-[var(--radius-bouton)] border border-noir-piste/20 bg-white px-3 text-[0.88rem]"
+              className="mt-1 h-11 w-full rounded-[var(--radius-bouton)] border border-noir-piste/20 bg-white px-3 text-[0.88rem] pointer-fine:h-10"
             >
               <option value="">Choisir un vélo</option>
               {GAMMES.map((gamme) => {
@@ -146,7 +146,7 @@ export function IndisponibilitesVelos({
                 );
               })}
             </select>
-            {erreurs.veloId && <span className="mt-1 block text-[0.74rem] text-orange-sourd">{erreurs.veloId}</span>}
+            {erreurs.veloId && <span className="mt-1 block text-[0.75rem] text-orange-sourd">{erreurs.veloId}</span>}
           </label>
           <label className="block" htmlFor="indispo-date">
             <span className="text-[0.78rem] font-semibold text-gris-cadre">Jour</span>
@@ -158,9 +158,9 @@ export function IndisponibilitesVelos({
               value={date}
               onChange={(evenement) => setDate(evenement.target.value)}
               aria-invalid={erreurs.date ? true : undefined}
-              className="mt-1 h-10 w-full rounded-[var(--radius-bouton)] border border-noir-piste/20 bg-white px-3 text-[0.88rem]"
+              className="mt-1 h-11 w-full rounded-[var(--radius-bouton)] border border-noir-piste/20 bg-white px-3 text-[0.88rem] pointer-fine:h-10"
             />
-            {erreurs.date && <span className="mt-1 block text-[0.74rem] text-orange-sourd">{erreurs.date}</span>}
+            {erreurs.date && <span className="mt-1 block text-[0.75rem] text-orange-sourd">{erreurs.date}</span>}
           </label>
           <label className="block" htmlFor="indispo-motif">
             <span className="text-[0.78rem] font-semibold text-gris-cadre">Motif, facultatif</span>
@@ -171,7 +171,7 @@ export function IndisponibilitesVelos({
               value={motif}
               onChange={(evenement) => setMotif(evenement.target.value)}
               placeholder="En réparation"
-              className="mt-1 h-10 w-full rounded-[var(--radius-bouton)] border border-noir-piste/20 bg-white px-3 text-[0.88rem]"
+              className="mt-1 h-11 w-full rounded-[var(--radius-bouton)] border border-noir-piste/20 bg-white px-3 text-[0.88rem] pointer-fine:h-10"
             />
           </label>
           <ChampPrenom id="indispo-prenom" valeur={prenom} onChange={setPrenom} erreur={erreurs.prenom} />

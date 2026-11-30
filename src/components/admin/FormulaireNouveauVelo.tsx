@@ -225,7 +225,7 @@ export function FormulaireNouveauVelo({ points, grille }: { points: PointDeRetra
         <button
           type="button"
           onClick={() => setOuvert(false)}
-          className="lien-souligne text-[0.85rem] font-semibold text-gris-cadre"
+          className="lien-souligne cible-elargie text-[0.85rem] font-semibold text-gris-cadre"
         >
           Fermer
         </button>

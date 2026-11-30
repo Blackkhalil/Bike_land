@@ -106,13 +106,13 @@ export function SaisieRetard({
               }}
               aria-invalid={erreurs.minutes ? true : undefined}
               aria-describedby={`retard-${reference}-note`}
-              className={`mt-1 h-10 w-full rounded-[var(--radius-bouton)] border bg-white px-3 text-[0.88rem] tabular-nums ${
+              className={`mt-1 h-11 w-full rounded-[var(--radius-bouton)] border bg-white px-3 text-[0.88rem] tabular-nums pointer-fine:h-10 ${
                 erreurs.minutes ? "border-orange-signal" : "border-noir-piste/20"
               }`}
             />
             <span
               id={`retard-${reference}-note`}
-              className={`mt-1 block text-[0.74rem] ${erreurs.minutes ? "text-orange-sourd" : "text-gris-cadre"}`}
+              className={`mt-1 block text-[0.75rem] ${erreurs.minutes ? "text-orange-sourd" : "text-gris-cadre"}`}
             >
               {erreurs.minutes ??
                 (apercu === null
