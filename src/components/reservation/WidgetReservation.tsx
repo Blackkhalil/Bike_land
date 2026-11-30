@@ -179,7 +179,9 @@ export function WidgetReservation({
   };
 
   return (
-    <div className="rounded-[var(--radius-bloc)] border border-noir-piste/10 bg-white p-6 text-noir-piste sm:p-7">
+    // Rembourrage resserré sous 360 px : les colonnes du calendrier et ses
+    // flèches de 44 px gardent leur place.
+    <div className="rounded-[var(--radius-bloc)] border border-noir-piste/10 bg-white p-4 text-noir-piste min-[360px]:p-6 sm:p-7">
       {aucunVelo ? (
         <div className="rounded-[var(--radius-carte)] bg-orange-signal/15 p-5 text-[0.9rem] leading-relaxed text-orange-sourd">
           Tous les vélos {nom} sont à l&apos;atelier en ce moment. Choisissez une autre gamme, ou
@@ -201,7 +203,9 @@ export function WidgetReservation({
           {/* ----------------------------------------- Choix de formule */}
           <fieldset>
             <legend className="text-[0.95rem] font-semibold">Comment voulez-vous rouler ?</legend>
-            <div className="mt-3 grid gap-2 sm:grid-cols-2">
+            {/* Une seule formule (le road trip passé en groupe, ou la location
+                libre fermée) : sa carte prend toute la largeur, sans moitié vide. */}
+            <div className={`mt-3 grid gap-2 ${sortie && locationLibre ? "sm:grid-cols-2" : ""}`}>
               {(
                 [
                   ...(sortie
