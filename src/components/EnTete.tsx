@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { BoutonLien } from "./Bouton";
 import { Marque } from "./Marque";
@@ -22,7 +22,13 @@ import { navigationPrincipale, navigationSecondaire } from "@/lib/site";
 export function EnTete() {
   const chemin = usePathname();
   const [defile, setDefile] = useState(false);
-  const [menuOuvert, setMenuOuvert] = useState(false);
+  // Le menu s'ouvre pour une page donnée : dès que le chemin change (logo,
+  // « Réserver », retour en arrière), il se referme de lui-même, sans
+  // effet ni rendu en cascade.
+  const [cheminDuMenu, setCheminDuMenu] = useState<string | null>(null);
+  const menuOuvert = cheminDuMenu === chemin;
+  const fermerMenu = () => setCheminDuMenu(null);
+  const boutonMenu = useRef<HTMLButtonElement>(null);
 
   const surAccueil = chemin === "/";
   const opaque = defile || !surAccueil || menuOuvert;
@@ -34,11 +40,24 @@ export function EnTete() {
     return () => window.removeEventListener("scroll", auDefilement);
   }, []);
 
-  // Empêche le défilement de la page derrière le menu plein écran.
+  // Menu ouvert : la page derrière ne défile plus et devient inerte, la
+  // touche Tab ne mène plus aux liens cachés sous le panneau. Échap
+  // referme le menu et rend le focus au bouton qui l'a ouvert.
   useEffect(() => {
-    document.body.style.overflow = menuOuvert ? "hidden" : "";
+    if (!menuOuvert) return;
+    const derriere = document.querySelectorAll<HTMLElement>("#contenu, #contenu ~ footer");
+    document.body.style.overflow = "hidden";
+    derriere.forEach((element) => (element.inert = true));
+    const auClavier = (evenement: KeyboardEvent) => {
+      if (evenement.key !== "Escape") return;
+      setCheminDuMenu(null);
+      boutonMenu.current?.focus();
+    };
+    document.addEventListener("keydown", auClavier);
     return () => {
       document.body.style.overflow = "";
+      derriere.forEach((element) => (element.inert = false));
+      document.removeEventListener("keydown", auClavier);
     };
   }, [menuOuvert]);
 
@@ -54,8 +73,15 @@ export function EnTete() {
           vont donc à droite (flex), avec des marges plus serrées sous
           360 px ; la grille à trois colonnes revient avec la navigation. */}
       <div className="mx-auto flex h-[72px] max-w-[1280px] items-center justify-between gap-2 px-4 min-[360px]:gap-3 min-[360px]:px-5 sm:px-8 lg:grid lg:grid-cols-[auto_1fr_auto] lg:gap-6">
-        <Link href="/" aria-label="Bike Land, retour à l'accueil" className="shrink-0">
-          <Marque />
+        {/* Sous 300 px (téléphone pliant fermé), le symbole reste seul : avec
+            le nom, le bouton du menu sortait de l'écran. */}
+        <Link
+          href="/"
+          aria-label="Bike Land, retour à l'accueil"
+          onClick={fermerMenu}
+          className="flex min-h-11 shrink-0 items-center"
+        >
+          <Marque className="max-[299px]:[&>span:last-child]:hidden" />
         </Link>
 
         <nav aria-label="Navigation principale" className="hidden justify-center gap-9 lg:flex">
@@ -66,7 +92,7 @@ export function EnTete() {
                 key={lien.href}
                 href={lien.href}
                 aria-current={actif ? "page" : undefined}
-                className={`text-[0.9rem] font-medium transition-colors ${
+                className={`inline-flex min-h-11 items-center text-[0.9rem] font-medium transition-colors ${
                   actif ? "text-orange-signal" : "text-craie hover:text-orange-signal"
                 }`}
               >
@@ -79,7 +105,8 @@ export function EnTete() {
         <div className="flex items-center gap-2 min-[360px]:gap-3">
           <Link
             href="/reservation/suivi"
-            className="hidden text-[0.9rem] font-medium text-craie/70 transition-colors hover:text-craie md:block"
+            onClick={fermerMenu}
+            className="hidden text-[0.9rem] font-medium text-craie/70 transition-colors hover:text-craie md:inline-flex md:min-h-11 md:items-center"
           >
             Ma réservation
           </Link>
@@ -88,13 +115,20 @@ export function EnTete() {
               orange passe derrière ce bouton : un bouton orange y
               deviendrait invisible. Il passe donc en craie tant que
               l'en-tête n'est pas opaque. */}
-          <BoutonLien href="/velos" variante={opaque ? "primaire" : "clair"} taille="sm" className="max-[359px]:px-3">
+          <BoutonLien
+            href="/velos"
+            variante={opaque ? "primaire" : "clair"}
+            taille="sm"
+            onClick={fermerMenu}
+            className="max-[359px]:px-3"
+          >
             Réserver
           </BoutonLien>
 
           <button
+            ref={boutonMenu}
             type="button"
-            onClick={() => setMenuOuvert((ouvert) => !ouvert)}
+            onClick={() => setCheminDuMenu(menuOuvert ? null : chemin)}
             aria-expanded={menuOuvert}
             aria-controls="menu-mobile"
             className="grid h-11 w-11 place-items-center rounded-[var(--radius-bouton)] border border-craie/25 lg:hidden"
@@ -126,19 +160,20 @@ export function EnTete() {
         // sur un téléphone tenu à l'horizontale ses derniers liens
         // tomberaient sous l'écran, hors d'atteinte. Il couvre tout l'écran
         // sous l'en-tête : à la hauteur de ses seuls liens, il laissait voir
-        // la page dessous, immobile mais encore cliquable.
+        // la page dessous, immobile mais encore cliquable. Sa marge du bas
+        // laisse place au bandeau de l'exploitant, quand il est affiché.
         <div
           id="menu-mobile"
-          className="h-[calc(100dvh-72px)] overflow-y-auto overscroll-contain border-t border-craie/15 bg-noir-piste px-5 pb-10 pt-6 lg:hidden"
+          className="h-[calc(100dvh-72px)] overflow-y-auto overscroll-contain border-t border-craie/15 bg-noir-piste px-4 pb-[calc(2.5rem+var(--hauteur-bandeau,0px))] pt-6 min-[360px]:px-5 sm:px-8 lg:hidden"
         >
           <nav aria-label="Navigation mobile" className="flex flex-col">
             {[...navigationPrincipale, ...navigationSecondaire].map((lien) => (
               <Link
                 key={lien.href}
                 href={lien.href}
-                // La fermeture se fait au clic : un effet sur le chemin
-                // déclencherait un rendu en cascade à chaque navigation.
-                onClick={() => setMenuOuvert(false)}
+                // Un lien vers la page en cours ne change pas le chemin :
+                // le clic referme donc aussi le menu.
+                onClick={fermerMenu}
                 className="titre-editorial border-b border-craie/12 py-4 text-[1.75rem] text-craie"
               >
                 {lien.libelle}

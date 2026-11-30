@@ -17,17 +17,19 @@ const variantes: Record<Variante, string> = {
 };
 
 // Cibles tactiles : 44px minimum au doigt (brief §4), ce que garantit
-// `py-3` en taille md et au-delà.
+// `py-3` en taille md et au-delà, et `min-h-11` en taille sm. Sous 360 px,
+// la taille lg resserre ses marges pour garder son libellé sur une ligne.
 const tailles: Record<Taille, string> = {
-  sm: "px-4 py-2.5 text-[0.8rem]",
+  sm: "min-h-11 px-4 py-2.5 text-[0.8rem]",
   md: "px-6 py-3 text-sm",
-  lg: "px-8 py-4 text-[0.95rem]",
+  lg: "px-8 py-4 text-[0.95rem] max-[359px]:px-4",
 };
 
 // Angles droits partout dans le site ; le bouton est la seule exception
-// autorisée, à 2px (brief §2).
+// autorisée, à 2px (brief §2). Un libellé sur deux lignes reste centré et
+// équilibré : un lien aligne son texte à gauche, là où un bouton le centre.
 const base =
-  "inline-flex items-center justify-center gap-2 rounded-[var(--radius-bouton)] font-semibold " +
+  "inline-flex items-center justify-center gap-2 rounded-[var(--radius-bouton)] text-center text-balance font-semibold " +
   "uppercase tracking-[0.06em] transition-colors duration-200 " +
   "disabled:pointer-events-none disabled:opacity-45";
 
