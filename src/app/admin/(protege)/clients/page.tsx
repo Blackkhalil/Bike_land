@@ -122,7 +122,7 @@ export default async function PageClientsAdmin({ searchParams }: { searchParams:
       {/* Une fiche par client, deux par ligne sur tablette, plutôt qu'un
           tableau de 770 px qu'il faudrait faire glisser. Avec la barre
           latérale, ouverte dès lg, il ne tient qu'à partir de xl. */}
-      <ul className="mt-8 grid gap-3 md:grid-cols-2 xl:hidden">
+      <ul className="mt-8 grid grid-cols-1 gap-3 md:grid-cols-2 xl:hidden">
         {affichees.map((fiche) => (
           <li
             key={fiche.client.id}
