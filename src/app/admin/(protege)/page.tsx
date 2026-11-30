@@ -76,12 +76,14 @@ function TitreBloc({
         </h2>
         <p className="mt-1.5 text-[0.88rem] text-gris-cadre">{question}</p>
       </div>
+      {/* 44 px de zone tactile sans bouger le texte (marges négatives), le
+          soulignement restant collé au texte, sur le span. */}
       {action && (
         <Link
           href={action.href}
-          className="lien-souligne cible-elargie text-[0.85rem] font-semibold text-orange-sourd"
+          className="-my-3 inline-flex min-h-11 items-center text-[0.85rem] font-semibold text-orange-sourd"
         >
-          {action.libelle}
+          <span className="lien-souligne">{action.libelle}</span>
         </Link>
       )}
     </div>
@@ -117,14 +119,10 @@ export default async function PageTableauDeBord({ searchParams }: { searchParams
     ? (demandee as Granularite)
     : "mois";
 
-  const [reservations, velos, clients] = await Promise.all([
-    depot.listerReservations(),
-    depot.listerVelos(),
-    depot.listerClients(),
-  ]);
+  const [reservations, velos] = await Promise.all([depot.listerReservations(), depot.listerVelos()]);
 
   const periode = construirePeriode(granularite);
-  const stats = calculerStatistiques(reservations, velos, clients, periode);
+  const stats = calculerStatistiques(reservations, velos, periode);
 
   // Les réglages d'ouverture, et ce qu'ils donnent côté client : le
   // prochain départ réellement proposé pour chaque créneau ouvert.
@@ -210,13 +208,13 @@ export default async function PageTableauDeBord({ searchParams }: { searchParams
           </Suspense>
           <a
             href={`/api/admin/export?periode=${granularite}`}
-            className="rounded-full bg-noir-piste px-5 py-2.5 text-[0.82rem] font-semibold text-craie transition-colors hover:bg-orange-signal hover:text-noir-piste"
+            className="inline-flex min-h-11 items-center rounded-full bg-noir-piste px-5 py-2.5 text-[0.82rem] font-semibold text-craie transition-colors hover:bg-orange-signal hover:text-noir-piste pointer-fine:min-h-0"
           >
             Exporter en CSV
           </a>
           <a
             href={`/api/admin/export?periode=${granularite}&format=pdf`}
-            className="rounded-full border border-noir-piste/25 px-5 py-2.5 text-[0.82rem] font-semibold transition-colors hover:bg-noir-piste hover:text-craie"
+            className="inline-flex min-h-11 items-center rounded-full border border-noir-piste/25 px-5 py-2.5 text-[0.82rem] font-semibold transition-colors hover:bg-noir-piste hover:text-craie pointer-fine:min-h-0"
           >
             Exporter en PDF
           </a>
@@ -304,10 +302,12 @@ export default async function PageTableauDeBord({ searchParams }: { searchParams
                 : "En espèces au départ, avec la pièce d'identité. À rendre au retour du vélo."
             }
           />
+          {/* La 5e tuile prend la place restante : pas de trou en 2 ou 3 colonnes. */}
           <TuileStat
             libelle="Vélos disponibles"
             valeur={`${formatNombre(stats.velosDisponibles)} sur ${velos.length}`}
             aide="Ni sortis, ni immobilisés à l'atelier."
+            className="sm:col-span-2"
           />
         </div>
       </section>
@@ -468,7 +468,9 @@ export default async function PageTableauDeBord({ searchParams }: { searchParams
           titre="L'argent"
           question="Ce qui a été encaissé pendant la période, quelle que soit la date de la sortie, et si c'est mieux qu'avant."
         />
-        <div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {/* Trois colonnes au plus : à 1 280 px, chaque tuile garde 312 px, assez
+            pour un montant à 8 chiffres. La 5e tuile prend la place restante. */}
+        <div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           <TuileStat
             libelle="Chiffre d'affaires"
             valeur={formatXof(stats.chiffreAffaires.valeur)}
@@ -515,6 +517,7 @@ export default async function PageTableauDeBord({ searchParams }: { searchParams
                 ? "Aucun vélo dehors en location libre."
                 : "Espèces détenues pour des vélos encore dehors. À rendre au retour, hors chiffre d'affaires."
             }
+            className="sm:col-span-2"
           />
         </div>
       </section>

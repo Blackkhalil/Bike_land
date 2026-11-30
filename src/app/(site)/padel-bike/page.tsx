@@ -86,16 +86,16 @@ export default async function PagePadelBike() {
   const etapes = [
     {
       titre: `Le départ à vélo, à ${horairePadel(padel)}`,
-      detail: "Rendez-vous au point de départ un quart d'heure avant : un vélo et un casque pour chacun.",
+      detail: "Rendez-vous au point de départ un quart d'heure avant\u00a0: un vélo et un casque pour chacun.",
     },
-    { titre: "La balade jusqu'au padel", detail: "On roule ensemble, dans la bonne humeur : c'est l'échauffement." },
+    { titre: "La balade jusqu'au padel", detail: "On roule ensemble, dans la bonne humeur\u00a0: c'est l'échauffement." },
     {
       titre: `${formatDureeHeures(padel.dureePadelHeures)} de padel`,
       detail: "Sur le terrain, entre amis, à votre rythme.",
     },
     {
       titre: "Le retour",
-      detail: `On rentre à vélo, ensemble : les vélos sont rendus vers ${formatHeureMinute(padel.retour)}.`,
+      detail: `On rentre à vélo, ensemble\u00a0: les vélos sont rendus vers ${formatHeureMinute(padel.retour)}.`,
     },
   ];
 
@@ -187,7 +187,7 @@ export default async function PagePadelBike() {
             <div className="rounded-[var(--radius-bloc)] bg-white p-6">
               <p className="etiquette opacity-75">Bon à savoir</p>
               <ul className="mt-3 space-y-2.5 text-[0.9rem] leading-relaxed">
-                <li>Un vélo vous est attribué : le prix est le même pour tous nos vélos.</li>
+                <li>Un vélo vous est attribué&nbsp;: le prix est le même pour tous nos vélos.</li>
                 <li>Venez en tenue de sport, prêt à pédaler puis à jouer.</li>
                 <li>Sans caution&nbsp;: la sortie est encadrée.</li>
                 <li>

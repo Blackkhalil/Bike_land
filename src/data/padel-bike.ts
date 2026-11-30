@@ -53,9 +53,13 @@ export function horairePadel(reglages: Pick<ReglagesPadel, "depart">): string {
   return formatHeureMinute(reglages.depart);
 }
 
-/** « 18 h 30 - 22 h 30 » : du départ au retour des vélos. */
+/**
+ * « 18 h 30 - 22 h 30 » : du départ au retour des vélos. La plage ne se
+ * coupe jamais : espaces insécables autour du tiret, et un gluon (U+2060)
+ * juste après lui, faute de quoi la ligne pouvait encore finir sur « - ».
+ */
 export function plageHorairePadel(reglages: Pick<ReglagesPadel, "depart" | "retour">): string {
-  return `${formatHeureMinute(reglages.depart)} - ${formatHeureMinute(reglages.retour)}`;
+  return `${formatHeureMinute(reglages.depart)}\u00a0-\u2060\u00a0${formatHeureMinute(reglages.retour)}`;
 }
 
 /** L'instant du départ ce jour-là, heure du Bénin, en millisecondes UTC. */
@@ -230,7 +234,7 @@ export function motifRefusPadel(
       message:
         reglages.jours.length === 0 && reglages.dates.length === 0
           ? "Aucun départ de Padel bike n'est programmé pour le moment. Écrivez-nous sur WhatsApp."
-          : `Padel bike ne part pas ce jour-là : il part ${programme}, à ${horairePadel(reglages)}. Choisissez un autre jour.`,
+          : `Padel bike ne part pas ce jour-là\u00a0: il part ${programme}, à ${horairePadel(reglages)}. Choisissez un autre jour.`,
     };
   }
   if (departEnConflit(reglages, date)) {
@@ -243,7 +247,7 @@ export function motifRefusPadel(
     return {
       code: "DATE",
       message:
-        `La réservation en ligne de ce départ est close : on réserve ${delaiPadelEnClair(reglages)}. ` +
+        `La réservation en ligne de ce départ est close\u00a0: on réserve ${delaiPadelEnClair(reglages)}. ` +
         "Écrivez-nous sur WhatsApp, il reste peut-être de la place, ou choisissez un autre jour.",
     };
   }

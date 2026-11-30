@@ -38,7 +38,6 @@ import {
   type SortieOctobreRose,
 } from "@/data/octobre-rose";
 import type { CodeCreneau } from "@/data/offres";
-import type { DateISO } from "@/lib/dates";
 import { formatDateAvecJour, formatXof } from "@/lib/format";
 
 /** Les deux départs du road trip : le samedi et le dimanche matin. */
@@ -112,9 +111,12 @@ export function jourDeLaSortie(sortie: SortieOctobreRose): string {
   return jour.charAt(0).toUpperCase() + jour.slice(1);
 }
 
-/** « 16 h 30 - 17 h 30 » : du départ au retour d'une sortie. */
+/**
+ * « 16 h 30 - 17 h 30 » : du départ au retour d'une sortie, sans coupure
+ * possible (espaces insécables et gluon U+2060 après le tiret).
+ */
 export function horaireDeLaSortie(sortie: SortieOctobreRose): string {
-  return `${formatHoraire(sortie.depart)} - ${formatHoraire(sortie.retour)}`;
+  return `${formatHoraire(sortie.depart)}\u00a0-\u2060\u00a0${formatHoraire(sortie.retour)}`;
 }
 
 /**

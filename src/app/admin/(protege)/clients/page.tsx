@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 
 import { Pastille } from "@/components/ui";
 import { exigerSessionAdmin } from "@/lib/admin";
@@ -80,6 +81,13 @@ export default async function PageClientsAdmin({ searchParams }: { searchParams:
 
   const recurrents = fiches.filter((fiche) => fiche.nombre > 1).length;
 
+  // Les 80 plus gros clients par défaut, pour garder une page légère ;
+  // ?tous=1 les montre tous. Les données sont déjà chargées : seul
+  // l'affichage est limité, et la page le dit sous la liste.
+  const tous = parametres.tous === "1";
+  const affichees = tous ? fiches : fiches.slice(0, 80);
+  const lienTous = `/admin/clients?${new URLSearchParams(recherche ? { q: recherche, tous: "1" } : { tous: "1" })}`;
+
   return (
     <div>
       <header className="flex flex-wrap items-end justify-between gap-4">
@@ -100,11 +108,11 @@ export default async function PageClientsAdmin({ searchParams }: { searchParams:
             defaultValue={recherche}
             placeholder="Nom ou email"
             aria-label="Rechercher un client"
-            className="h-11 min-w-0 flex-1 rounded-full border border-noir-piste/20 px-4 text-[0.85rem] sm:h-9 sm:w-56 sm:flex-none"
+            className="h-11 min-w-0 flex-1 rounded-full border border-noir-piste/20 px-4 text-[0.85rem] pointer-fine:h-9 sm:w-56 sm:flex-none"
           />
           <button
             type="submit"
-            className="h-11 rounded-full bg-noir-piste px-5 text-[0.82rem] font-semibold text-craie sm:h-9"
+            className="h-11 rounded-full bg-noir-piste px-5 text-[0.82rem] font-semibold text-craie pointer-fine:h-9"
           >
             Chercher
           </button>
@@ -114,8 +122,8 @@ export default async function PageClientsAdmin({ searchParams }: { searchParams:
       {/* Une fiche par client, deux par ligne sur tablette, plutôt qu'un
           tableau de 770 px qu'il faudrait faire glisser. Avec la barre
           latérale, ouverte dès lg, il ne tient qu'à partir de xl. */}
-      <ul className="mt-8 grid gap-3 md:grid-cols-2 xl:hidden">
-        {fiches.slice(0, 80).map((fiche) => (
+      <ul className="mt-8 grid grid-cols-1 gap-3 md:grid-cols-2 xl:hidden">
+        {affichees.map((fiche) => (
           <li
             key={fiche.client.id}
             className="rounded-[var(--radius-carte)] border border-noir-piste/12 bg-white p-4"
@@ -136,12 +144,14 @@ export default async function PageClientsAdmin({ searchParams }: { searchParams:
             {fiche.contact.telephone && (
               <a
                 href={`tel:${fiche.contact.telephone.replace(/\s+/g, "")}`}
-                className="cible-elargie mt-0.5 inline-block text-[0.84rem] font-semibold text-orange-sourd"
+                className="-my-3 inline-flex min-h-11 items-center text-[0.84rem] font-semibold text-orange-sourd"
               >
                 {fiche.contact.telephone}
               </a>
             )}
-            <dl className="mt-3 grid grid-cols-3 gap-x-3 text-[0.82rem]">
+            {/* Le montant insécable garde sa largeur : la dernière colonne,
+                la date, prend ce qui reste. */}
+            <dl className="mt-3 grid grid-cols-[auto_auto_minmax(0,1fr)] gap-x-3 text-[0.82rem]">
               <div>
                 <dt className="text-[0.75rem] text-gris-cadre">Locations</dt>
                 <dd className="font-semibold tabular-nums">{fiche.nombre}</dd>
@@ -168,7 +178,7 @@ export default async function PageClientsAdmin({ searchParams }: { searchParams:
         <table className="w-full min-w-[48rem] border-collapse text-left text-[0.85rem]">
           <caption className="sr-only">Base clients constituée à partir des réservations</caption>
           <thead>
-            <tr className="border-b border-noir-piste/15 text-[0.72rem] uppercase tracking-[0.1em] text-gris-cadre">
+            <tr className="border-b border-noir-piste/15 text-xs uppercase tracking-[0.1em] text-gris-cadre">
               <th scope="col" className="py-3 pr-4 font-semibold">Client</th>
               <th scope="col" className="py-3 pr-4 font-semibold">Contact</th>
               <th scope="col" className="py-3 pr-4 text-right font-semibold">Locations</th>
@@ -178,7 +188,7 @@ export default async function PageClientsAdmin({ searchParams }: { searchParams:
             </tr>
           </thead>
           <tbody>
-            {fiches.slice(0, 80).map((fiche) => (
+            {affichees.map((fiche) => (
               <tr key={fiche.client.id} className="border-b border-noir-piste/8">
                 <td className="py-3 pr-4 font-semibold">
                   {fiche.contact.prenom} {fiche.contact.nom}
@@ -186,7 +196,12 @@ export default async function PageClientsAdmin({ searchParams }: { searchParams:
                 <td className="py-3 pr-4 text-gris-cadre">
                   {fiche.client.email}
                   {fiche.contact.telephone && (
-                    <span className="block text-[0.78rem]">{fiche.contact.telephone}</span>
+                    <a
+                      href={`tel:${fiche.contact.telephone.replace(/\s+/g, "")}`}
+                      className="lien-souligne block w-fit text-[0.78rem]"
+                    >
+                      {fiche.contact.telephone}
+                    </a>
                   )}
                 </td>
                 <td className="py-3 pr-4 text-right tabular-nums">{fiche.nombre}</td>
@@ -214,6 +229,18 @@ export default async function PageClientsAdmin({ searchParams }: { searchParams:
           </p>
         )}
       </div>
+
+      {affichees.length < fiches.length && (
+        <div className="mt-4 flex flex-wrap items-center gap-x-4 text-[0.85rem] text-gris-cadre">
+          <p>
+            {formatNombre(affichees.length)} clients affichés sur {formatNombre(fiches.length)}, ceux
+            qui ont le plus dépensé d&apos;abord.
+          </p>
+          <Link href={lienTous} className="inline-flex min-h-11 items-center font-semibold text-orange-sourd">
+            <span className="lien-souligne">Voir les {formatNombre(fiches.length)} clients</span>
+          </Link>
+        </div>
+      )}
 
       <p className="mt-6 rounded-[var(--radius-carte)] border border-noir-piste/12 p-6 text-[0.85rem] leading-relaxed text-gris-cadre">
         Ces données sont conservées trois ans après la dernière location, et les pièces

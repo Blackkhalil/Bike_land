@@ -51,12 +51,12 @@ export default async function PageDonneesPersonnelles() {
   return (
     <PageLegale
       titre="Protection des données personnelles"
-      miseAJour={groupe ? "11 novembre 2026" : "14 octobre 2026"}
+      miseAJour="30 novembre 2026"
       sousTitre="Nous collectons le strict nécessaire à la location, et rien de plus. Cette page dit précisément quoi, pourquoi et pour combien de temps."
     >
       <ArticleLegal titre="Responsable du traitement">
         <p>
-          {site.nom}, {site.adresse.ville}, {site.adresse.pays}. Contact :{" "}
+          {site.nom}, {site.adresse.ville}, {site.adresse.pays}. Contact&nbsp;:{" "}
           {site.email}.
         </p>
         <p>
@@ -67,50 +67,50 @@ export default async function PageDonneesPersonnelles() {
       </ArticleLegal>
 
       <ArticleLegal titre="Données collectées et finalités">
-        <p>Nous traitons uniquement les données suivantes :</p>
+        <p>Nous traitons uniquement les données suivantes&nbsp;:</p>
         <ul className="ml-5 list-disc space-y-2">
           <li>
-            <strong>Identité et contact</strong> : prénom, nom, adresse email, numéro de
-            téléphone. Finalité : établir le contrat de location, envoyer la confirmation, la
+            <strong>Identité et contact</strong>&nbsp;: prénom, nom, adresse email, numéro de
+            téléphone. Finalité&nbsp;: établir le contrat de location, envoyer la confirmation, la
             facture et le lien de suivi, vous joindre en cas d&apos;imprévu.
           </li>
           <li>
-            <strong>Réservation</strong> : vélo, dates, options, point de départ, montant.
-            Finalité : exécuter la location et tenir la comptabilité.
+            <strong>Réservation</strong>&nbsp;: vélo, dates, options, point de départ, montant.
+            Finalité&nbsp;: exécuter la location et tenir la comptabilité.
           </li>
           <li>
-            <strong>Paiement</strong> : identifiant de transaction et moyen utilisé.{" "}
-            <em>Aucune coordonnée bancaire n&apos;est reçue ni stockée par Bike Land</em> : elles
+            <strong>Paiement</strong>&nbsp;: identifiant de transaction et moyen utilisé.{" "}
+            <em>Aucune coordonnée bancaire n&apos;est reçue ni stockée par Bike Land</em>&nbsp;: elles
             sont traitées par l&apos;agrégateur de paiement.
           </li>
           <li>
-            <strong>Message libre</strong> : le texte que vous nous adressez, s&apos;il y a lieu.
+            <strong>Message libre</strong>&nbsp;: le texte que vous nous adressez, s&apos;il y a lieu.
           </li>
           {groupe && (
             <li>
-              <strong>Capture d&apos;écran pour la réduction</strong> (Road trip en groupe) : si vous demandez
+              <strong>Capture d&apos;écran pour la réduction</strong> (Road trip en groupe)&nbsp;: si vous demandez
               la réduction, la capture que vous envoyez, qui montre votre abonnement à l&apos;un de nos
-              comptes ou votre story. Finalité : vérifier que la réduction vous est due. Elle peut faire
-              apparaître votre nom d&apos;utilisateur et votre photo de profil : envoyez seulement l&apos;écran
+              comptes ou votre story. Finalité&nbsp;: vérifier que la réduction vous est due. Elle peut faire
+              apparaître votre nom d&apos;utilisateur et votre photo de profil&nbsp;: envoyez seulement l&apos;écran
               demandé.
             </li>
           )}
         </ul>
         <p>
-          Aucun compte n&apos;est créé : votre fiche client se constitue à partir de votre
+          Aucun compte n&apos;est créé&nbsp;: votre fiche client se constitue à partir de votre
           première réservation, et sert à vous reconnaître si vous revenez.
         </p>
       </ArticleLegal>
 
       <ArticleLegal titre="Base légale">
         <p>
-          L&apos;exécution du contrat de location pour les données de réservation et de contact ;
-          le respect d&apos;obligations légales, notamment comptables, pour les factures ; votre
+          L&apos;exécution du contrat de location pour les données de réservation et de contact&nbsp;;
+          le respect d&apos;obligations légales, notamment comptables, pour les factures&nbsp;; votre
           consentement pour toute communication non liée à une location en cours.
         </p>
         {groupe && (
           <p>
-            La capture d&apos;écran pour la réduction repose sur votre choix : rien ne vous oblige à
+            La capture d&apos;écran pour la réduction repose sur votre choix&nbsp;: rien ne vous oblige à
             l&apos;envoyer, et sans elle vous réservez simplement au prix sans réduction.
           </p>
         )}
@@ -132,7 +132,7 @@ export default async function PageDonneesPersonnelles() {
               plus tard {CONSERVATION_CAPTURE_JOURS}&nbsp;jours après son envoi
               {iaActive ? (
                 <>
-                  {" "}; {CONSERVATION_ANTHROPIC_JOURS}&nbsp;jours chez Anthropic (voir plus bas).
+                  &nbsp;; {CONSERVATION_ANTHROPIC_JOURS}&nbsp;jours chez Anthropic (voir plus bas).
                 </>
               ) : (
                 "."
@@ -151,7 +151,7 @@ export default async function PageDonneesPersonnelles() {
         <p>
           Les données ne sont ni vendues, ni louées, ni cédées. Elles sont accessibles à
           l&apos;équipe de {site.nom} et à nos sous-traitants techniques, strictement pour ce qui
-          leur incombe : l&apos;hébergeur du site et de la base de données, l&apos;agrégateur de
+          leur incombe&nbsp;: l&apos;hébergeur du site et de la base de données, l&apos;agrégateur de
           {iaActive ? (
             <>
               paiement, le service d&apos;envoi des emails transactionnels et, pour les offres de groupe,
@@ -182,18 +182,18 @@ export default async function PageDonneesPersonnelles() {
       <ArticleLegal titre="Assistant d'intelligence artificielle (offres de groupe)">
         <p>
           Si vous demandez la réduction du Road trip en groupe, nous faisons appel à Claude, un
-          assistant d&apos;intelligence artificielle de la société Anthropic, pour une seule tâche :
+          assistant d&apos;intelligence artificielle de la société Anthropic, pour une seule tâche&nbsp;:
           vérifier votre capture d&apos;écran.
         </p>
         <p>
           L&apos;image est transmise à Anthropic, et Claude nous dit si elle montre un abonnement à
           l&apos;un de nos comptes ou une story qui nous identifie. Nous ne consultons jamais la liste de
-          nos abonnés. En cas de doute, notre équipe vérifie la capture à la main ; la réduction
+          nos abonnés. En cas de doute, notre équipe vérifie la capture à la main&nbsp;; la réduction
           n&apos;est jamais accordée par défaut. Si le résultat vous semble faux, écrivez-nous à{" "}
-          {site.email} : une personne de notre équipe regardera votre capture.
+          {site.email}&nbsp;: une personne de notre équipe regardera votre capture.
         </p>
         <p>
-          <strong>Transfert hors du Bénin.</strong> Anthropic est établie aux États-Unis : votre capture
+          <strong>Transfert hors du Bénin.</strong> Anthropic est établie aux États-Unis&nbsp;: votre capture
           quitte donc le Bénin pour y être traitée. Anthropic agit pour le compte de {site.nom}, comme
           sous-traitant, selon ses conditions commerciales.
         </p>
@@ -217,15 +217,15 @@ export default async function PageDonneesPersonnelles() {
         </p>
         <p>
           <strong>Aucun cookie n&apos;est déposé</strong> et aucun identifiant durable ne vous
-          est attribué : vous n&apos;êtes pas suivi d&apos;une visite à l&apos;autre, ni d&apos;un
-          site à l&apos;autre. Ce qui est enregistré est agrégé : la page consultée, la page
+          est attribué&nbsp;: vous n&apos;êtes pas suivi d&apos;une visite à l&apos;autre, ni d&apos;un
+          site à l&apos;autre. Ce qui est enregistré est agrégé&nbsp;: la page consultée, la page
           d&apos;où vous venez, le type d&apos;appareil, le navigateur et le pays. Votre adresse
-          IP sert uniquement à déterminer le pays, puis elle est écartée ; elle n&apos;est pas
+          IP sert uniquement à déterminer le pays, puis elle est écartée&nbsp;; elle n&apos;est pas
           conservée.
         </p>
         <p>
           C&apos;est aussi pour cette raison que ce site ne vous impose aucune bannière de
-          consentement : il n&apos;y a rien à consentir. Si vous souhaitez malgré tout ne pas
+          consentement&nbsp;: il n&apos;y a rien à consentir. Si vous souhaitez malgré tout ne pas
           être compté, activez l&apos;option «&nbsp;Ne pas me pister&nbsp;» de votre navigateur, elle est
           respectée.
         </p>
@@ -234,7 +234,7 @@ export default async function PageDonneesPersonnelles() {
       <ArticleLegal titre="Sécurité">
         <p>
           Les échanges sont chiffrés (HTTPS). Les liens de suivi de réservation reposent sur un
-          jeton signé dont seule l&apos;empreinte est conservée en base : une copie de la base ne
+          jeton signé dont seule l&apos;empreinte est conservée en base&nbsp;: une copie de la base ne
           permet pas de fabriquer un lien valide. Les accès à l&apos;espace d&apos;administration
           sont protégés par mot de passe.
         </p>
@@ -243,7 +243,7 @@ export default async function PageDonneesPersonnelles() {
       <ArticleLegal titre="Vos droits">
         <p>
           Vous disposez d&apos;un droit d&apos;accès, de rectification, d&apos;effacement,
-          d&apos;opposition et de portabilité. Écrivez à {site.email} : nous répondons sous 30
+          d&apos;opposition et de portabilité. Écrivez à {site.email}&nbsp;: nous répondons sous 30
           jours. Une pièce d&apos;identité peut vous être demandée en cas de doute sérieux sur
           l&apos;identité du demandeur.
         </p>
@@ -260,21 +260,20 @@ export default async function PageDonneesPersonnelles() {
           l&apos;accès à l&apos;espace d&apos;administration.
         </p>
         <p>
-          Quand vous fermez une annonce de saison, comme celle d&apos;Octobre rose, votre navigateur
-          retient sur votre appareil que vous l&apos;avez vue, pour ne pas vous la remontrer. Le
-          temps de votre visite, il retient aussi le produit que vous avez choisi, pour ouvrir la
-          réservation dessus.{" "}
+          Le temps de votre visite, votre navigateur retient sur votre appareil le produit que vous
+          avez choisi, pour ouvrir la réservation dessus.{" "}
           {groupe ? (
             <>
-              Si vous utilisez notre assistant de réservation de groupe, il garde aussi vos réponses le
-              temps de votre visite, coordonnées comprises, pour reprendre la discussion si la page se
-              recharge ; elles ne nous parviennent qu&apos;au moment où vous demandez un prix ou réservez.
+              Il retient aussi que vous avez vu l&apos;invitation de notre assistant de réservation de
+              groupe, pour ne pas vous la remontrer. Si vous utilisez cet assistant, il garde vos réponses
+              le temps de votre visite, coordonnées comprises, pour reprendre la discussion si la page se
+              recharge&nbsp;; elles ne nous parviennent qu&apos;au moment où vous demandez un prix ou réservez.
               Ces informations ne nous sont pas transmises autrement, et vous pouvez les effacer en
               vidant les données du site dans votre navigateur.
             </>
           ) : (
             <>
-              Ces informations ne nous sont pas transmises, et vous pouvez les effacer en vidant les
+              Cette information ne nous est pas transmise, et vous pouvez l&apos;effacer en vidant les
               données du site dans votre navigateur.
             </>
           )}

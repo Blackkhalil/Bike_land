@@ -4,7 +4,7 @@ import { insecables } from "@/lib/offres-groupe/textes-chat";
 
 /** La pastille du jour, au-dessus des bulles. */
 const PASTILLE_JOUR =
-  "rounded-full bg-white/90 px-3 py-1 text-[0.72rem] font-semibold text-gris-cadre shadow-[0_1px_0.5px_rgba(14,14,14,0.12)]";
+  "rounded-full bg-white/90 px-3 py-1 text-xs font-semibold text-gris-cadre shadow-[0_1px_0.5px_rgba(14,14,14,0.12)]";
 
 /**
  * Le jour de la discussion (« Aujourd'hui »), en haut des bulles, comme sur
@@ -102,7 +102,7 @@ function Bulle({ message, premier, dernier }: { message: MessageChat; premier: b
       {heure && (
         <span
           aria-hidden="true"
-          className={`whitespace-nowrap text-[0.68rem] leading-none tabular-nums ${client ? "text-noir-piste/80" : "text-gris-cadre"} ${
+          className={`whitespace-nowrap text-xs leading-none tabular-nums ${client ? "text-noir-piste/80" : "text-gris-cadre"} ${
             large ? "mt-1.5 block text-right" : "absolute bottom-1.5 right-2.5"
           }`}
         >

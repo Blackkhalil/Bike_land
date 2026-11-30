@@ -1,7 +1,7 @@
 import { BoutonLien } from "@/components/Bouton";
 import { VeloTilt } from "@/components/accueil/VeloTilt";
-import { GRILLE_HORAIRE, prixEntreeLocation, prixMinimumLocation, type GammeVelo } from "@/data/offres";
-import { formatXof } from "@/lib/format";
+import { GAMMES, GRILLE_HORAIRE, prixEntreeLocation, prixMinimumLocation, type GammeVelo } from "@/data/offres";
+import { formatNombre } from "@/lib/format";
 
 /**
  * Le vélo en pleine page, façon fiche produit.
@@ -29,8 +29,10 @@ export function VeloEnVedette({
   /** La grille réglée dans l'administration (Réglages des produits). */
   grille?: Record<GammeVelo, readonly { heures: number; prixXof: number }[]>;
 }) {
-  const prixPrestige = prixEntreeLocation("PRESTIGE", grille);
+  // L'heure la moins chère et la plus chère du parc, lues dans la grille
+  // réglée : la fourchette suit chaque changement de tarif.
   const prixMinimum = prixMinimumLocation(grille);
+  const prixMaximum = Math.max(...GAMMES.map((gamme) => prixEntreeLocation(gamme.code, grille)));
 
   return (
     <section className="relative isolate overflow-hidden bg-noir-piste text-craie">
@@ -68,7 +70,9 @@ export function VeloEnVedette({
       <div className="mx-auto grid max-w-[1280px] grid-cols-1 items-center gap-10 px-5 py-20 sm:px-8 lg:grid-cols-[1fr_1.15fr] lg:gap-0 lg:py-28">
         {/* Plan 3, le vélo à cheval sur la bande. Premier dans le
             balisage : c'est le sujet, et un lecteur d'écran comme un
-            téléphone le rencontrent d'abord. */}
+            téléphone le rencontrent d'abord. Sur tablette, `w-full` garde
+            sa place pendant le chargement de la photo : centré par ses
+            marges, un élément de grille se réduit sinon à son contenu. */}
         <VeloTilt
           source="/images/micke-lindstrom-Vz4O-jhHvfk-unsplash.jpg"
           alt="Vélo vu de profil"
@@ -77,7 +81,7 @@ export function VeloEnVedette({
           surFondSombre
           rotationEntree={-18}
           fusionEcran
-          className="-mx-5 lg:order-2 lg:mx-0 lg:-ml-24 lg:w-[calc(100%+10rem)]"
+          className="-mx-5 sm:mx-auto sm:w-full sm:max-w-md lg:order-2 lg:mx-0 lg:max-w-none lg:-ml-24 lg:w-[calc(100%+10rem)]"
         />
 
         <div className="relative z-10 max-w-xl lg:order-1">
@@ -89,16 +93,23 @@ export function VeloEnVedette({
             prêtes à rouler
           </h2>
 
-          {/* Le prix d'entrée, avec celui du haut de gamme barré à côté :
-              le client situe immédiatement l'amplitude du parc. Rien
-              quand la location libre est fermée en ligne. */}
+          {/* La fourchette des prix à l'heure, du Classique au Prestige : le
+              client situe d'un coup d'œil l'amplitude du parc. Un prix
+              barré ressemblait à une promotion. Rien quand la location
+              libre est fermée en ligne. */}
           {locationLibre && (
-            <p className="mt-5 flex flex-wrap items-baseline gap-3">
-              <span className="font-display text-[0.95rem] font-semibold text-craie/45 line-through tabular-nums">
-                {formatXof(prixPrestige)}
-              </span>
+            <p className="mt-5 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+              {prixMaximum > prixMinimum && (
+                <>
+                  <span className="text-[0.95rem] text-craie/70">de</span>
+                  <span className="font-display text-[2rem] font-extrabold leading-none tabular-nums text-orange-signal">
+                    {formatNombre(prixMinimum)}
+                  </span>
+                  <span className="text-[0.95rem] text-craie/70">à</span>
+                </>
+              )}
               <span className="font-display text-[2rem] font-extrabold leading-none tabular-nums text-orange-signal">
-                {formatXof(prixMinimum)}
+                {formatNombre(prixMaximum)}&nbsp;F
               </span>
               <span className="text-[0.88rem] text-craie/70">l&apos;heure, frais compris</span>
             </p>

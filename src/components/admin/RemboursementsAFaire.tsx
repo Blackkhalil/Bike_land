@@ -98,7 +98,7 @@ export function RemboursementsAFaire({ remboursements }: { remboursements: Rembo
               <p className="font-display text-[1.3rem] font-bold tabular-nums">{montantF(remboursement.montantXof)}</p>
               <Link
                 href={`/admin/reservations?detail=${encodeURIComponent(remboursement.reference)}`}
-                className="lien-souligne font-mono text-[0.78rem]"
+                className="lien-souligne cible-elargie font-mono text-[0.78rem]"
               >
                 {remboursement.reference}
               </Link>

@@ -237,11 +237,6 @@ export function sortiesOctobreRoseAVenir(maintenant: Date | number): SortieOctob
     .sort((a, b) => a.date.localeCompare(b.date));
 }
 
-/** La prochaine sortie à partir, ou `null` s'il n'y en a plus (ou pas encore). */
-export function prochaineSortieOctobreRose(maintenant: Date | number): SortieOctobreRose | null {
-  return sortiesOctobreRoseAVenir(maintenant)[0] ?? null;
-}
-
 /**
  * La campagne est-elle en cours ? Tout octobre de son année, et jusqu'au
  * départ de la dernière sortie quand des sorties sont fixées : une fois le

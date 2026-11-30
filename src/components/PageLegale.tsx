@@ -27,7 +27,7 @@ export function PageLegale({
         {sousTitre && (
           <p className="mt-5 text-[1rem] leading-relaxed text-gris-cadre">{sousTitre}</p>
         )}
-        <p className="mt-4 text-[0.82rem] text-gris-cadre">Dernière mise à jour : {miseAJour}</p>
+        <p className="mt-4 text-[0.82rem] text-gris-cadre">Dernière mise à jour&nbsp;: {miseAJour}</p>
 
         <div className="mt-12 space-y-10">{children}</div>
       </div>

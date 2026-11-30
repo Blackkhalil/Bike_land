@@ -64,6 +64,8 @@ export function Calendrier({
 
   const peutReculer = moisAffiche > premierJour.slice(0, 7);
 
+  // Cibles de 44 px au doigt (brief §4) : les flèches, et chaque jour sur
+  // toute sa case. Le rond du chiffre, plus petit, porte seul les couleurs.
   return (
     <div>
       <div className="mb-4 flex items-center justify-between">
@@ -71,7 +73,7 @@ export function Calendrier({
           type="button"
           onClick={() => setMoisAffiche(decalerMois(moisAffiche, -1))}
           disabled={!peutReculer}
-          className="grid h-8 w-8 place-items-center rounded-full border border-noir-piste/20 transition-colors hover:bg-noir-piste/5 disabled:opacity-25"
+          className="grid h-11 w-11 place-items-center rounded-full border border-noir-piste/20 transition-colors hover:bg-noir-piste/5 disabled:opacity-25"
           aria-label="Mois précédent"
         >
           <span aria-hidden="true">‹</span>
@@ -80,7 +82,7 @@ export function Calendrier({
         <button
           type="button"
           onClick={() => setMoisAffiche(decalerMois(moisAffiche, 1))}
-          className="grid h-8 w-8 place-items-center rounded-full border border-noir-piste/20 transition-colors hover:bg-noir-piste/5"
+          className="grid h-11 w-11 place-items-center rounded-full border border-noir-piste/20 transition-colors hover:bg-noir-piste/5"
           aria-label="Mois suivant"
         >
           <span aria-hidden="true">›</span>
@@ -97,7 +99,7 @@ export function Calendrier({
               {JOURS.map((jour, index) => (
                 <abbr
                   key={`${jour}-${index}`}
-                  className="pb-1 text-[0.62rem] font-semibold uppercase tracking-wide text-gris-cadre no-underline"
+                  className="pb-1 text-xs font-semibold uppercase tracking-wide text-gris-cadre no-underline"
                 >
                   {jour}
                 </abbr>
@@ -131,18 +133,26 @@ export function Calendrier({
                     onMouseLeave={() => setSurvol(null)}
                     aria-label={jour}
                     aria-pressed={estDebut || estFin}
-                    className={[
-                      "relative mx-auto grid h-8 w-8 place-items-center rounded-full text-[0.8rem] tabular-nums transition-colors duration-150",
-                      indisponible
-                        ? "cursor-not-allowed text-noir-piste/25"
-                        : "hover:bg-orange-signal/20",
-                      plein && !passe ? "line-through decoration-orange-signal/60" : "",
-                      entame && !passe ? "text-orange-sourd" : "",
-                      estDebut || estFin ? "bg-noir-piste font-semibold text-craie hover:bg-noir-piste" : "",
-                      dansPlage ? "bg-orange-signal/20 text-orange-sourd" : "",
-                    ].join(" ")}
+                    className={`group relative mx-auto grid h-11 w-full max-w-11 place-items-center rounded-full text-[0.8rem] tabular-nums ${
+                      indisponible ? "cursor-not-allowed" : ""
+                    }`}
                   >
-                    {Number(jour.slice(8, 10))}
+                    <span
+                      className={[
+                        "grid h-8 w-8 place-items-center rounded-full transition-colors duration-150 min-[375px]:h-9 min-[375px]:w-9",
+                        indisponible
+                          ? "text-noir-piste/25"
+                          : estDebut || estFin
+                            ? ""
+                            : "group-hover:bg-orange-signal/20",
+                        plein && !passe ? "line-through decoration-orange-signal/60" : "",
+                        entame && !passe && !(estDebut || estFin) ? "text-orange-sourd" : "",
+                        estDebut || estFin ? "bg-noir-piste font-semibold text-craie" : "",
+                        dansPlage ? "bg-orange-signal/20 text-orange-sourd" : "",
+                      ].join(" ")}
+                    >
+                      {Number(jour.slice(8, 10))}
+                    </span>
                   </button>
                 );
               })}
@@ -151,7 +161,7 @@ export function Calendrier({
         ))}
       </div>
 
-      <p className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-[0.72rem] text-gris-cadre">
+      <p className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-gris-cadre">
         <span className="flex items-center gap-1.5">
           <span className="h-3 w-3 rounded-full bg-noir-piste" /> Votre jour
         </span>

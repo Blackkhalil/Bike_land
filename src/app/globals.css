@@ -61,16 +61,10 @@
   --page: var(--color-noir-piste);
 }
 
-html {
-  -webkit-text-size-adjust: 100%;
-}
-
 body {
   background: var(--page);
   color: var(--color-craie);
-  font-family: var(--font-sans);
   font-synthesis-weight: none;
-  -webkit-font-smoothing: antialiased;
 }
 
 /* L'encre par défaut du site est CLAIRE, parce que le fond par défaut est
@@ -228,96 +222,79 @@ dialog[data-chat-groupe][data-modalite="pointeur"] :focus-visible {
    Primitives typographiques
    ------------------------------------------------------------------ */
 
-/* Le grand titre : condensé, lourd, interlettrage serré, CASSE PHRASE.
-   Il est traité comme un élément graphique — il peut déborder, être
-   coupé par une image, sortir de la grille. */
-.titre-editorial {
-  font-family: var(--font-display);
-  font-weight: 600;
-  letter-spacing: -0.015em;
-  line-height: 0.94;
-  text-wrap: balance;
-}
-
-/* Ancienne étiquette « eyebrow » en capitales espacées : le brief §2 la
-   proscrit explicitement. Neutralisée ici pour que les composants qui
-   l'utilisent encore dégradent proprement, en attendant leur reprise. */
-.etiquette {
-  font-family: var(--font-sans);
-  font-size: 0.8125rem;
-  font-weight: 500;
-  /* Volontairement `inherit` et non un gris fixe : l'étiquette sert aussi
-     bien sur fond clair que sur fond noir. Le gris #6b6b6b tenait sur la
-     craie mais tombait à 3,6:1 sur le noir — et à 1,9:1 une fois dimmé par
-     les `opacity-*` des pages, donc illisible. En héritant, elle reste
-     toujours dans le bon sens de contraste. */
-  color: inherit;
-}
-
-.lien-souligne {
-  background-image: linear-gradient(currentColor, currentColor);
-  background-position: 0 100%;
-  background-repeat: no-repeat;
-  background-size: 0% 1px;
-  transition: background-size 0.25s ease;
-}
-.lien-souligne:hover {
-  background-size: 100% 1px;
-}
-
-/* Zone tactile élargie, sans rien changer à l'apparence.
-   Un lien de texte fait la hauteur de sa ligne, 19 px ici : conforme au
-   minimum d'accessibilité grâce à l'espace qui le sépare de ses voisins,
-   mais étroit sous un pouce. Le pseudo-élément ajoute 10 px de zone
-   cliquable au-dessus et au-dessous, invisible. Le soulignement animé,
-   dessiné en fond de l'élément lui-même, ne bouge pas : c'est pourquoi
-   on n'ajoute pas simplement du padding, qui l'aurait descendu sous le
-   texte. */
-.cible-elargie {
-  position: relative;
-}
-.cible-elargie::after {
-  content: "";
-  position: absolute;
-  inset: -10px 0;
-}
-
-/* ------------------------------------------------------------------
-   Mouvement — un seul moment orchestré sur la page (l'entrée du héros).
-   Les apparitions au scroll section par section sont supprimées : la
-   classe .reveal devient volontairement inerte, les éléments qui la
-   portent encore restent simplement visibles.
-   ------------------------------------------------------------------ */
-
-@keyframes entree-heros-objet {
-  from {
-    opacity: 0;
-    transform: translateX(6%);
+/* Les classes maison vivent dans la couche `components` de Tailwind :
+   une classe utilitaire posée sur le même élément (couleur, interligne,
+   zone tactile) l'emporte sur elles. Hors couche, elles gagnaient
+   toujours, et `text-orange-sourd` ou `leading-[0.82]` restaient sans
+   effet. */
+@layer components {
+  /* Le grand titre : condensé, lourd, interlettrage serré, CASSE PHRASE.
+     Il est traité comme un élément graphique — il peut déborder, être
+     coupé par une image, sortir de la grille. */
+  .titre-editorial {
+    font-family: var(--font-display);
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    line-height: 0.94;
+    text-wrap: balance;
   }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
 
-@keyframes entree-heros-aplat {
-  from {
-    transform: scaleY(0);
+  /* Ancienne étiquette « eyebrow » en capitales espacées : le brief §2 la
+     proscrit explicitement. Neutralisée ici pour que les composants qui
+     l'utilisent encore dégradent proprement, en attendant leur reprise. */
+  .etiquette {
+    font-family: var(--font-sans);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    /* Volontairement `inherit` et non un gris fixe : l'étiquette sert aussi
+       bien sur fond clair que sur fond noir. Le gris #6b6b6b tenait sur la
+       craie mais tombait à 3,6:1 sur le noir — et à 1,9:1 une fois dimmé par
+       les `opacity-*` des pages, donc illisible. En héritant, elle reste
+       toujours dans le bon sens de contraste. */
+    color: inherit;
   }
-  to {
-    transform: scaleY(1);
+
+  .lien-souligne {
+    background-image: linear-gradient(currentColor, currentColor);
+    background-position: 0 100%;
+    background-repeat: no-repeat;
+    background-size: 0% 1px;
+    transition: background-size 0.25s ease;
+  }
+  .lien-souligne:hover {
+    background-size: 100% 1px;
+  }
+  /* Au doigt, dans l'administration, le soulignement reste visible : sans
+     survol, un téléphone ou une référence s'y lirait comme du texte. La
+     classe `espace-admin` est posée sur l'enveloppe des pages protégées ;
+     le site public garde son soulignement au survol. */
+  @media (hover: none) {
+    .espace-admin .lien-souligne {
+      background-size: 100% 1px;
+    }
+  }
+
+  /* Zone tactile élargie, sans rien changer à l'apparence.
+     Un lien de texte fait la hauteur de sa ligne, 19 px ici : conforme au
+     minimum d'accessibilité grâce à l'espace qui le sépare de ses voisins,
+     mais étroit sous un pouce. Le pseudo-élément ajoute 10 px de zone
+     cliquable au-dessus et au-dessous, invisible. Le soulignement animé,
+     dessiné en fond de l'élément lui-même, ne bouge pas : c'est pourquoi
+     on n'ajoute pas simplement du padding, qui l'aurait descendu sous le
+     texte. Un lien isolé, loin de ses voisins, peut ajouter
+     `after:-inset-y-[13px]` : sa zone passe alors à 45 px. Ne pas agrandir
+     la zone ici pour tout le site, où des liens empilés se chevaucheraient. */
+  .cible-elargie {
+    position: relative;
+  }
+  .cible-elargie::after {
+    content: "";
+    position: absolute;
+    inset: -10px 0;
   }
 }
 
-.heros-objet {
-  animation: entree-heros-objet 0.9s var(--ease-doux) both;
-}
-
-.heros-aplat {
-  transform-origin: top;
-  animation: entree-heros-aplat 0.7s var(--ease-doux) both;
-}
-
+/* Moins de mouvement demandé : animations et transitions quasi instantanées. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -362,6 +339,20 @@ input[type="number"]::-webkit-inner-spin-button {
 }
 input[type="number"] {
   -moz-appearance: textfield;
+}
+
+/* Sur téléphone, les champs de saisie passent à 16 px : en dessous, Safari
+   sur iPhone agrandit la page dès qu'on touche un champ, et ne la réduit
+   plus ensuite. Écrit hors des couches de Tailwind pour l'emporter sur les
+   classes `text-*` des champs (aucun ne dépasse 16 px : rien ne
+   rapetisse). Ne jamais ajouter `maximum-scale` à la balise viewport :
+   il empêcherait aussi de zoomer avec les doigts. */
+@media (max-width: 639.98px) {
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
 }
 
 /**

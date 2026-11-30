@@ -75,7 +75,7 @@ export default async function PageItineraire({ params }: { params: Params }) {
       />
       <Section fond="noir" className="pb-12 pt-32 sm:pt-40">
         <nav aria-label="Fil d'ariane" className="etiquette flex items-center gap-2 opacity-75">
-          <Link href="/itineraires" className="lien-souligne cible-elargie">
+          <Link href="/itineraires" className="lien-souligne cible-elargie after:-inset-y-[13px]">
             Itinéraires
           </Link>
           <span aria-hidden="true">/</span>
@@ -115,7 +115,9 @@ export default async function PageItineraire({ params }: { params: Params }) {
           )}
         </div>
 
-        <dl className="mt-10 grid gap-6 border-t border-craie/15 pt-8 sm:grid-cols-4">
+        {/* Deux colonnes sur téléphone : empilés, les quatre chiffres
+            occupaient 317 px de haut. */}
+        <dl className="mt-10 grid grid-cols-2 gap-6 border-t border-craie/15 pt-8 sm:grid-cols-4">
           {chiffres.map((chiffre) => (
             <div key={chiffre.libelle}>
               <dt className="etiquette opacity-75">{chiffre.libelle}</dt>
@@ -148,7 +150,8 @@ export default async function PageItineraire({ params }: { params: Params }) {
         </ol>
       </Section>
 
-      <Section fond="craie" className="py-20">
+      {/* Pas de marge en haut : la section craie d'au-dessus a déjà la sienne. */}
+      <Section fond="craie" className="pb-20">
         <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <TitreSection>Les vélos de ce circuit</TitreSection>

@@ -9,7 +9,7 @@
  * Les écritures ne sont évidemment pas persistées au-delà du processus.
  */
 
-import { optionsLocation, pointsDeRetrait, velos } from "@/data/catalogue";
+import { pointsDeRetrait, velos } from "@/data/catalogue";
 import { aujourdhui, nombreDeJours, type DateISO } from "../dates";
 // Les preuves de réduction des offres de groupe (lot 5b).
 import { limitePreuves, motifDecisionPreuve, PREFIXE_FICHIER_EN_BASE } from "./contrat";
@@ -557,7 +557,7 @@ export const depotDemo: Depot = {
       );
       if (libres.length < devisBrut.nombrePersonnes) {
         throw new ConflitDisponibiliteError(
-          messagePlacesManquantes(devisBrut.nombrePersonnes, libres.length, Boolean(encaissement)),
+          messagePlacesManquantes(libres.length, Boolean(encaissement)),
         );
       }
       velosAttribues = libres.slice(0, devisBrut.nombrePersonnes);
@@ -2021,9 +2021,6 @@ export const depotDemo: Depot = {
     return { reservation: copie(reservation), token };
   },
 };
-
-/** Exposé pour les récapitulatifs : le catalogue d'options est statique. */
-export { optionsLocation };
 
 /** « Vélo de ville N°3 » devient « velo-de-ville-n-3 ». */
 function slugifier(nom: string): string {

@@ -418,7 +418,7 @@ export function creneauOctobreRoseDemande(
  * inscription : au client en ligne, ou au commercial au comptoir. Les places
  * se comptent par sortie, donc par jour.
  */
-export function messagePlacesManquantes(demandees: number, libres: number, auComptoir = false): string {
+export function messagePlacesManquantes(libres: number, auComptoir = false): string {
   if (libres === 0) return "Plus aucune place ce jour-là : tous les vélos de la sortie sont pris.";
   if (auComptoir) {
     return libres === 1

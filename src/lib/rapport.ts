@@ -25,7 +25,7 @@ import {
   type Statistiques,
   dateEncaissement,
 } from "@/lib/statistiques";
-import type { Client, CodeOffre, Reservation, StatistiquesPartenaire, Velo } from "@/lib/types";
+import type { CodeOffre, Reservation, StatistiquesPartenaire, Velo } from "@/lib/types";
 
 /* ------------------------------------------------------- La journée */
 
@@ -197,7 +197,6 @@ function compare(
 export function construireRapport(entrees: {
   reservations: Reservation[];
   velos: Velo[];
-  clients: Client[];
   granularite: Granularite;
   /** Les codes de parrainage, pour rattacher chaque réservation à son partenaire. */
   codes?: CodeParrainage[];
@@ -206,9 +205,9 @@ export function construireRapport(entrees: {
   /** Une période précise, une semaine passée par exemple, à la place de la période en cours. */
   periode?: Periode;
 }): Rapport {
-  const { reservations, velos, clients, granularite, codes = [], partenaires = [] } = entrees;
+  const { reservations, velos, granularite, codes = [], partenaires = [] } = entrees;
   const periode = entrees.periode ?? construirePeriode(granularite);
-  const stats = calculerStatistiques(reservations, velos, clients, periode);
+  const stats = calculerStatistiques(reservations, velos, periode);
   const jour = indicateursDuJour(reservations);
   const totalClients = stats.nouveauxClients + stats.clientsRecurrents;
 

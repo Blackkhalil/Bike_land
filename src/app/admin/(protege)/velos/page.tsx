@@ -158,13 +158,13 @@ export default async function PageParcAdmin() {
                 {/* La photo du vélo, pour le reconnaître d'un coup d'œil ; le
                     dessin ne sert que tant qu'aucune photo n'existe. */}
                 {velo.photo ? (
-                  <div className="relative h-24 w-36 shrink-0 overflow-hidden rounded-[var(--radius-bouton)] bg-craie">
+                  <div className="relative h-24 w-36 shrink-0 overflow-hidden rounded-[var(--radius-bouton)] bg-white">
                     <Image
                       src={velo.photo}
                       alt={velo.nom}
                       fill
                       sizes="144px"
-                      className="object-cover"
+                      className="object-contain"
                     />
                   </div>
                 ) : (
@@ -215,28 +215,28 @@ export default async function PageParcAdmin() {
                   </p>
                 </div>
 
-                <dl className="grid shrink-0 grid-cols-2 gap-6 text-[0.8rem] sm:grid-cols-4 sm:gap-8">
+                <dl className="grid basis-full grid-cols-2 gap-x-4 gap-y-6 text-[0.8rem] sm:grid-cols-4 sm:gap-8 2xl:shrink-0 2xl:basis-auto">
                   <div>
                     <dt className="text-gris-cadre">Sorties</dt>
-                    <dd className="mt-1 font-display text-[1.3rem] font-bold tabular-nums">
+                    <dd className="mt-1 font-display text-[1.1rem] font-bold tabular-nums sm:text-[1.3rem]">
                       {formatNombre(sorties.length)}
                     </dd>
                   </div>
                   <div>
                     <dt className="text-gris-cadre">Participants</dt>
-                    <dd className="mt-1 font-display text-[1.3rem] font-bold tabular-nums">
+                    <dd className="mt-1 font-display text-[1.1rem] font-bold tabular-nums sm:text-[1.3rem]">
                       {formatNombre(participants)}
                     </dd>
                   </div>
                   <div>
                     <dt className="text-gris-cadre">Heures louées</dt>
-                    <dd className="mt-1 font-display text-[1.3rem] font-bold tabular-nums">
+                    <dd className="mt-1 font-display text-[1.1rem] font-bold tabular-nums sm:text-[1.3rem]">
                       {formatNombre(heures)}
                     </dd>
                   </div>
                   <div>
                     <dt className="text-gris-cadre">Revenus</dt>
-                    <dd className="mt-1 font-display text-[1.3rem] font-bold tabular-nums">
+                    <dd className="mt-1 font-display text-[1.1rem] font-bold tabular-nums sm:text-[1.3rem]">
                       {formatXof(revenus)}
                     </dd>
                   </div>
@@ -245,7 +245,7 @@ export default async function PageParcAdmin() {
 
               <ControlesVelo velo={velo} grille={grille} />
 
-              <div className="mt-5 flex flex-wrap gap-3 border-t border-noir-piste/10 pt-4 text-[0.82rem]">
+              <div className="mt-5 flex flex-wrap gap-x-3 gap-y-5 border-t border-noir-piste/10 pt-4 text-[0.82rem]">
                 <Link
                   href={`/velos/${velo.slug}`}
                   className="lien-souligne cible-elargie font-semibold text-orange-sourd"
@@ -253,7 +253,7 @@ export default async function PageParcAdmin() {
                   Voir la fiche publique
                 </Link>
                 <Link
-                  href={`/admin/reservations?reference=${encodeURIComponent(velo.nom)}`}
+                  href={`/admin/reservations?reference=${encodeURIComponent(velo.nom)}#liste`}
                   className="lien-souligne cible-elargie font-semibold text-orange-sourd"
                 >
                   Historique des sorties

@@ -117,7 +117,7 @@ function ConditionsOffresDeGroupe({ reglages, iaActive }: { reglages: ReglagesOf
         <strong>Quand réserver.</strong>{" "}
         {r && r.delaiMinimumMinutes > 0 ? (
           <>
-            En ligne, réservez au moins {dureeEnClair(r.delaiMinimumMinutes)} avant l&apos;heure de départ :
+            En ligne, réservez au moins {dureeEnClair(r.delaiMinimumMinutes)} avant l&apos;heure de départ&nbsp;:
             c&apos;est le temps qu&apos;il nous faut pour préparer les vélos, les cocos et les gâteaux.
           </>
         ) : r ? (
@@ -125,7 +125,7 @@ function ConditionsOffresDeGroupe({ reglages, iaActive }: { reglages: ReglagesOf
         ) : (
           <>
             En ligne, réservez avant l&apos;heure de départ, en respectant le délai indiqué sur la page de
-            l&apos;offre : c&apos;est le temps qu&apos;il nous faut pour préparer les vélos, les cocos et les
+            l&apos;offre&nbsp;: c&apos;est le temps qu&apos;il nous faut pour préparer les vélos, les cocos et les
             gâteaux.
           </>
         )}{" "}
@@ -149,7 +149,7 @@ function ConditionsOffresDeGroupe({ reglages, iaActive }: { reglages: ReglagesOf
         votre lien de suivi.
       </p>
       <p>
-        <strong>Paiement.</strong> Le paiement se fait en entier à la réservation : en ligne par Mobile
+        <strong>Paiement.</strong> Le paiement se fait en entier à la réservation&nbsp;: en ligne par Mobile
         Money, au comptoir aussi en espèces. En ligne, des frais de paiement électronique{" "}
         {r ? (
           <>
@@ -158,8 +158,8 @@ function ConditionsOffresDeGroupe({ reglages, iaActive }: { reglages: ReglagesOf
           </>
         ) : (
           <>par personne s&apos;ajoutent au prix de l&apos;offre, {baremeAffiche}</>
-        )}{" "}
-        ; ils figurent sur une ligne à part, avant le paiement. Au comptoir, ces frais ne sont pas
+        )}
+        &nbsp;; ils figurent sur une ligne à part, avant le paiement. Au comptoir, ces frais ne sont pas
         demandés.
       </p>
       <p>
@@ -174,36 +174,36 @@ function ConditionsOffresDeGroupe({ reglages, iaActive }: { reglages: ReglagesOf
             Réduction{r ? ` de ${pourcentage(r.roadTrip.reduction)}` : ""} sur le Road trip en groupe.
           </strong>{" "}
           Elle remercie le groupe qui fait connaître {site.nom}, sur une seule capture d&apos;écran, au
-          choix : {preuvesEnClair()}.{" "}
+          choix&nbsp;: {preuvesEnClair()}.{" "}
           {r ? null : <>Son taux est celui affiché au moment de la réservation. </>}
           Elle porte sur le prix du road trip, hors frais de paiement électronique, et ne s&apos;applique
-          qu&apos;une fois par client, reconnu à son numéro ou à son email : une seule réservation, même avec
+          qu&apos;une fois par client, reconnu à son numéro ou à son email&nbsp;: une seule réservation, même avec
           une nouvelle capture. Une capture validée ne sert qu&apos;à la personne qui l&apos;a envoyée (la
           réservation porte son numéro ou son email), et reste valable tant qu&apos;elle n&apos;a pas servi.{" "}
           {iaActive ? (
             <>
               La capture est vérifiée automatiquement par un assistant d&apos;intelligence artificielle (voir
-              notre page Protection des données) ; en cas de doute, notre équipe la vérifie à la main.
+              notre page Protection des données)&nbsp;; en cas de doute, notre équipe la vérifie à la main.
             </>
           ) : (
             <>
-              Notre équipe vérifie chaque capture à la main et vous répond par email ; vous pouvez aussi
-              réserver sans attendre, au prix normal : la réduction ne s&apos;ajoute pas ensuite à cette
+              Notre équipe vérifie chaque capture à la main et vous répond par email&nbsp;; vous pouvez aussi
+              réserver sans attendre, au prix normal&nbsp;: la réduction ne s&apos;ajoute pas ensuite à cette
               réservation.
             </>
           )}{" "}
-          La réduction n&apos;est jamais appliquée par défaut : tant qu&apos;elle n&apos;est pas validée, le
+          La réduction n&apos;est jamais appliquée par défaut&nbsp;: tant qu&apos;elle n&apos;est pas validée, le
           prix s&apos;entend sans réduction. À la remise des vélos, l&apos;équipe peut demander au responsable
-          du groupe de montrer son téléphone ; s&apos;il n&apos;est pas abonné, il peut s&apos;abonner sur place
+          du groupe de montrer son téléphone&nbsp;; s&apos;il n&apos;est pas abonné, il peut s&apos;abonner sur place
           ou régler la différence.
         </p>
       )}
       <p>
-        <strong>Retard au retour.</strong> Un groupe en retard bloque les vélos du groupe suivant : merci
+        <strong>Retard au retour.</strong> Un groupe en retard bloque les vélos du groupe suivant&nbsp;: merci
         de rentrer à l&apos;heure prévue.{" "}
         {r && r.retard.penaliteParMinuteXof > 0 ? (
           <>
-            Vous disposez d&apos;une marge de {minutesEnClair(r.retard.toleranceMinutes)} ; au-delà, le
+            Vous disposez d&apos;une marge de {minutesEnClair(r.retard.toleranceMinutes)}&nbsp;; au-delà, le
             groupe paie{" "}
             <span className="whitespace-nowrap">{formatXof(r.retard.penaliteParMinuteXof)}</span> par minute
             de retard, pour tout le groupe (par exemple{" "}
@@ -213,7 +213,7 @@ function ConditionsOffresDeGroupe({ reglages, iaActive }: { reglages: ReglagesOf
           </>
         ) : r ? null : (
           <>
-            Vous disposez d&apos;une marge de tolérance ; au-delà, le groupe paie une pénalité par minute de
+            Vous disposez d&apos;une marge de tolérance&nbsp;; au-delà, le groupe paie une pénalité par minute de
             retard, pour tout le groupe, {baremeAffiche}. Cette pénalité se règle en espèces au retour des
             vélos.
           </>
@@ -304,8 +304,8 @@ export default async function PageCGV() {
           puis une session de padel, au prix unique par personne annoncé sur sa page, quel que soit
           le vélo. Elle se réserve et se paie en ligne sur sa page, aux jours et à l&apos;heure qui y
           sont annoncés, pour le nombre de participants et dans le délai avant le départ qui y sont
-          indiqués ; elle se vend aussi au comptoir. Le vélo de chaque participant est attribué par{" "}
-          {site.nom} parmi les vélos disponibles ; il n&apos;est pas choisi.
+          indiqués&nbsp;; elle se vend aussi au comptoir. Le vélo de chaque participant est attribué par{" "}
+          {site.nom} parmi les vélos disponibles&nbsp;; il n&apos;est pas choisi.
         </p>
         {groupe ? (
           // Décision 1 : Gbashi Bike repasse en ligne le dimanche, sur réservation.
@@ -323,10 +323,10 @@ export default async function PageCGV() {
           </p>
         )}
         <p>
-          {site.nom} organise aussi des <strong>sorties de saison</strong>, comme Octobre rose :
+          {site.nom} organise aussi des <strong>sorties de saison</strong>, comme Octobre rose&nbsp;:
           une sortie en groupe encadrée, à date et heure fixes, au prix unique par personne
           annoncé sur sa page, quel que soit le vélo. Le vélo de chaque participant est attribué
-          par {site.nom} parmi les vélos disponibles ; il n&apos;est pas choisi.
+          par {site.nom} parmi les vélos disponibles&nbsp;; il n&apos;est pas choisi.
         </p>
         {groupe && (
           <p>
@@ -338,7 +338,7 @@ export default async function PageCGV() {
           Les prix sont indiqués en francs CFA (XOF), toutes taxes comprises.
           L&apos;opérateur de paiement ajoute sa commission au montant de la location.{" "}
           <strong>
-            Cette commission vous est annoncée avant toute validation : l&apos;écran de paiement
+            Cette commission vous est annoncée avant toute validation&nbsp;: l&apos;écran de paiement
             affiche le détail et le montant exact qui sera débité de votre compte.
           </strong>{" "}
           {groupe
@@ -346,7 +346,7 @@ export default async function PageCGV() {
             : "Aucun autre supplément n'est appliqué."}
         </p>
         <p>
-          Le paiement en ligne s&apos;effectue par Mobile Money : MTN Money, Moov Money ou
+          Le paiement en ligne s&apos;effectue par Mobile Money&nbsp;: MTN Money, Moov Money ou
           Celtiis Cash. Au comptoir, il peut aussi se faire en espèces. Aucune coordonnée de
           paiement n&apos;est conservée par {site.nom}.
         </p>
@@ -356,7 +356,7 @@ export default async function PageCGV() {
         <p>
           <strong>Road trip et sorties de saison.</strong> Aucune caution n&apos;est demandée et aucun montant
           n&apos;est pré-autorisé. La sortie est encadrée par un coordinateur de {site.nom}, qui
-          remet les vélos et les kits au départ et les récupère à l&apos;arrivée : le matériel
+          remet les vélos et les kits au départ et les récupère à l&apos;arrivée&nbsp;: le matériel
           demeure sous la garde de {site.nom} pendant toute la durée de la sortie.
         </p>
         <p>
@@ -391,7 +391,7 @@ export default async function PageCGV() {
         </p>
         <p>
           {site.nom} se réserve le droit d&apos;annuler une réservation en cas de force majeure
-          ou d&apos;avarie du matériel ; le montant est alors intégralement remboursé sous sept
+          ou d&apos;avarie du matériel&nbsp;; le montant est alors intégralement remboursé sous sept
           jours, ou un vélo équivalent est proposé.
         </p>
       </ArticleLegal>

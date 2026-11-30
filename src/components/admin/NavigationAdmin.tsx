@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 
 import { Marque } from "@/components/Marque";
 import { site } from "@/lib/site";
@@ -13,6 +13,11 @@ import { site } from "@/lib/site";
  * Elle affiche en permanence la source de données active : en mode
  * démonstration, les écritures ne sont pas persistées, et l'exploitant
  * doit le savoir avant de saisir quoi que ce soit.
+ *
+ * Sous 1024 px, une barre collante en haut de l'écran ouvre le même menu
+ * par-dessus la page, là où l'on se trouve. Le menu est ouvert pour un
+ * chemin : il se referme dès que la page change (logo, retour, lien), sans
+ * effet, et aussi avec Échap.
  */
 
 const liens = [
@@ -71,8 +76,17 @@ export function NavigationAdmin({
 }) {
   const chemin = usePathname();
   const routeur = useRouter();
-  const [ouvert, setOuvert] = useState(false);
+  const [ouvertSur, setOuvertSur] = useState<string | null>(null);
+  const ouvert = ouvertSur === chemin;
+  const boutonMenu = useRef<HTMLButtonElement>(null);
   const enAttenteDeVerification = usePreuvesAVerifier(chemin, preuvesAVerifier, rendu);
+
+  const fermer = () => setOuvertSur(null);
+  const fermerAuClavier = (evenement: KeyboardEvent) => {
+    if (evenement.key !== "Escape" || !ouvert) return;
+    fermer();
+    boutonMenu.current?.focus();
+  };
 
   const deconnecter = async () => {
     await fetch("/api/admin/connexion", { method: "DELETE" });
@@ -81,34 +95,41 @@ export function NavigationAdmin({
   };
 
   return (
-    <>
-      {/* Barre mobile */}
+    <div className="sticky top-0 z-40 lg:static" onKeyDown={fermerAuClavier}>
+      {/* Barre mobile (69 px de haut, bordure comprise) */}
       <div className="flex items-center justify-between border-b border-craie/15 bg-noir-piste px-5 py-3 text-craie lg:hidden">
-        <Link href="/admin" className="cible-elargie">
+        <Link href="/admin" onClick={fermer} className="cible-elargie">
           <Marque taille={26} />
         </Link>
         <button
+          ref={boutonMenu}
           type="button"
-          onClick={() => setOuvert((etat) => !etat)}
+          onClick={() => setOuvertSur(ouvert ? null : chemin)}
           className="min-h-11 rounded-full border border-craie/30 px-5 py-2 text-[0.85rem] font-semibold"
           aria-expanded={ouvert}
+          aria-controls="navigation-admin"
         >
           {ouvert ? "Fermer" : "Menu"}
         </button>
       </div>
 
       <nav
+        id="navigation-admin"
         aria-label="Navigation de l'administration"
         className={`${
           ouvert ? "block" : "hidden"
-        } border-b border-craie/15 bg-noir-piste px-5 py-5 text-craie lg:fixed lg:inset-y-0 lg:left-0 lg:block lg:w-64 lg:overflow-y-auto lg:border-b-0 lg:border-r lg:border-craie/15 lg:px-6 lg:py-5`}
+        } absolute inset-x-0 top-full max-h-[calc(100dvh-69px)] overflow-y-auto overscroll-contain border-b border-craie/15 bg-noir-piste px-5 py-5 text-craie lg:fixed lg:inset-y-0 lg:left-0 lg:right-auto lg:flex lg:max-h-none lg:w-64 lg:flex-col lg:border-b-0 lg:border-r lg:border-craie/15 lg:px-6 lg:py-5`}
       >
         <Link href="/admin" className="hidden lg:block">
           <Marque taille={28} />
         </Link>
 
         <p className="mt-5 hidden text-[0.75rem] font-semibold uppercase tracking-[0.14em] text-craie/40 lg:block">Exploitation</p>
-        <ul className="mt-3 space-y-1">
+        {/* Sur grand écran, quand la fenêtre est trop basse pour tout
+            montrer, seule la liste défile : le bas de la barre (mode de
+            données, site public, sécurité, déconnexion) reste visible. Les
+            4 px de marge intérieure gardent le contour de focus entier. */}
+        <ul className="mt-3 space-y-1 sm:grid sm:grid-cols-2 sm:gap-x-4 sm:gap-y-1 sm:space-y-0 lg:-mx-1 lg:mt-2 lg:block lg:min-h-0 lg:space-y-0.5 lg:overflow-y-auto lg:p-1">
           {liens.map((lien) => {
             const actif = lien.exact ? chemin === lien.href : chemin.startsWith(lien.href);
             const enAttente = lien.href === "/admin/preuves" ? enAttenteDeVerification : 0;
@@ -116,9 +137,9 @@ export function NavigationAdmin({
               <li key={lien.href}>
                 <Link
                   href={lien.href}
-                  onClick={() => setOuvert(false)}
+                  onClick={fermer}
                   aria-current={actif ? "page" : undefined}
-                  className={`flex items-center justify-between gap-2 rounded-[var(--radius-bouton)] px-3.5 py-2.5 text-[0.9rem] font-medium transition-colors lg:py-2 ${
+                  className={`flex min-h-11 items-center justify-between gap-2 rounded-[var(--radius-bouton)] px-3.5 py-2.5 text-[0.9rem] font-medium transition-colors pointer-fine:min-h-0 lg:py-1.5 ${
                     actif ? "bg-orange-signal text-noir-piste" : "text-craie/75 hover:bg-craie/10 hover:text-craie"
                   }`}
                 >
@@ -139,11 +160,18 @@ export function NavigationAdmin({
           })}
         </ul>
 
-        {/* Resserré sur grand écran : sur 800 px de haut, la barre fixe
-            cachait « Sécurité du compte » et « Se déconnecter ». */}
-        <div className="mt-8 space-y-3 border-t border-craie/15 pt-5 lg:mt-5 lg:space-y-1 lg:pt-4">
+        {/* Resserré sur grand écran (note de mode sur une ligne, détail au
+            survol, liens du bas serrés) : à la souris, la barre fixe fait
+            moins de 800 px de haut. Dans une fenêtre plus basse (portable,
+            tablette au doigt), ce bloc reste en place et la liste défile. */}
+        <div className="mt-8 space-y-3 border-t border-craie/15 pt-5 lg:mt-4 lg:shrink-0 lg:space-y-2 lg:pt-4">
           <p
-            className={`rounded-[var(--radius-bouton)] px-3.5 py-2.5 text-[0.76rem] leading-relaxed ${
+            title={
+              modeDonnees === "demo"
+                ? "Les données sont fictives et les modifications ne sont pas conservées. Renseignez DATABASE_URL pour passer sur PostgreSQL."
+                : "Les données affichées sont celles de l'exploitation."
+            }
+            className={`rounded-[var(--radius-bouton)] px-3.5 py-2.5 text-[0.76rem] leading-relaxed lg:py-1.5 ${
               modeDonnees === "demo"
                 ? "bg-orange-signal/15 text-orange-signal"
                 : "bg-vert-lagune/20 text-vert-lagune-vif"
@@ -151,45 +179,50 @@ export function NavigationAdmin({
           >
             {modeDonnees === "demo" ? (
               <>
-                <strong>Mode démonstration.</strong> Les données sont fictives et les
-                modifications ne sont pas conservées. Renseignez <code>DATABASE_URL</code> pour
-                passer sur PostgreSQL.
+                <strong>Mode démonstration.</strong>
+                <span className="lg:hidden">
+                  {" "}
+                  Les données sont fictives et les modifications ne sont pas conservées.
+                  Renseignez <code>DATABASE_URL</code> pour passer sur PostgreSQL.
+                </span>
               </>
             ) : (
               <>
-                <strong>Base PostgreSQL.</strong> Les données affichées sont celles de
-                l&apos;exploitation.
+                <strong>Base PostgreSQL.</strong>
+                <span className="lg:hidden"> Les données affichées sont celles de l&apos;exploitation.</span>
               </>
             )}
           </p>
 
-          {/* Lien complet et non relatif : l'administration peut avoir
-              sa propre adresse, où « / » ne mènerait pas au site. */}
-          <a
-            href={site.url}
-            className="block rounded-[var(--radius-bouton)] px-3.5 py-2 text-[0.85rem] text-craie/60 transition-colors hover:text-craie"
-          >
-            ← Voir le site public
-          </a>
-          <Link
-            href="/admin/securite"
-            onClick={() => setOuvert(false)}
-            className="block rounded-[var(--radius-bouton)] px-3.5 py-2 text-[0.85rem] text-craie/60 transition-colors hover:text-craie"
-          >
-            Sécurité du compte
-          </Link>
-
-          {protege && (
-            <button
-              type="button"
-              onClick={deconnecter}
-              className="block w-full rounded-[var(--radius-bouton)] px-3.5 py-2 text-left text-[0.85rem] text-craie/60 transition-colors hover:text-craie"
+          <div className="space-y-1 lg:flex lg:flex-wrap lg:gap-x-3 lg:space-y-0">
+            {/* Lien complet et non relatif : l'administration peut avoir
+                sa propre adresse, où « / » ne mènerait pas au site. */}
+            <a
+              href={site.url}
+              className="flex min-h-11 items-center rounded-[var(--radius-bouton)] px-3.5 py-2 text-[0.85rem] text-craie/60 transition-colors hover:text-craie pointer-fine:min-h-0 lg:py-1"
             >
-              Se déconnecter
-            </button>
-          )}
+              ← Voir le site public
+            </a>
+            <Link
+              href="/admin/securite"
+              onClick={fermer}
+              className="flex min-h-11 items-center rounded-[var(--radius-bouton)] px-3.5 py-2 text-[0.85rem] text-craie/60 transition-colors hover:text-craie pointer-fine:min-h-0 lg:py-1"
+            >
+              Sécurité du compte
+            </Link>
+
+            {protege && (
+              <button
+                type="button"
+                onClick={deconnecter}
+                className="flex min-h-11 w-full items-center rounded-[var(--radius-bouton)] px-3.5 py-2 text-left text-[0.85rem] text-craie/60 transition-colors hover:text-craie pointer-fine:min-h-0 lg:w-auto lg:py-1"
+              >
+                Se déconnecter
+              </button>
+            )}
+          </div>
         </div>
       </nav>
-    </>
+    </div>
   );
 }

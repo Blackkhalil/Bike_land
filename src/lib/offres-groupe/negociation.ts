@@ -27,7 +27,6 @@ import {
   formatMontant,
   formatPourcentage,
   heureEnClair,
-  NOMS_GAMMES,
   ORDRE_GAMMES,
   type CodeOffreGroupe,
   type CodeRefus,
@@ -626,9 +625,4 @@ export function variantesMoinsCheres(choix: Choix, faits: FaitsChat, maintenant:
     });
   }
   return variantes.sort((a, b) => (b.totalXof ?? 0) - (a.totalXof ?? 0));
-}
-
-/** Le nom d'une gamme dans une phrase : « Classique ». */
-export function nomGamme(gamme: GammeVelo): string {
-  return NOMS_GAMMES[gamme];
 }

@@ -9,7 +9,7 @@ import type { Velo } from "@/lib/types";
  * amorce de légende tombe exactement sur la pièce désignée, quelle que
  * soit la largeur d'écran.
  *
- * Sous `lg`, les légendes deviendraient illisibles : on bascule alors sur
+ * Sous `xl`, les légendes deviendraient illisibles : on bascule alors sur
  * une simple grille sous le visuel.
  */
 
@@ -80,21 +80,14 @@ export function annotationsPour(velo: Velo): Annotation[] {
   return communes;
 }
 
-export function SpecificationsAnnotees({
-  velo,
-  className = "",
-  couleurTrait = "#0e0e0e",
-}: {
-  velo: Velo;
-  className?: string;
-  couleurTrait?: string;
-}) {
+export function SpecificationsAnnotees({ velo, className = "" }: { velo: Velo; className?: string }) {
   const annotations = annotationsPour(velo);
 
   return (
     <div className={className}>
-      {/* Schéma annoté, écrans larges */}
-      <svg viewBox="0 0 1360 560" className="hidden w-full lg:block" aria-hidden="true">
+      {/* Schéma annoté, dès 1280 px : plus étroit, ses légendes tombaient
+          sous 10 px. */}
+      <svg viewBox="0 0 1360 560" className="hidden w-full xl:block" aria-hidden="true">
         <VeloIllustration
           categorie={velo.categorie}
           teintes={velo.teintes}
@@ -104,7 +97,7 @@ export function SpecificationsAnnotees({
           height={420}
         />
 
-        <g stroke={couleurTrait} fill={couleurTrait}>
+        <g stroke="#0e0e0e" fill="#0e0e0e">
           {annotations.map((annotation) => {
             const cibleX = annotation.cible[0] + DECALAGE_X;
             const cibleY = annotation.cible[1] + DECALAGE_Y;
@@ -153,9 +146,10 @@ export function SpecificationsAnnotees({
         </g>
       </svg>
 
-      {/* Repli sans annotations, écrans étroits */}
-      <div className="lg:hidden">
-        <VeloIllustration categorie={velo.categorie} teintes={velo.teintes} className="w-full" />
+      {/* Repli sans annotations, sous 1280 px. Le vélo ne dépasse pas 768 px
+          de large : il en faisait jusqu'à 1 215 sur un petit ordinateur. */}
+      <div className="xl:hidden">
+        <VeloIllustration categorie={velo.categorie} teintes={velo.teintes} className="mx-auto w-full max-w-3xl" />
         <dl className="mt-6 grid gap-x-6 gap-y-5 sm:grid-cols-2">
           {annotations.map((annotation) => (
             <div key={annotation.titre} className="border-t border-current/15 pt-3">

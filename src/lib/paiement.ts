@@ -86,15 +86,7 @@ export function fournisseurActif(): FournisseurActif {
   return "demo";
 }
 
-export {
-  FRAIS_RETRAIT_FIXE_XOF,
-  fraisEncaissement,
-  fraisRetrait,
-  MONTANT_MINIMUM_XOF,
-  moyensDisponibles,
-  TAUX_ENCAISSEMENT,
-  TAUX_RETRAIT,
-} from "./tarifs-paiement";
+export { fraisEncaissement, moyensDisponibles } from "./tarifs-paiement";
 
 /**
  * Lance l'encaissement.

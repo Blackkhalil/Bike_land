@@ -16,8 +16,6 @@ interface Props {
   categorie: CategorieVelo;
   teintes: [string, string];
   className?: string;
-  /** Ombre portée douce sous le vélo, utilisée sur les grands visuels. */
-  avecOmbre?: boolean;
   /**
    * Position et taille lorsqu'on imbrique l'illustration dans un autre SVG
    *, c'est ainsi que le schéma annoté partage son repère avec le vélo.
@@ -32,7 +30,6 @@ export function VeloIllustration({
   categorie,
   teintes,
   className = "",
-  avecOmbre = true,
   x,
   y,
   width,
@@ -65,9 +62,8 @@ export function VeloIllustration({
       aria-label={x === undefined ? `Illustration d'un vélo de type ${categorie.toLowerCase()}` : undefined}
       fill="none"
     >
-      {avecOmbre && (
-        <ellipse cx="360" cy="392" rx="248" ry="15" fill={trait} opacity="0.09" />
-      )}
+      {/* Ombre portée douce sous le vélo. */}
+      <ellipse cx="360" cy="392" rx="248" ry="15" fill={trait} opacity="0.09" />
 
       {/* --- Sacoches et porte-bagages, dessinés derrière le cadre --- */}
       {sacoches && (
@@ -212,8 +208,8 @@ export function VeloIllustration({
       )}
 
       {/* --- Selle(s) --- */}
-      <Selle x={tandem ? 262 : 288} y={148} trait={trait} accent={trait} />
-      {tandem && <Selle x={392} y={148} trait={trait} accent={trait} />}
+      <Selle x={tandem ? 262 : 288} y={148} trait={trait} />
+      {tandem && <Selle x={392} y={148} trait={trait} />}
 
       {/* --- Cintre --- */}
       {cintreDrop ? (
@@ -266,7 +262,7 @@ function Roue({ cx, cy, accent, trait }: { cx: number; cy: number; accent: strin
   );
 }
 
-function Selle({ x, y, trait }: { x: number; y: number; trait: string; accent: string }) {
+function Selle({ x, y, trait }: { x: number; y: number; trait: string }) {
   return (
     <path
       d={`M${x - 34} ${y}q16-12 40-9 22 3 30 9-14 10-36 10t-34-10Z`}

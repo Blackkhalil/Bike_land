@@ -106,6 +106,15 @@ interface VenteEnregistree {
 }
 
 const CLE_ENCAISSEUR = "bikeland.encaisse-par";
+
+/**
+ * Une action sur une vente (Modifier, Renvoyer la facture, Annuler…) : un
+ * vrai bouton de 44 px au doigt, un simple lien souligné au survol à la
+ * souris. Le soulignement est porté par le texte, dans un span, pour
+ * rester collé au mot malgré la hauteur du bouton.
+ */
+export const ACTION_DE_VENTE =
+  "inline-flex min-h-11 items-center rounded-[var(--radius-bouton)] border border-noir-piste/20 px-4 text-[0.8rem] font-semibold pointer-fine:min-h-0 pointer-fine:border-0 pointer-fine:px-0";
 const HEURE_ROAD_TRIP = CRENEAUX_ROAD_TRIP[0].heureDebut;
 const CLIENT_VIDE = { prenom: "", nom: "", email: "", telephone: "" };
 
@@ -271,32 +280,32 @@ export function AnnulerVente({
             setMessage(null);
             setEtape("confirmer");
           }}
-          className="lien-souligne text-[0.8rem] font-semibold text-gris-cadre"
+          className={`${ACTION_DE_VENTE} text-gris-cadre`}
         >
-          Annuler la vente
+          <span className="lien-souligne">Annuler la vente</span>
         </button>
       ) : (
-        <span className="inline-flex flex-wrap items-center gap-2 text-[0.8rem]">
-          <span>Annuler et rendre {formatXof(montantXof)} au client ?</span>
-          <button
-            type="button"
-            onClick={confirmer}
-            disabled={etape === "envoi"}
-            className="rounded-full bg-orange-signal px-3 py-1 font-semibold text-noir-piste disabled:opacity-40"
-          >
-            {etape === "envoi" ? "Annulation…" : "Oui, annuler"}
-          </button>
+        <span className="inline-flex flex-wrap items-center gap-3 text-[0.8rem]">
+          <span className="basis-full">Annuler et rendre {formatXof(montantXof)} au client&nbsp;?</span>
           <button
             type="button"
             onClick={() => setEtape("repos")}
             disabled={etape === "envoi"}
-            className="font-semibold text-gris-cadre disabled:opacity-40"
+            className="inline-flex min-h-11 items-center rounded-full border border-noir-piste/25 px-4 font-semibold text-gris-cadre disabled:opacity-40"
           >
             Non
           </button>
+          <button
+            type="button"
+            onClick={confirmer}
+            disabled={etape === "envoi"}
+            className="inline-flex min-h-11 items-center rounded-full bg-orange-signal px-4 font-semibold text-noir-piste disabled:opacity-40"
+          >
+            {etape === "envoi" ? "Annulation…" : "Oui, annuler"}
+          </button>
         </span>
       )}
-      {message && !message.ok && <span className="text-[0.74rem] text-orange-sourd">{message.texte}</span>}
+      {message && !message.ok && <span className="text-[0.75rem] text-orange-sourd">{message.texte}</span>}
     </span>
   );
 }
@@ -811,7 +820,8 @@ export function VenteEspeces({
   }
 
   const datesRoadTrip = joursDeRoadTrip(ici.date);
-  const formules: (readonly [CodeOffre, string, string])[] = [
+  // Le 4e élément, facultatif : un texte plus court pour les téléphones.
+  const formules: (readonly [CodeOffre, string, string, string?])[] = [
     ["location-libre", "Location libre", "À l'heure, avec caution"],
     // Le samedi et le dimanche, en Premium ou Prestige, dix personnes au moins.
     // Offres de groupe ouvertes, le Road trip en groupe le remplace (décision 1).
@@ -836,6 +846,7 @@ export function VenteEspeces({
       "padel-bike",
       "Padel bike",
       `${formatHeureMinute(sortiePadel.depart)}, ${programmeEnClair(sortiePadel)} : ${formatXof(sortiePadel.prixXof - FRAIS_PAIEMENT_EN_LIGNE_XOF)} par personne en espèces, vélos attribués`,
+      `${formatHeureMinute(sortiePadel.depart)} : ${formatXof(sortiePadel.prixXof - FRAIS_PAIEMENT_EN_LIGNE_XOF)} par personne`,
     ],
     ...(sortiesRose.length > 0
       ? ([["octobre-rose", "Octobre rose", detailFormuleRose(sortiesRose)]] as const)
@@ -878,15 +889,15 @@ export function VenteEspeces({
       {/* 1. La formule */}
       <fieldset className="mt-6">
         <legend className="etiquette opacity-75">1. La formule</legend>
-        <div className={`mt-2 grid *:min-w-0 grid-cols-2 gap-2 ${formules.length > 2 ? "sm:grid-cols-3" : ""}`}>
-          {formules.map(([valeur, libelle, detail]) => (
+        <div className={`mt-2 grid *:min-w-0 grid-cols-1 gap-2 min-[400px]:grid-cols-2 ${formules.length > 2 ? "sm:grid-cols-3" : ""}`}>
+          {formules.map(([valeur, libelle, detail, detailCourt]) => (
             <button
               key={valeur}
               type="button"
               onClick={() => choisirOffre(valeur)}
               aria-pressed={offre === valeur}
-              className={`min-h-[56px] rounded-[var(--radius-bouton)] border px-3 py-2 text-left transition-colors ${
-                valeur === "octobre-rose" ? "col-span-2 sm:col-span-1" : ""
+              className={`flex min-h-[56px] flex-col justify-start rounded-[var(--radius-bouton)] border px-3 py-2 text-left transition-colors ${
+                valeur === "octobre-rose" ? "min-[400px]:col-span-2 sm:col-span-1" : ""
               } ${
                 offre === valeur
                   ? valeur === "octobre-rose"
@@ -904,7 +915,14 @@ export function VenteEspeces({
               <span
                 className={`block text-[0.76rem] ${offre === valeur && valeur === "octobre-rose" ? "text-noir-piste/80" : "text-gris-cadre"}`}
               >
-                {detail}
+                {detailCourt ? (
+                  <>
+                    <span className="sm:hidden">{insecables(detailCourt)}</span>
+                    <span className="max-sm:hidden">{insecables(detail)}</span>
+                  </>
+                ) : (
+                  insecables(detail)
+                )}
               </span>
             </button>
           ))}
@@ -1285,8 +1303,8 @@ export function VenteEspeces({
                   }}
                   className="sr-only"
                 />
-                <span className="relative h-12 w-16 shrink-0 overflow-hidden rounded-[var(--radius-bouton)] bg-white">
-                  {v.photo && <Image src={v.photo} alt="" fill sizes="64px" className="object-cover" />}
+                <span className="relative h-12 w-12 shrink-0 overflow-hidden rounded-[var(--radius-bouton)] bg-white">
+                  {v.photo && <Image src={v.photo} alt="" fill sizes="64px" className="object-cover object-[22%_50%]" />}
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[0.9rem] font-semibold">{v.nom}</span>
@@ -1399,7 +1417,7 @@ export function VenteEspeces({
             </p>
           ) : (
           <div>
-            <label htmlFor="vente-code" className="text-[0.8rem] text-gris-cadre">
+            <label htmlFor="vente-code" className="block text-[0.8rem] leading-snug text-gris-cadre sm:min-h-[2lh]">
               Code de parrainage (facultatif)
             </label>
             <div className="mt-2 flex gap-2">
@@ -1754,32 +1772,32 @@ export function NoterRemboursement({ reference, montantXof }: { reference: strin
         <button
           type="button"
           onClick={() => setEtape("confirmer")}
-          className="lien-souligne text-[0.8rem] font-semibold text-orange-sourd"
+          className={`${ACTION_DE_VENTE} text-orange-sourd`}
         >
-          Noter l&apos;argent rendu
+          <span className="lien-souligne">Noter l&apos;argent rendu</span>
         </button>
       ) : (
-        <span className="inline-flex flex-wrap items-center gap-2 text-[0.8rem]">
-          <span>{formatXof(montantXof)} rendus au client ?</span>
-          <button
-            type="button"
-            onClick={confirmer}
-            disabled={etape === "envoi"}
-            className="rounded-full bg-orange-signal px-3 py-1 font-semibold text-noir-piste disabled:opacity-40"
-          >
-            {etape === "envoi" ? "Enregistrement…" : "Oui, rendus"}
-          </button>
+        <span className="inline-flex flex-wrap items-center gap-3 text-[0.8rem]">
+          <span className="basis-full">{formatXof(montantXof)} rendus au client&nbsp;?</span>
           <button
             type="button"
             onClick={() => setEtape("repos")}
             disabled={etape === "envoi"}
-            className="font-semibold text-gris-cadre disabled:opacity-40"
+            className="inline-flex min-h-11 items-center rounded-full border border-noir-piste/25 px-4 font-semibold text-gris-cadre disabled:opacity-40"
           >
             Non
           </button>
+          <button
+            type="button"
+            onClick={confirmer}
+            disabled={etape === "envoi"}
+            className="inline-flex min-h-11 items-center rounded-full bg-orange-signal px-4 font-semibold text-noir-piste disabled:opacity-40"
+          >
+            {etape === "envoi" ? "Enregistrement…" : "Oui, rendus"}
+          </button>
         </span>
       )}
-      {message && <span className="text-[0.74rem] text-orange-sourd">{message}</span>}
+      {message && <span className="text-[0.75rem] text-orange-sourd">{message}</span>}
     </span>
   );
 }
@@ -1798,12 +1816,12 @@ export function RenvoyerFacture({ reference }: { reference: string }) {
         type="button"
         onClick={renvoyer}
         disabled={etat.enCours}
-        className="lien-souligne text-[0.8rem] font-semibold text-orange-sourd disabled:opacity-40"
+        className={`${ACTION_DE_VENTE} text-orange-sourd disabled:opacity-40`}
       >
-        {etat.enCours ? "Envoi…" : "Renvoyer la facture"}
+        <span className="lien-souligne">{etat.enCours ? "Envoi…" : "Renvoyer la facture"}</span>
       </button>
       {etat.message && (
-        <span className={`text-[0.74rem] ${etat.ok ? "text-vert-lagune" : "text-orange-sourd"}`}>{etat.message}</span>
+        <span className={`text-[0.75rem] ${etat.ok ? "text-vert-lagune" : "text-orange-sourd"}`}>{etat.message}</span>
       )}
     </span>
   );
@@ -1834,7 +1852,7 @@ export function Champ({
 }) {
   return (
     <div>
-      <label htmlFor={id} className="text-[0.8rem] text-gris-cadre">
+      <label htmlFor={id} className="block text-[0.8rem] leading-snug text-gris-cadre sm:min-h-[2lh]">
         {libelle}
         {obligatoire && <span className="font-semibold text-orange-sourd"> (obligatoire)</span>}
       </label>

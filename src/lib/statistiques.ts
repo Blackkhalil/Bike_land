@@ -21,7 +21,7 @@ import { OFFRES, OFFRES_GROUPE, heureAuBenin } from "@/data/offres";
 import { libelleMoyen } from "./format";
 import { fraisEncaissement } from "./paiement";
 import { estPayee, estVenteEspeces, paiementPrincipal, seulementPayees } from "./reservations";
-import type { Client, CodeOffre, CodeOffreGroupe, MoyenPaiement, Reservation, Velo } from "./types";
+import type { CodeOffre, CodeOffreGroupe, MoyenPaiement, Reservation, Velo } from "./types";
 
 export type Granularite = "jour" | "semaine" | "mois" | "annee";
 
@@ -200,7 +200,6 @@ export function estSortieEnCeMoment(
 export function calculerStatistiques(
   reservations: Reservation[],
   velos: Velo[],
-  clients: Client[],
   periode: Periode,
 ): Statistiques {
   const maintenant = aujourdhui();
@@ -492,10 +491,6 @@ function comparer(valeur: number, precedente: number): IndicateurCompare {
 
 function somme(valeurs: number[]): number {
   return valeurs.reduce((total, valeur) => total + valeur, 0);
-}
-
-function moyenneDe(valeurs: number[]): number {
-  return valeurs.length ? somme(valeurs) / valeurs.length : 0;
 }
 
 function etiquetteMois(mois: string): string {

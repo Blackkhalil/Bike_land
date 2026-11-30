@@ -209,7 +209,10 @@ export default async function PageCatalogue() {
                         <span className="block text-[0.85rem] text-craie/60">{gamme.machine}</span>
                       )}
                     </span>
-                    <span className="mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-craie/15 pt-4 text-[0.85rem]">
+                    {/* Empilé dès 1024 px dans les trois cartes : en ligne, le pied
+                        du Prestige passait seul sur deux lignes et son filet
+                        tombait plus haut que celui des voisines. */}
+                    <span className="mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-craie/15 pt-4 text-[0.85rem] lg:flex-col lg:items-start lg:justify-start">
                       <span className="text-craie/70">
                         {gamme.nombre === 1 ? "1 vélo, exemplaire unique" : `${gamme.nombre} vélos`}
                       </span>

@@ -100,7 +100,11 @@ export function LesGammes({
         </div>
       )}
 
-      <div className="mt-12 grid gap-5 lg:grid-cols-3">
+      {/* Trois colonnes dès 900 px seulement : plus tôt, les cartes tombent à
+          220 px et le badge « Le plus pris » sort du cadre. En dessous, une
+          carte par ligne, sa liste bridée pour garder chaque valeur près de
+          son intitulé. */}
+      <div className="mt-12 grid gap-5 min-[900px]:grid-cols-3">
         {GAMMES.map((gamme) => {
           const disponibles = velos.filter(
             (velo) => velo.gamme === gamme.code && velo.statut !== "RETIRE",
@@ -116,7 +120,7 @@ export function LesGammes({
           return (
             <article
               key={gamme.code}
-              className={`flex flex-col rounded-[var(--radius-bloc)] border p-7 ${
+              className={`flex flex-col rounded-[var(--radius-bloc)] border p-7 min-[900px]:p-5 lg:p-7 ${
                 misEnAvant
                   ? "border-orange-signal bg-white shadow-[0_2px_24px_rgba(28,27,25,0.08)]"
                   : "border-noir-piste/15 bg-white"
@@ -140,14 +144,14 @@ export function LesGammes({
                   location libre est fermée en ligne. */}
               {locationLibre && (
                 <>
-                  <p className="mt-6 font-display text-[2.4rem] font-extrabold leading-none tabular-nums text-orange-sourd">
+                  <p className="mt-6 font-display text-[2.4rem] font-extrabold leading-none tabular-nums text-orange-sourd min-[900px]:text-[2rem] lg:text-[2.4rem]">
                     {formatXof(prixEntreeLocation(gamme.code, grille))}
                   </p>
                   <p className="mt-1 text-[0.82rem] text-gris-cadre">l&apos;heure, frais compris</p>
                 </>
               )}
 
-              <dl className="mt-6 space-y-2.5 border-t border-noir-piste/12 pt-5 text-[0.86rem]">
+              <dl className="mt-6 max-w-md space-y-2.5 border-t border-noir-piste/12 pt-5 text-[0.86rem]">
                 <div className="flex justify-between gap-3">
                   <dt className="shrink-0 text-gris-cadre">La machine</dt>
                   <dd className="text-right font-medium">{gamme.machine}</dd>
@@ -182,7 +186,7 @@ export function LesGammes({
 
               <p className="mt-5 text-[0.82rem] text-gris-cadre">
                 {disponibles.length > 0
-                  ? `${disponibles.length} vélo${disponibles.length > 1 ? "s" : ""} : ${disponibles
+                  ? `${disponibles.length} vélo${disponibles.length > 1 ? "s" : ""} : ${disponibles
                       .map((velo) => velo.nom)
                       .join(", ")}`
                   : "Aucun vélo dans cette gamme pour le moment."}
@@ -193,7 +197,7 @@ export function LesGammes({
               {(locationLibre || sortie) && (
                 <Link
                   href={`/reserver/${gamme.code.toLowerCase()}`}
-                  className={`mt-6 inline-flex justify-center rounded-[var(--radius-bouton)] px-5 py-3 text-[0.88rem] font-semibold transition-opacity hover:opacity-85 ${
+                  className={`mt-6 inline-flex justify-center rounded-[var(--radius-bouton)] px-5 py-3 text-center text-[0.88rem] font-semibold transition-opacity hover:opacity-85 ${
                     misEnAvant
                       ? "bg-orange-signal text-noir-piste"
                       : "border border-noir-piste/25 text-noir-piste"
@@ -206,7 +210,7 @@ export function LesGammes({
               {!locationLibre && !sortie && (
                 <Link
                   href="/produits"
-                  className="mt-6 inline-flex justify-center rounded-[var(--radius-bouton)] border border-noir-piste/25 px-5 py-3 text-[0.88rem] font-semibold text-noir-piste transition-opacity hover:opacity-85"
+                  className="mt-6 inline-flex justify-center rounded-[var(--radius-bouton)] border border-noir-piste/25 px-5 py-3 text-center text-[0.88rem] font-semibold text-noir-piste transition-opacity hover:opacity-85"
                 >
                   Voir nos sorties
                 </Link>
@@ -221,12 +225,16 @@ export function LesGammes({
       <>
       {/* La comparaison ligne à ligne : c'est elle qui rend l'écart
           lisible, là où trois colonnes séparées obligent à faire le
-          calcul de tête. */}
-      <div className="mt-10 overflow-x-auto">
+          calcul de tête. La phrase sur les frais passe au-dessus, en
+          largeur de lecture : dans la légende, elle courait sur toute la
+          largeur du tableau. */}
+      <p className="mt-10 max-w-2xl text-[0.86rem] leading-relaxed text-gris-cadre">
+        Tous les tarifs sont frais compris&nbsp;: le montant affiché est celui que vous payez.
+      </p>
+      <div className="mt-4 overflow-x-auto">
         <table className="w-full border-collapse text-left text-[0.84rem] sm:min-w-[34rem] sm:text-[0.9rem]">
           <caption className="pb-3 text-left text-[0.86rem] text-gris-cadre">
-            Location libre&nbsp;: ce que coûte chaque durée, par gamme, en FCFA. Tous les tarifs
-            sont frais compris&nbsp;: le montant affiché est celui que vous payez.
+            Location libre&nbsp;: ce que coûte chaque durée, par gamme, en FCFA.
           </caption>
           <thead>
             <tr className="border-b border-noir-piste/20 text-xs uppercase tracking-[0.06em] text-gris-cadre">
@@ -271,7 +279,7 @@ export function LesGammes({
         </table>
       </div>
 
-      <p className="mt-5 text-[0.84rem] leading-relaxed text-gris-cadre">
+      <p className="mt-5 max-w-2xl text-[0.84rem] leading-relaxed text-gris-cadre">
         {/* Dit seulement quand la grille réglée le rend vrai pour chaque gamme. */}
         {forfaitLePlusAvantageux && `Le forfait de ${durees[durees.length - 1]} heures est le plus avantageux de chaque ligne. `}
         {cautionXof > 0

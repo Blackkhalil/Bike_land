@@ -157,7 +157,18 @@ export default async function PageReservationsAdmin({ searchParams }: { searchPa
             <h2 id="titre-fiche" className="font-display text-[1rem] font-bold uppercase tracking-tight">
               Réservation <span className="font-mono">{detail}</span>
             </h2>
-            <Link href={lienSansFiche} className="lien-souligne cible-elargie text-[0.82rem] font-semibold">
+            {/* Fermer ramène à la réservation dans la liste : sa carte jusqu'à
+                1280 px, sa ligne du tableau au-delà. */}
+            <Link
+              href={`${lienSansFiche}#resa-${fiche?.reference ?? detail}`}
+              className="lien-souligne cible-elargie text-[0.82rem] font-semibold after:-inset-y-[13px] xl:hidden"
+            >
+              Fermer la fiche
+            </Link>
+            <Link
+              href={`${lienSansFiche}#ligne-${fiche?.reference ?? detail}`}
+              className="lien-souligne cible-elargie text-[0.82rem] font-semibold after:-inset-y-[13px] max-xl:hidden"
+            >
               Fermer la fiche
             </Link>
           </div>
@@ -237,27 +248,29 @@ export default async function PageReservationsAdmin({ searchParams }: { searchPa
         <CalendrierParc velos={velos} reservations={reservations} />
       </section>
 
-      {/* Liste filtrable */}
-      <section className="mt-8 rounded-[var(--radius-carte)] bg-white p-6">
+      {/* Liste filtrable. Le filtre ramène ici, sous la barre collante du
+          téléphone : sans l'ancre, la page se rechargeait tout en haut, et
+          l'agent croyait que le filtre n'avait rien fait. */}
+      <section id="liste" className="mt-8 scroll-mt-20 rounded-[var(--radius-carte)] bg-white p-6 lg:scroll-mt-4">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <h2 className="font-display text-[1rem] font-bold uppercase tracking-tight">
             Toutes les réservations
           </h2>
 
-          <form method="get" className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+          <form method="get" action="/admin/reservations#liste" className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
             <input
               type="search"
               name="reference"
               defaultValue={recherche}
               placeholder="Référence, nom, email ou vélo"
               aria-label="Rechercher une réservation"
-              className="h-11 w-full rounded-full border border-noir-piste/20 px-4 text-[0.85rem] sm:h-9 sm:w-64"
+              className="h-11 w-full rounded-full border border-noir-piste/20 px-4 text-[0.85rem] sm:w-64 pointer-fine:h-9"
             />
             <select
               name="statut"
               defaultValue={filtreStatut}
               aria-label="Filtrer par statut"
-              className="h-11 rounded-full border border-noir-piste/20 px-4 text-[0.85rem] sm:h-9"
+              className="h-11 rounded-full border border-noir-piste/20 px-4 text-[0.85rem] pointer-fine:h-9"
             >
               <option value="">Tous les statuts</option>
               {Object.entries(libelles).map(([valeur, libelle]) => (
@@ -268,7 +281,7 @@ export default async function PageReservationsAdmin({ searchParams }: { searchPa
             </select>
             <button
               type="submit"
-              className="h-11 rounded-full bg-noir-piste px-5 text-[0.82rem] font-semibold text-craie sm:h-9"
+              className="h-11 rounded-full bg-noir-piste px-5 text-[0.82rem] font-semibold text-craie pointer-fine:h-9"
             >
               Filtrer
             </button>
@@ -280,13 +293,14 @@ export default async function PageReservationsAdmin({ searchParams }: { searchPa
             tombaient hors de l'écran, au bout d'une ligne qu'il fallait
             faire glisser. Avec la barre latérale, ouverte dès lg, il ne
             tient qu'à partir de xl. */}
-        <ul className="mt-6 grid gap-3 md:grid-cols-2 xl:hidden">
+        <ul className="mt-6 grid grid-cols-1 gap-3 md:grid-cols-2 xl:hidden">
           {filtrees.map((reservation) => (
             <li
               key={reservation.id}
-              className="rounded-[var(--radius-carte)] border border-noir-piste/12 bg-white p-4"
+              id={`resa-${reservation.reference}`}
+              className="min-w-0 scroll-mt-20 rounded-[var(--radius-carte)] border border-noir-piste/12 bg-white p-4 lg:scroll-mt-4"
             >
-              <div className="flex items-start justify-between gap-3">
+              <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
                 <div className="min-w-0">
                   <p className="font-semibold">
                     {reservation.client.prenom} {reservation.client.nom}
@@ -330,10 +344,10 @@ export default async function PageReservationsAdmin({ searchParams }: { searchPa
                   </dd>
                 </div>
               </dl>
-              <p className="mt-2 break-all text-[0.76rem] text-gris-cadre">{reservation.client.email}</p>
+              <p className="mt-2 text-[0.76rem] text-gris-cadre [overflow-wrap:anywhere]">{reservation.client.email}</p>
               <Link
                 href={lienFiche(reservation.reference)}
-                className="lien-souligne cible-elargie mt-2 inline-block text-[0.8rem] font-semibold text-orange-sourd"
+                className="lien-souligne cible-elargie mt-2 inline-block text-[0.8rem] font-semibold text-orange-sourd after:-inset-y-[13px]"
               >
                 Ouvrir la fiche
               </Link>
@@ -350,7 +364,7 @@ export default async function PageReservationsAdmin({ searchParams }: { searchPa
           <table className="w-full min-w-[54rem] border-collapse text-left text-[0.85rem]">
             <caption className="sr-only">Liste des réservations</caption>
             <thead>
-              <tr className="border-b border-noir-piste/15 text-[0.72rem] uppercase tracking-[0.1em] text-gris-cadre">
+              <tr className="border-b border-noir-piste/15 text-xs uppercase tracking-[0.1em] text-gris-cadre">
                 <th scope="col" className="py-3 pr-4 font-semibold">Référence</th>
                 <th scope="col" className="py-3 pr-4 font-semibold">Client</th>
                 <th scope="col" className="py-3 pr-4 font-semibold">Vélo</th>
@@ -362,7 +376,7 @@ export default async function PageReservationsAdmin({ searchParams }: { searchPa
             </thead>
             <tbody>
               {filtrees.map((reservation) => (
-                <tr key={reservation.id} className="border-b border-noir-piste/8">
+                <tr key={reservation.id} id={`ligne-${reservation.reference}`} className="scroll-mt-4 border-b border-noir-piste/8">
                   <td className="py-3 pr-4 font-mono text-[0.78rem]">
                     <Link href={lienFiche(reservation.reference)} className="lien-souligne" title="Ouvrir la fiche">
                       {reservation.reference}
@@ -469,15 +483,15 @@ function FicheReservation({
   const groupe = estOffreGroupe(reservation.offre);
   const payee = reservation.statut === "CONFIRMEE" || reservation.statut === "EN_COURS" || reservation.statut === "TERMINEE";
   return (
-    <div className="mt-4 grid gap-5 lg:grid-cols-2">
-      <dl className="grid grid-cols-1 gap-x-6 gap-y-3 text-[0.86rem] sm:grid-cols-2">
+    <div className={`mt-4 grid grid-cols-1 gap-5 ${groupe ? "lg:grid-cols-2" : ""}`}>
+      <dl className={`grid grid-cols-1 gap-x-6 gap-y-3 text-[0.86rem] sm:grid-cols-2 ${groupe ? "" : "lg:grid-cols-3"}`}>
         <div>
           <dt className="text-[0.75rem] text-gris-cadre">Client</dt>
           <dd className="font-semibold">
             {reservation.client.prenom} {reservation.client.nom}
-            <span className="block break-all text-[0.78rem] font-normal text-gris-cadre">{reservation.client.email}</span>
+            <span className="block text-[0.78rem] font-normal text-gris-cadre [overflow-wrap:anywhere]">{reservation.client.email}</span>
             {telephone && (
-              <a href={`tel:${telephone.replace(/\s/g, "")}`} className="lien-souligne block whitespace-nowrap text-[0.82rem] font-semibold">
+              <a href={`tel:${telephone.replace(/\s/g, "")}`} className="lien-souligne cible-elargie block w-fit whitespace-nowrap text-[0.82rem] font-semibold">
                 {telephone}
               </a>
             )}
@@ -514,15 +528,16 @@ function FicheReservation({
           </dd>
         </div>
         {reservation.message && (
-          <div className="sm:col-span-2">
+          <div className="col-span-full">
             <dt className="text-[0.75rem] text-gris-cadre">Message du client</dt>
-            <dd className="leading-relaxed">{reservation.message}</dd>
+            <dd className="leading-relaxed [overflow-wrap:anywhere]">{reservation.message}</dd>
           </div>
         )}
       </dl>
 
+      {groupe && (
       <div className="grid gap-4">
-        {groupe && details && (
+        {details && (
           <div className="rounded-[var(--radius-bouton)] bg-craie px-4 py-3 text-[0.84rem] leading-relaxed">
             <p className="font-semibold">Ce que le calcul a donné à la réservation</p>
             <ul className="mt-1 space-y-0.5">
@@ -545,14 +560,15 @@ function FicheReservation({
             )}
           </div>
         )}
-        {groupe && payee ? (
+        {payee ? (
           <SaisieRetard reference={reservation.reference} retard={reservation.retard} regle={regleRetard} />
-        ) : groupe ? (
+        ) : (
           <p className="text-[0.82rem] text-gris-cadre">
             Les minutes de retard se notent une fois la réservation payée.
           </p>
-        ) : null}
+        )}
       </div>
+      )}
     </div>
   );
 }

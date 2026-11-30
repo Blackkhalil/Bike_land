@@ -6,7 +6,6 @@ import { EnTete } from "@/components/EnTete";
 import { ChatGroupeDuSite } from "@/components/offres-groupe/ChatGroupeDuSite";
 import { PiedDePage } from "@/components/PiedDePage";
 import { ProtectionMedias } from "@/components/ProtectionMedias";
-import { Reveal } from "@/components/Reveal";
 
 /**
  * Les pages publiques se régénèrent au plus toutes les cinq minutes, comme
@@ -32,7 +31,6 @@ export default function LayoutSite({ children }: { children: React.ReactNode }) 
       <PiedDePage />
       <BandeauAdmin />
       <AnnonceOctobreRose />
-      <Reveal />
       <ProtectionMedias />
       {/* Le chatbot des offres de groupe : rien tant que l'interrupteur est coupé. */}
       <Suspense fallback={null}>

@@ -133,15 +133,12 @@ export interface ReglagesPadel {
   clotureHeuresAvant: number;
 }
 
-const SURCHARGE_OUVERTURE_PADEL = process.env.NEXT_PUBLIC_PADEL_BIKE_OUVERTURE;
-
 /**
  * Padel bike avant tout réglage : le soir à 18 h 30, retour des vélos à
  * 22 h 30, ouverture en ligne le vendredi 20 novembre 2026 (décisions de
  * l'exploitant). Aucun jour de départ : l'équipe les programme elle-même
- * depuis l'administration, et rien ne se réserve avant.
- * `NEXT_PUBLIC_PADEL_BIKE_OUVERTURE` (AAAA-MM-JJ) avance l'ouverture par
- * défaut pour une démonstration ; elle n'existe pas en production.
+ * depuis l'administration, et rien ne se réserve avant. Comme le reste,
+ * l'ouverture se règle dans /admin/reglages.
  */
 export const REGLAGES_PADEL_PAR_DEFAUT: ReglagesPadel = {
   prixXof: PRIX_PADEL_BIKE_XOF,
@@ -152,8 +149,7 @@ export const REGLAGES_PADEL_PAR_DEFAUT: ReglagesPadel = {
   dates: [],
   personnesMin: 2,
   personnesMax: 12,
-  ouverture:
-    SURCHARGE_OUVERTURE_PADEL && estDateISOValide(SURCHARGE_OUVERTURE_PADEL) ? SURCHARGE_OUVERTURE_PADEL : "2026-11-20",
+  ouverture: "2026-11-20",
   clotureHeuresAvant: 3,
 };
 

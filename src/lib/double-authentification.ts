@@ -89,11 +89,6 @@ export function pasDuCode(secretBase32: string, saisi: string, maintenant = Date
   return null;
 }
 
-/** Le code saisi est-il celui de l'application, à un pas près ? */
-export function codeValide(secretBase32: string, saisi: string, maintenant = Date.now()): boolean {
-  return pasDuCode(secretBase32, saisi, maintenant) !== null;
-}
-
 /** L'adresse que lit l'application en scannant le QR code. */
 export function adresseApplication(secretBase32: string, compte: string): string {
   const libelle = encodeURIComponent(`Bike Land:${compte}`);

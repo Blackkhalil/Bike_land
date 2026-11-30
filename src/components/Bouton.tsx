@@ -17,17 +17,19 @@ const variantes: Record<Variante, string> = {
 };
 
 // Cibles tactiles : 44px minimum au doigt (brief §4), ce que garantit
-// `py-3` en taille md et au-delà.
+// `py-3` en taille md et au-delà, et `min-h-11` en taille sm. Sous 360 px,
+// la taille lg resserre ses marges pour garder son libellé sur une ligne.
 const tailles: Record<Taille, string> = {
-  sm: "px-4 py-2.5 text-[0.8rem]",
+  sm: "min-h-11 px-4 py-2.5 text-[0.8rem]",
   md: "px-6 py-3 text-sm",
-  lg: "px-8 py-4 text-[0.95rem]",
+  lg: "px-8 py-4 text-[0.95rem] max-[359px]:px-4",
 };
 
 // Angles droits partout dans le site ; le bouton est la seule exception
-// autorisée, à 2px (brief §2).
+// autorisée, à 2px (brief §2). Un libellé sur deux lignes reste centré et
+// équilibré : un lien aligne son texte à gauche, là où un bouton le centre.
 const base =
-  "inline-flex items-center justify-center gap-2 rounded-[var(--radius-bouton)] font-semibold " +
+  "inline-flex items-center justify-center gap-2 rounded-[var(--radius-bouton)] text-center text-balance font-semibold " +
   "uppercase tracking-[0.06em] transition-colors duration-200 " +
   "disabled:pointer-events-none disabled:opacity-45";
 
@@ -70,27 +72,5 @@ export function BoutonLien({
     >
       {children}
     </Link>
-  );
-}
-
-/** Flèche des liens « en savoir plus », inclinée comme sur les maquettes. */
-export function FlecheDiagonale({ className = "" }: { className?: string }) {
-  return (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 14 14"
-      fill="none"
-      aria-hidden="true"
-      className={`transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 ${className}`}
-    >
-      <path
-        d="M3.5 10.5 10.5 3.5M10.5 3.5H4.9M10.5 3.5v5.6"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
   );
 }

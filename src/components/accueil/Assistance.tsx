@@ -14,10 +14,12 @@ export function Assistance({ locationLibre = true }: { locationLibre?: boolean }
   return (
     <Section fond="noir" className="py-24 sm:py-32">
       <div className="mx-auto max-w-3xl text-center">
+        {/* Sous 360 px, pas de retour forcé : le titre se coupait en
+            « Une question / avant / de vous lancer ? ». */}
         <TitreSection taille="lg">
           Une question avant
-          <br />
-          de vous lancer&nbsp;?
+          <br className="hidden min-[360px]:block" />
+          {" "}de vous lancer&nbsp;?
         </TitreSection>
         <p className="mx-auto mt-6 max-w-xl text-[1rem] leading-relaxed text-craie/70">
           Choix du vélo, faisabilité d&apos;une sortie, groupe de dix personnes&nbsp;: appelez-nous,
@@ -26,7 +28,7 @@ export function Assistance({ locationLibre = true }: { locationLibre?: boolean }
 
         <a
           href={`tel:${site.telephoneLien}`}
-          className="mt-9 inline-block font-display text-[clamp(1.6rem,4vw,2.6rem)] text-orange-signal transition-colors hover:text-orange-vif"
+          className="mt-9 inline-flex min-h-11 items-center font-display text-[clamp(1.6rem,4vw,2.6rem)] text-orange-signal transition-colors hover:text-orange-vif"
         >
           {site.telephone}
         </a>

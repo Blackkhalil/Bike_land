@@ -108,9 +108,12 @@ export function PilotageOuverture({
   const occupe = (cle: string) => envoi === cle || enCours;
 
   return (
-    <div className="mt-5 grid gap-4 lg:grid-cols-2">
+    <div className="mt-5 grid gap-4 lg:grid-cols-2 lg:items-start">
       {/* ------------------------------------------- Créneaux du road trip */}
-      <div className="rounded-[var(--radius-carte)] border border-noir-piste/8 bg-white p-6">
+      {/* Une requête de conteneur : le badge et le bouton passent à droite
+          seulement si la carte est assez large, sous le texte sinon, et
+          jamais en zigzag d'une ligne à l'autre. */}
+      <div className="@container rounded-[var(--radius-carte)] border border-noir-piste/8 bg-white p-6">
         <h3 className="text-[0.95rem] font-semibold">Départs proposés en ligne</h3>
         <p className="mt-1 text-[0.82rem] leading-relaxed text-gris-cadre">
           Un départ fermé ne se réserve plus en ligne, toutes les semaines, jusqu&apos;à ce que
@@ -130,8 +133,8 @@ export function PilotageOuverture({
         )}
         <ul className="mt-4 divide-y divide-noir-piste/10">
           {creneaux.map((c) => (
-            <li key={c.code} className="flex flex-wrap items-center justify-between gap-3 py-3">
-              <div>
+            <li key={c.code} className="flex flex-col items-start gap-3 py-3 @md:flex-row @md:items-center @md:justify-between">
+              <div className="min-w-0 flex-1">
                 <p className="font-semibold">
                   {c.libelle}, {c.horaire}
                 </p>
@@ -146,11 +149,11 @@ export function PilotageOuverture({
                 </p>
               </div>
               {c.surCommande ? (
-                <span className="rounded-full bg-orange-signal/15 px-2.5 py-1 text-[0.75rem] font-semibold text-orange-sourd">
+                <span className="shrink-0 rounded-full bg-orange-signal/15 px-2.5 py-1 text-[0.75rem] font-semibold text-orange-sourd">
                   Sur commande
                 </span>
               ) : (
-              <div className="flex items-center gap-3">
+              <div className="flex shrink-0 items-center gap-3">
                 <span
                   className={`rounded-full px-2.5 py-1 text-[0.75rem] font-semibold ${
                     c.actif ? "bg-vert-lagune/15 text-vert-lagune" : "bg-craie-ombre text-noir-piste"
@@ -211,7 +214,7 @@ ${signe}`)) return;
           s&apos;affiche «&nbsp;Sold out&nbsp;» sur le site dès qu&apos;il devient le prochain départ.
         </p>
 
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
           <label className="block">
             <span className="text-[0.78rem] font-semibold text-gris-cadre">Jour</span>
             <input
@@ -219,7 +222,7 @@ ${signe}`)) return;
               min={aujourdhui}
               value={date}
               onChange={(e) => setDate(e.target.value)}
-              className="mt-1 h-10 w-full rounded-[var(--radius-bouton)] border border-noir-piste/20 px-3 text-[0.88rem]"
+              className="mt-1 h-11 w-full rounded-[var(--radius-bouton)] border border-noir-piste/20 px-3 text-[0.88rem] pointer-fine:h-10"
             />
           </label>
           <label className="block">
@@ -227,7 +230,7 @@ ${signe}`)) return;
             <select
               value={formule}
               onChange={(e) => setFormule(e.target.value as FormuleFermee)}
-              className="mt-1 h-10 w-full rounded-[var(--radius-bouton)] border border-noir-piste/20 bg-white px-3 text-[0.88rem]"
+              className="mt-1 h-11 w-full rounded-[var(--radius-bouton)] border border-noir-piste/20 bg-white px-3 text-[0.88rem] pointer-fine:h-10"
             >
               {(Object.keys(LIBELLES_FORMULE) as FormuleFermee[]).map((f) => (
                 <option key={f} value={f}>
@@ -236,15 +239,15 @@ ${signe}`)) return;
               ))}
             </select>
           </label>
-          <label className="block sm:col-span-2">
+          <label className="block sm:col-span-2 lg:col-span-1 xl:col-span-2">
             <span className="text-[0.78rem] font-semibold text-gris-cadre">Motif, facultatif</span>
             <input
               type="text"
               value={motif}
               maxLength={120}
               onChange={(e) => setMotif(e.target.value)}
-              placeholder="Complet, réservations en espèces"
-              className="mt-1 h-10 w-full rounded-[var(--radius-bouton)] border border-noir-piste/20 px-3 text-[0.88rem]"
+              placeholder="Complet au comptoir"
+              className="mt-1 h-11 w-full rounded-[var(--radius-bouton)] border border-noir-piste/20 px-3 text-[0.88rem] pointer-fine:h-10"
             />
           </label>
         </div>
@@ -252,7 +255,7 @@ ${signe}`)) return;
           type="button"
           onClick={fermerJour}
           disabled={!date || occupe("fermer")}
-          className="mt-4 rounded-[var(--radius-bouton)] bg-noir-piste px-5 py-2.5 text-[0.85rem] font-semibold text-craie transition-opacity hover:opacity-85 disabled:opacity-40"
+          className="mt-4 min-h-11 rounded-[var(--radius-bouton)] bg-noir-piste px-5 py-2.5 text-[0.85rem] font-semibold text-craie transition-opacity hover:opacity-85 disabled:opacity-40"
         >
           {envoi === "fermer" ? "Enregistrement…" : "Fermer ce jour"}
         </button>

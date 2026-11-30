@@ -25,7 +25,6 @@ export function BarresHorizontales({
   points,
   format,
   uniteInfobulle,
-  actions,
   limite,
 }: {
   titre: string;
@@ -33,7 +32,6 @@ export function BarresHorizontales({
   points: Point[];
   format: NomFormat;
   uniteInfobulle: string;
-  actions?: React.ReactNode;
   limite?: number;
 }) {
   const formater = (valeur: number) => appliquerFormat(format, valeur);
@@ -42,7 +40,7 @@ export function BarresHorizontales({
   const maximum = Math.max(...affiches.map((point) => point.valeur), 1);
 
   return (
-    <CadreGraphique titre={titre} sousTitre={sousTitre} actions={actions}>
+    <CadreGraphique titre={titre} sousTitre={sousTitre}>
       {affiches.length === 0 ? (
         <p className="py-10 text-center text-[0.9rem] text-gris-cadre">Aucune donnée sur la période.</p>
       ) : (

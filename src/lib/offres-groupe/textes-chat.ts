@@ -266,9 +266,11 @@ export function preuvesAcceptees(): string[] {
   const comptes = comptesBikeLand().filter(
     (compte) => (compte.reseau === "instagram" || compte.reseau === "tiktok") && compte.identifiant,
   );
+  // Les guillemets tiennent au mot par des espaces insécables : les conditions
+  // générales affichent ce texte tel quel, sans passer par `insecables`.
   const preuves = comptes.map(
     (compte) =>
-      `le profil ${compte.reseau === "instagram" ? "Instagram" : "TikTok"} @${compte.identifiant}, avec « Abonné(e) » et votre nom d'utilisateur`,
+      `le profil ${compte.reseau === "instagram" ? "Instagram" : "TikTok"} @${compte.identifiant}, avec «${INSECABLE}Abonné(e)${INSECABLE}» et votre nom d'utilisateur`,
   );
   const instagram = comptes.find((compte) => compte.reseau === "instagram");
   if (instagram) preuves.push(`votre story Instagram qui identifie @${instagram.identifiant}`);

@@ -35,19 +35,10 @@ function estFicheProduit(photo: string): boolean {
   return photo.startsWith("/images/affiches/");
 }
 
-export function CarteVelo({
-  velo,
-  parametresReservation,
-  className = "",
-}: {
-  velo: Velo;
-  /** Dates déjà choisies, propagées vers la fiche pour ne pas les ressaisir. */
-  parametresReservation?: string;
-  className?: string;
-}) {
+export function CarteVelo({ velo, className = "" }: { velo: Velo; className?: string }) {
   const indisponible = velo.statut === "MAINTENANCE" || velo.statut === "RETIRE";
   const lePlusPris = velo.gamme === GAMME_LA_PLUS_PRISE;
-  const href = `/velos/${velo.slug}${parametresReservation ? `?${parametresReservation}` : ""}`;
+  const href = `/velos/${velo.slug}`;
 
   return (
     <article

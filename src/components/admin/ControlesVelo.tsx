@@ -31,11 +31,13 @@ function texteRoadTripSamedi(gamme: GammeVelo): string {
  *
  * La gamme commande le tarif. La changer ici change ce que paieront les
  * prochains clients, rien de plus : les réservations déjà prises gardent
- * le montant inscrit dessus, qui a été payé. C'est pourquoi le bouton
- * annonce le nouveau prix avant qu'on clique.
+ * le montant inscrit dessus, qui a été payé. C'est pourquoi chaque bouton
+ * affiche son prix, et qu'une confirmation le redit avant d'agir.
  *
  * Le changement est immédiat et se répercute sur le site public : un
  * vélo passé à l'atelier disparaît des dates réservables dans la minute.
+ * L'effet de chaque statut est écrit sous son bouton (une infobulle
+ * n'existe pas au doigt), et le retrait du parc demande confirmation.
  */
 
 const OPTIONS: { valeur: StatutVelo; libelle: string; consequence: string }[] = [
@@ -93,55 +95,75 @@ export function ControlesVelo({
     <div className={`mt-4 border-t border-noir-piste/10 pt-4 ${enCours ? "opacity-60" : ""}`}>
       {/* ------------------------------------------------ Disponibilité */}
       <p className="etiquette opacity-70">Disponibilité</p>
-      <div className="mt-2 flex flex-wrap items-center gap-2">
+      <div className="mt-2 flex flex-wrap gap-3">
         {OPTIONS.map((option) => {
           const actif = velo.statut === option.valeur;
           return (
             <button
               key={option.valeur}
               type="button"
-              onClick={() => !actif && envoyer({ statut: option.valeur })}
+              onClick={() => {
+                if (actif) return;
+                if (
+                  option.valeur === "RETIRE" &&
+                  !window.confirm(
+                    `Retirer ${velo.nom} du parc\u00a0? Il n'apparaîtra plus du tout sur le site. Son historique reste consultable, et vous pourrez le remettre en service.`,
+                  )
+                )
+                  return;
+                void envoyer({ statut: option.valeur });
+              }}
               aria-pressed={actif}
-              title={option.consequence}
-              className={`min-h-[40px] rounded-[var(--radius-bouton)] border px-3.5 text-[0.82rem] font-semibold transition-colors ${
+              className={`flex min-h-11 flex-col items-start justify-center rounded-[var(--radius-bouton)] border px-3.5 py-1.5 text-left text-[0.82rem] font-semibold transition-colors ${
                 actif
                   ? "border-orange-signal bg-orange-signal text-noir-piste"
                   : "border-noir-piste/20 text-gris-cadre hover:border-noir-piste/50 hover:text-noir-piste"
               }`}
             >
               {option.libelle}
+              <span className="text-[0.75rem] font-normal">{option.consequence}</span>
             </button>
           );
         })}
       </div>
 
-      <p className="mt-2 text-[0.78rem] text-gris-cadre">
-        {OPTIONS.find((option) => option.valeur === velo.statut)?.consequence ??
-          "Statut déduit des réservations en cours."}
-      </p>
+      {!OPTIONS.some((option) => option.valeur === velo.statut) && (
+        <p className="mt-2 text-[0.78rem] text-gris-cadre">Statut déduit des réservations en cours.</p>
+      )}
 
       {/* -------------------------------------------------------- Gamme */}
       <p className="etiquette mt-5 opacity-70">Gamme et tarif</p>
-      <div className="mt-2 flex flex-wrap items-center gap-2">
+      <div className="mt-2 flex flex-wrap gap-3">
         {GAMMES.map((gamme) => {
           const actif = velo.gamme === gamme.code;
           const prixHeure = prixEntreeLocation(gamme.code, grille);
+          const tarif = `${formatXof(prixHeure)} l'heure, ${texteRoadTripSamedi(gamme.code)}, Gbashi bike ${formatXof(
+            PRIX_GBASHI_BIKE_XOF[gamme.code],
+          )} par personne, sur commande`;
           return (
             <button
               key={gamme.code}
               type="button"
-              onClick={() => !actif && envoyer({ gamme: gamme.code })}
+              onClick={() => {
+                if (actif) return;
+                if (
+                  !window.confirm(
+                    `Passer ${velo.nom} en ${gamme.nom}\u00a0? Prix public\u00a0: ${tarif}. Les réservations déjà prises gardent leur montant.`,
+                  )
+                )
+                  return;
+                void envoyer({ gamme: gamme.code });
+              }}
               aria-pressed={actif}
-              title={`${formatXof(prixHeure)} l'heure, ${texteRoadTripSamedi(gamme.code)}, Gbashi bike ${formatXof(
-                PRIX_GBASHI_BIKE_XOF[gamme.code],
-              )} par personne, sur commande`}
-              className={`min-h-[40px] rounded-[var(--radius-bouton)] border px-3.5 text-[0.82rem] font-semibold transition-colors ${
+              title={tarif}
+              className={`flex min-h-11 flex-col items-start justify-center rounded-[var(--radius-bouton)] border px-3.5 py-1.5 text-left text-[0.82rem] font-semibold transition-colors ${
                 actif
                   ? "border-orange-signal bg-orange-signal text-noir-piste"
                   : "border-noir-piste/20 text-gris-cadre hover:border-noir-piste/50 hover:text-noir-piste"
               }`}
             >
               {gamme.nom}
+              <span className="text-[0.75rem] font-normal tabular-nums">{formatXof(prixHeure)} l&apos;heure</span>
             </button>
           );
         })}

@@ -117,16 +117,17 @@ réservation (`src/data/produits.ts`, prix dans `src/data/offres.ts`) :
   seulement ;
   **location libre** le vélo à l'heure, dans les trois gammes.
 - **Octobre rose** n'existe qu'en octobre de l'année de la campagne. Tout se règle
-  dans `src/data/octobre-rose.ts` : la date, le rassemblement, le départ et le
-  retour à la minute près, le prix en ligne (le même pour tous les vélos ; au
-  comptoir, 125 F de moins), la tenue, l'itinéraire et l'heure limite des
-  inscriptions en ligne. `sortie: null` tant que rien n'est fixé : la carte et
+  dans `src/data/octobre-rose.ts` : les dates, le rassemblement, le départ et le
+  retour à la minute près, le prix (le même pour tous les vélos, en ligne comme
+  au comptoir), la tenue, l'itinéraire et l'heure limite des inscriptions en
+  ligne. `sorties` reste une liste vide tant que rien n'est fixé : la carte et
   l'annonce disent « date annoncée très bientôt » et renvoient vers WhatsApp.
 - **L'inscription** se fait sur `/octobre-rose` : combien de personnes (cinq au
   plus par paiement), les coordonnées, l'opérateur Mobile Money, et l'on paie. Pas
   de vélo à choisir : le dépôt attribue un vélo libre par participant, dans la
   transaction qui écrit (le Classique d'abord, le Prestige en dernier). Les places
-  sont les vélos en état et libres du rassemblement au retour (16 h - 19 h) ; la
+  sont les vélos en état et libres du rassemblement jusqu'à l'heure pleine qui
+  suit le retour (16 h - 18 h) ; la
   location libre ne peut pas empiéter sur ces heures ce jour-là. Plus de place,
   l'heure limite passée, ou l'inscription fermée depuis le tableau de bord (ligne
   « Octobre rose » des départs) : la page et la carte affichent « Sold out » et
@@ -139,7 +140,7 @@ réservation (`src/data/produits.ts`, prix dans `src/data/offres.ts`) :
   données personnelles. Tant que l'inscription est ouverte, son bouton y mène.
   La carte et l'annonce s'effacent d'elles-mêmes au départ du groupe, heure du
   Bénin, sans redéploiement : la saison est relue dans le navigateur, même sur une
-  copie de la page en cache. Pour l'octobre suivant, changer l'année et la sortie.
+  copie de la page en cache. Pour l'octobre suivant, changer l'année et les sorties.
   L'offre `OCTOBRE_ROSE` s'ajoute à l'énumération des offres par
   `prisma/octobre-rose.sql`.
 
@@ -178,7 +179,6 @@ npm run start          # serveur de production
 npm run typecheck      # TypeScript, sans émission
 npm run lint           # ESLint
 npm run db:push        # applique le schéma Prisma à la base
-npm run db:seed        # verse le catalogue en base
 npm run db:sauvegarde  # exporte toute la base en JSON dans sauvegardes/
 ```
 
@@ -389,7 +389,7 @@ Copiez `.env.example` en `.env`. Aucune n'est requise pour démarrer.
 |---|---|
 | `DATABASE_URL` | Mode démonstration, données en mémoire |
 | `BOOKING_TOKEN_SECRET` | Secret aléatoire par processus en démo, **obligatoire** dès qu'une base est configurée |
-| `NEXT_PUBLIC_SITE_URL` | `https://bikeland.bj`, sert aux emails et aux métadonnées |
+| `NEXT_PUBLIC_SITE_URL` | `https://bike-land.vercel.app`, sert aux emails et aux métadonnées |
 | `SASPAY_API_KEY` | Paiement simulé en développement, **refusé en production** |
 | `SASPAY_WEBHOOK_SECRET` | Le webhook rejette tout, ce qui est le comportement voulu |
 | `GMAIL_USER`, `GMAIL_APP_PASSWORD` | Emails journalisés dans la console au lieu d'être envoyés |
@@ -537,12 +537,9 @@ jamais accessible par la seule couleur.
    [`src/lib/site.ts`](src/lib/site.ts). Tant qu'ils sont vides, les mentions
    légales annoncent qu'ils seront publiés dès attribution. Les publier est une
    obligation pour une activité commerciale au Bénin.
-2. **Basculer le compte SasPay en `DEDUCTED`**. Aujourd'hui les frais de 3,25 %
-   s'ajoutent au montant, et le client paie au-dessus du prix affiché.
-3. **Emails de rappel avant le départ**, à brancher sur une tâche planifiée.
-4. **Nom de domaine**, à souscrire et à rattacher.
-5. **Multilingue**, les textes sont centralisés mais pas externalisés.
-6. **Alléger la page d'accueil**, 129 ko de HTML est lourd pour une connexion
+2. **Nom de domaine**, à souscrire et à rattacher.
+3. **Multilingue**, les textes sont centralisés mais pas externalisés.
+4. **Alléger la page d'accueil**, 129 ko de HTML est lourd pour une connexion
    mobile béninoise.
 
 ---

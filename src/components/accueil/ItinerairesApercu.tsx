@@ -19,7 +19,7 @@ export function ItinerairesApercu() {
             <br />
             sur la route des Pêches
           </TitreSection>
-          <p className="max-w-sm text-[0.92rem] leading-relaxed text-craie/75">
+          <p className="max-w-sm text-[0.92rem] leading-relaxed text-craie">
             Départ groupé, coordinateur en tête, coco frais à l&apos;arrivée. Sans caution.
           </p>
         </div>

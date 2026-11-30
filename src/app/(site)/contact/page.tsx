@@ -59,7 +59,7 @@ export default async function PageContact() {
 
       <Section fond="noir" className="pb-16 pt-32 sm:pt-40">
         <TitreSection as="h1" taille="lg" className=" max-w-3xl">
-          Une question ?
+          Une question&nbsp;?
           <br />
           Quelqu&apos;un répond
         </TitreSection>

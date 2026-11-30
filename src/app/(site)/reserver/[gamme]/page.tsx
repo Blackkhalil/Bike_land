@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
+import { classesBouton } from "@/components/Bouton";
 import { CarteVelo } from "@/components/CarteVelo";
 import { DonneesStructurees } from "@/components/DonneesStructurees";
 import { WidgetReservation } from "@/components/reservation/WidgetReservation";
@@ -196,6 +197,13 @@ export default async function PageReserverGamme({ params }: { params: Params }) 
               )}
             </p>
             {horsGamme && <p className="mt-2 max-w-xl text-[0.88rem] text-craie/60">{horsGamme}</p>}
+            {/* Sur téléphone et tablette, l'encart de réservation vient après toute la
+                présentation : ce raccourci y mène dès le premier écran. */}
+            {enEtat.length > 0 && (locationLibre || sortie) && (
+              <a href="#reserver" className={classesBouton("primaire", "md", "mt-6 w-full sm:w-auto lg:hidden")}>
+                {locationLibre ? "Choisir mon jour" : "Choisir mon départ"}
+              </a>
+            )}
 
             <p className="mt-8 max-w-xl text-[0.98rem] leading-relaxed text-craie/75">{gamme.description}</p>
 
@@ -226,7 +234,9 @@ export default async function PageReserverGamme({ params }: { params: Params }) 
             </p>
           </div>
 
-          <div id="reserver" className="scroll-mt-24 lg:col-span-5">
+          {/* Sous 1024 px, l'encart passe sous la présentation : bridé, il ne s'étire
+              plus sur toute la largeur d'une tablette. */}
+          <div id="reserver" className="max-w-xl scroll-mt-24 lg:col-span-5 lg:max-w-none">
             <div className="lg:sticky lg:top-24">
               {/* L'encart lit les paramètres de l'URL (?debut=), ce qui n'est
                   possible dans une page prérendue qu'à l'intérieur d'une

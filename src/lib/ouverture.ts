@@ -36,7 +36,6 @@ import {
   clotureRoadTrip,
   CODE_LOCATION_LIBRE,
   CRENEAUX_ROAD_TRIP,
-  creneauxDisponibles,
   DUREE_MAX_LOCATION_LIBRE,
   estJourFerme,
   heuresLocationDuJour,
@@ -297,11 +296,6 @@ export async function etatsSortiesOctobreRose(
       enVente: inscriptionsOuvertes && ouverteEnLigne && places > 0,
     };
   });
-}
-
-/** Les départs de road trip à proposer en ce moment. */
-export async function creneauxOuverts(maintenant = new Date()) {
-  return creneauxDisponibles(maintenant, await lireOuverture());
 }
 
 /**

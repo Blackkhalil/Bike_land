@@ -137,7 +137,7 @@ function CarteAvis({
       </div>
 
       {avis.commentaire ? (
-        <p className="mt-4 text-[0.92rem] leading-relaxed text-gris-cadre">{avis.commentaire}</p>
+        <p className="mt-4 max-w-prose text-[0.92rem] leading-relaxed text-gris-cadre [overflow-wrap:anywhere]">{avis.commentaire}</p>
       ) : (
         <p className="mt-4 text-[0.88rem] italic text-gris-cadre">
           Note seule, sans commentaire.
@@ -148,8 +148,8 @@ function CarteAvis({
         <span className="font-semibold text-noir-piste">{avis.auteur}</span> · {avis.veloNom} ·{" "}
         {formatDate(avis.creeLe)} ·{" "}
         <Link
-          href={`/admin/reservations?reference=${encodeURIComponent(avis.reference)}`}
-          className="lien-souligne font-semibold text-orange-sourd"
+          href={`/admin/reservations?detail=${encodeURIComponent(avis.reference)}`}
+          className="lien-souligne cible-elargie font-semibold text-orange-sourd"
         >
           {avis.reference}
         </Link>

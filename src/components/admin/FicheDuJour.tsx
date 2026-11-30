@@ -180,8 +180,8 @@ function Ligne({
       </ul>
 
       {reservation.message && (
-        <p className="mt-3 rounded-[var(--radius-bouton)] bg-craie px-3 py-2 text-[0.85rem] leading-relaxed">
-          <span className="text-gris-cadre">Message : </span>
+        <p className="mt-3 rounded-[var(--radius-bouton)] bg-craie px-3 py-2 text-[0.85rem] leading-relaxed [overflow-wrap:anywhere]">
+          <span className="text-gris-cadre">Message&nbsp;: </span>
           {reservation.message}
         </p>
       )}
@@ -256,7 +256,7 @@ export function FicheDuJour({
   const rien = departs.length === 0 && retours.length === 0;
 
   return (
-    <div className={enCours ? "opacity-60 transition-opacity" : "transition-opacity"}>
+    <div className={`max-w-3xl ${enCours ? "opacity-60 transition-opacity" : "transition-opacity"}`}>
       <header>
         <h1 className="titre-editorial text-[2rem]">La sortie du jour</h1>
         <p className="mt-2 text-[0.92rem] text-gris-cadre">{formatDate(jour)}</p>

@@ -31,13 +31,11 @@ export function Colonnes({
   sousTitre,
   points,
   uniteInfobulle,
-  actions,
 }: {
   titre: string;
   sousTitre?: string;
   points: Point[];
   uniteInfobulle: string;
-  actions?: React.ReactNode;
 }) {
   const conteneur = useRef<HTMLDivElement>(null);
   const [survol, setSurvol] = useState<number | null>(null);
@@ -60,7 +58,7 @@ export function Colonnes({
 
   if (vide) {
     return (
-      <CadreGraphique titre={titre} sousTitre={sousTitre} actions={actions}>
+      <CadreGraphique titre={titre} sousTitre={sousTitre}>
         <p className="py-12 text-center text-[0.9rem] text-gris-cadre">Aucune donnée sur la période.</p>
       </CadreGraphique>
     );
@@ -77,7 +75,7 @@ export function Colonnes({
   const intervalle = intervalleEtiquettes(pas);
 
   return (
-    <CadreGraphique titre={titre} sousTitre={sousTitre} actions={actions}>
+    <CadreGraphique titre={titre} sousTitre={sousTitre}>
       <div ref={conteneur} className="relative" onMouseLeave={() => setSurvol(null)}>
         <svg
           viewBox={`0 0 ${largeur} ${HAUTEUR}`}
@@ -136,7 +134,7 @@ export function Colonnes({
                 x={MARGE_GAUCHE + index * pas + pas / 2}
                 y={HAUTEUR - 6}
                 textAnchor="middle"
-                fontSize="11"
+                fontSize="12"
                 fill={encreSecondaire}
               >
                 {point.etiquette}
