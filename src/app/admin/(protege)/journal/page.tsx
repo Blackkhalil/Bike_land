@@ -88,7 +88,7 @@ export default async function PageJournal({ searchParams }: { searchParams: Rech
           defaultValue={reference}
           placeholder="Référence BL-…"
           aria-label="Référence d'une réservation"
-          className="h-11 min-w-0 flex-1 rounded-full border border-noir-piste/20 bg-white px-4 text-[0.85rem] pointer-fine:h-9 sm:w-48 sm:flex-none"
+          className="h-11 min-w-0 flex-1 basis-44 rounded-full border border-noir-piste/20 bg-white px-4 text-[0.85rem] pointer-fine:h-9 sm:w-48 sm:flex-none"
         />
         <button type="submit" className="h-11 rounded-full bg-noir-piste px-5 text-[0.82rem] font-semibold text-craie pointer-fine:h-9">
           Filtrer
@@ -96,6 +96,8 @@ export default async function PageJournal({ searchParams }: { searchParams: Rech
         {filtre && (
           // Zone de 44 px au doigt, à la hauteur des filtres à la souris ; le
           // soulignement, toujours visible au doigt, reste collé au texte.
+          // Sur petit téléphone, il passe à la ligne : à côté, il serrait le
+          // champ de la référence (`basis-44`), son exemple était coupé.
           <Link
             href="/admin/journal"
             className="inline-flex min-h-11 items-center px-2 text-[0.82rem] font-semibold pointer-fine:min-h-9"

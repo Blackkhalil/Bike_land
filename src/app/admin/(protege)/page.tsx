@@ -425,7 +425,9 @@ export default async function PageTableauDeBord({ searchParams }: { searchParams
           titre={stats.parOffre.length > 2 ? "Les formules" : "Les deux formules"}
           question="Ce que chaque formule a vendu sur la période."
         />
-        <div className={`mt-5 grid gap-4 sm:grid-cols-2 ${stats.parOffre.length > 2 ? "lg:grid-cols-3" : ""}`}>
+        {/* Trois colonnes seulement dès xl, comme « L'argent » : à 1 024 px,
+            un montant à 7 chiffres touchait le bord de sa carte. */}
+        <div className={`mt-5 grid gap-4 sm:grid-cols-2 ${stats.parOffre.length > 2 ? "xl:grid-cols-3" : ""}`}>
           {stats.parOffre.map((offre) => (
             <div
               key={offre.code}

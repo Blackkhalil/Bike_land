@@ -97,7 +97,8 @@ export default async function PageBilan() {
       </div>
       {semaines.length > SEMAINES_EN_CARTES && (
         <details className="group mt-4 xl:hidden">
-          <summary className="inline-flex min-h-11 cursor-pointer list-none items-center rounded-full border border-noir-piste/25 px-5 text-[0.85rem] font-semibold transition-colors hover:bg-noir-piste/5 [&::-webkit-details-marker]:hidden">
+          {/* Marges serrées sous 360 px : chaque libellé tient sur une ligne. */}
+          <summary className="inline-flex min-h-11 cursor-pointer list-none items-center rounded-full border border-noir-piste/25 px-3 py-2 text-center text-[0.85rem] font-semibold transition-colors hover:bg-noir-piste/5 min-[360px]:px-5 [&::-webkit-details-marker]:hidden">
             <span className="group-open:hidden">
               {semaines.length - SEMAINES_EN_CARTES > 1
                 ? `Voir les ${formatNombre(semaines.length - SEMAINES_EN_CARTES)} semaines plus anciennes`
