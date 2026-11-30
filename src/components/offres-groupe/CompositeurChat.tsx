@@ -29,6 +29,7 @@ export function CompositeurChat({
   champ,
   onEnvoyer,
   onVoirLaSuite = null,
+  compact = false,
 }: {
   mode: ModeSaisie | null;
   /** Ce que dit le champ grisé. */
@@ -37,6 +38,11 @@ export function CompositeurChat({
   onEnvoyer: (action: ActionSansHeure) => void;
   /** La suite est plus bas : le rond « Voir la suite » y mène ; `null` quand la discussion est en bas. */
   onVoirLaSuite?: (() => void) | null;
+  /**
+   * Très peu de place au-dessus du clavier ouvert : la barre se resserre. Le
+   * clavier couvre alors le bas de l'écran, la marge de sécurité n'y sert plus.
+   */
+  compact?: boolean;
 }) {
   // Le texte tapé vaut pour une question : une autre question repart d'un champ vide.
   const [saisie, setSaisie] = useState({ cle: "", texte: "" });
@@ -56,7 +62,9 @@ export function CompositeurChat({
       // La machine vérifie chaque réponse et répond par une bulle (un email incomplet, par
       // exemple) : le navigateur ne la bloque pas avant. Seule la date garde ses bornes.
       noValidate={mode?.type !== "date"}
-      className="shrink-0 border-t border-noir-piste/10 bg-white px-3 pb-[max(0.625rem,env(safe-area-inset-bottom))] pt-2.5 md:rounded-b-[24px]"
+      className={`shrink-0 border-t border-noir-piste/10 bg-white px-3 md:rounded-b-[24px] ${
+        compact ? "pb-1.5 pt-1.5" : "pb-[max(0.625rem,env(safe-area-inset-bottom))] pt-2.5"
+      }`}
     >
       {mode?.legende && (
         <label htmlFor="chat-saisie" className="mb-1.5 block px-1 text-[0.8rem] font-semibold text-noir-piste">

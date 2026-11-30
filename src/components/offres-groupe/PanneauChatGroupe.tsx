@@ -193,6 +193,10 @@ export function PanneauChatGroupe({
     (instant: number) => conversationRangee(instant) ?? etatInitial(undefined, faits, instant),
   );
   const zoneVisible = useZoneVisible();
+  // Très peu de place au-dessus du clavier (téléphone à l'horizontale, petit
+  // écran) : l'en-tête et la barre du bas se resserrent, la discussion garde
+  // de quoi montrer la question posée.
+  const compact = zoneVisible !== null && zoneVisible.hauteur < 320;
 
   // L'horloge du panneau : les jours et les départs proposés suivent l'heure.
   const [maintenant, setMaintenant] = useState(ouvertA);
@@ -282,10 +286,24 @@ export function PanneauChatGroupe({
   }, [ecrit]);
 
   // Le clavier du téléphone s'ouvre et réduit la discussion : la question
-  // posée reste juste au-dessus de la barre du bas.
+  // posée reste juste au-dessus de la barre du bas. Un champ de la discussion
+  // elle-même (le numéro Mobile Money, l'email de la carte de capture) reste
+  // en vue avec son libellé : la discussion seule défile pour le centrer, au
+  // lieu de descendre tout en bas, ce qui le cachait sous l'en-tête.
   useEffect(() => {
     const zone = defilement.current;
     if (hauteurVisible === null || !zone) return;
+    const actif = document.activeElement;
+    if (actif instanceof HTMLElement && actif !== zone && zone.contains(actif)) {
+      const libelle = actif.closest("label");
+      const bloc = libelle && libelle.getBoundingClientRect().height <= zone.clientHeight ? libelle : actif;
+      const cadre = bloc.getBoundingClientRect();
+      const haut = cadre.top - zone.getBoundingClientRect().top + zone.scrollTop;
+      const cible = Math.max(0, haut - Math.max(0, (zone.clientHeight - cadre.height) / 2));
+      defilementVise.current = cible;
+      zone.scrollTo({ top: cible });
+      return;
+    }
     defilementVise.current = zone.scrollHeight;
     zone.scrollTo({ top: zone.scrollHeight });
   }, [hauteurVisible]);
@@ -559,8 +577,15 @@ export function PanneauChatGroupe({
       className="fixed inset-0 z-[70] m-0 h-[100dvh] max-h-none w-full max-w-none overflow-hidden bg-craie p-0 text-noir-piste md:inset-auto md:bottom-4 md:right-4 md:h-[min(680px,calc(100dvh-32px))] md:w-[400px] md:rounded-[24px] md:bg-transparent md:shadow-[0_24px_60px_rgba(14,14,14,0.35)]"
     >
       <div className="flex h-full flex-col">
-        <header className="flex shrink-0 items-center gap-2.5 bg-noir-piste pb-2 pl-3 pr-1.5 pt-[max(0.5rem,env(safe-area-inset-top))] text-craie md:rounded-t-[24px]">
-          <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-orange-signal text-noir-piste">
+        <header
+          className={`flex shrink-0 items-center gap-2.5 bg-noir-piste pl-3 pr-1.5 text-craie md:rounded-t-[24px] ${
+            compact ? "pt-[env(safe-area-inset-top)]" : "pb-2 pt-[max(0.5rem,env(safe-area-inset-top))]"
+          }`}
+        >
+          <span
+            aria-hidden="true"
+            className={`${compact ? "hidden" : "grid"} h-10 w-10 shrink-0 place-items-center rounded-full bg-orange-signal text-noir-piste`}
+          >
             <SymboleMarque taille={26} />
           </span>
           <div className="min-w-0 flex-1">
@@ -568,7 +593,7 @@ export function PanneauChatGroupe({
               <span className="sr-only">Réserver en groupe avec </span>
               Bike Land
             </h2>
-            <p className="flex items-center gap-1.5 text-[0.76rem] leading-tight text-craie/75">
+            <p className={`${compact ? "hidden" : "flex"} items-center gap-1.5 text-[0.76rem] leading-tight text-craie/75`}>
               <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full bg-[#3ddc84]" />
               en ligne
             </p>
@@ -643,6 +668,7 @@ export function PanneauChatGroupe({
           champ={saisie}
           onEnvoyer={actions.envoyer}
           onVoirLaSuite={enBas ? null : voirLaSuite}
+          compact={compact}
         />
       </div>
     </dialog>

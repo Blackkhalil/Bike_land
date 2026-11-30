@@ -95,7 +95,8 @@ export function CarteOffreChat({
       <p className="mt-4 rounded-xl bg-craie px-3 py-2 text-[0.8rem] leading-relaxed">{insecables(regleRetard(reglages))}</p>
 
       <details className="mt-3 text-[0.82rem]">
-        <summary className="cursor-pointer py-1 font-semibold">Votre récapitulatif</summary>
+        {/* py-3 : 44 px au doigt, le triangle gardé (un summary en flex le perdrait). */}
+        <summary className="cursor-pointer py-3 font-semibold">Votre récapitulatif</summary>
         <p className="mt-2 whitespace-pre-line leading-relaxed text-gris-cadre">{insecables(resultat.recapModele)}</p>
       </details>
     </section>
