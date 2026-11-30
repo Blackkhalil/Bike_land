@@ -23,11 +23,7 @@ export const metadata: Metadata = { title: "Bilan des semaines" };
  */
 export default async function PageBilan() {
   await exigerSessionAdmin();
-  const [reservations, velos, clients] = await Promise.all([
-    depot.listerReservations(),
-    depot.listerVelos(),
-    depot.listerClients(),
-  ]);
+  const [reservations, velos] = await Promise.all([depot.listerReservations(), depot.listerVelos()]);
 
   const payees = seulementPayees(reservations);
   const aujourdHui = aujourdhui();
@@ -44,7 +40,7 @@ export default async function PageBilan() {
 
   const semaines = lundis.map((debut) => {
     const fin = ajouterJours(debut, 6);
-    const stats = calculerStatistiques(reservations, velos, clients, { debut, fin, libelle: "La semaine" });
+    const stats = calculerStatistiques(reservations, velos, { debut, fin, libelle: "La semaine" });
     const commissions = payees
       .filter((r) => {
         const jour = dateEncaissement(r);

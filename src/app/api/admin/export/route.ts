@@ -29,10 +29,9 @@ export async function GET(requete: Request) {
   // deux formats. Les statistiques portent sur l'ensemble des
   // réservations, comme à l'écran : la comparaison avec la période
   // précédente et les douze derniers mois en ont besoin.
-  const [reservations, velos, clients, codes, partenaires] = await Promise.all([
+  const [reservations, velos, codes, partenaires] = await Promise.all([
     depot.listerReservations(),
     depot.listerVelos(),
-    depot.listerClients(),
     depot.listerCodesParrainage(),
     depot.statistiquesPartenaires(),
   ]);
@@ -44,7 +43,7 @@ export async function GET(requete: Request) {
       ? { ...construirePeriode("semaine", semaine), libelle: "La semaine" }
       : undefined;
 
-  const rapport = construireRapport({ reservations, velos, clients, granularite, codes, partenaires, periode });
+  const rapport = construireRapport({ reservations, velos, granularite, codes, partenaires, periode });
   const nomBase = `bikeland-${periode ? "bilan-semaine" : "tableau-de-bord"}-${rapport.statistiques.periode.debut}-${rapport.statistiques.periode.fin}`;
 
   if (url.searchParams.get("format") === "pdf") {

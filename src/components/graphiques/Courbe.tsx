@@ -34,13 +34,11 @@ export function Courbe({
   titre,
   sousTitre,
   points,
-  actions,
   dernierPointPartiel = false,
 }: {
   titre: string;
   sousTitre?: string;
   points: Point[];
-  actions?: React.ReactNode;
   /** Le dernier point couvre-t-il une période encore en cours ? */
   dernierPointPartiel?: boolean;
 }) {
@@ -65,7 +63,7 @@ export function Courbe({
 
   if (vide) {
     return (
-      <CadreGraphique titre={titre} sousTitre={sousTitre} actions={actions}>
+      <CadreGraphique titre={titre} sousTitre={sousTitre}>
         <p className="py-12 text-center text-[0.9rem] text-gris-cadre">Aucune donnée sur la période.</p>
       </CadreGraphique>
     );
@@ -113,7 +111,7 @@ export function Courbe({
   };
 
   return (
-    <CadreGraphique titre={titre} sousTitre={sousTitre} actions={actions}>
+    <CadreGraphique titre={titre} sousTitre={sousTitre}>
       <div
         ref={conteneur}
         className="relative"

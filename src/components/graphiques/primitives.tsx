@@ -3,7 +3,7 @@
 import { useId, useState } from "react";
 
 import { formatNombre, formatPourcentage, formatXof } from "@/lib/format";
-import { encreSecondaire, grille, surface } from "./palette";
+import { encreSecondaire, grille } from "./palette";
 
 /**
  * Briques communes aux graphiques : cadre, axes, infobulle.
@@ -42,13 +42,11 @@ export function appliquerFormat(nom: NomFormat, valeur: number): string {
 export function CadreGraphique({
   titre,
   sousTitre,
-  actions,
   children,
   className = "",
 }: {
   titre: string;
   sousTitre?: string;
-  actions?: React.ReactNode;
   children: React.ReactNode;
   className?: string;
 }) {
@@ -59,7 +57,6 @@ export function CadreGraphique({
           <h3 className="titre-editorial text-[1.15rem]">{titre}</h3>
           {sousTitre && <p className="mt-1 text-[0.8rem] text-gris-cadre">{sousTitre}</p>}
         </div>
-        {actions}
       </figcaption>
       <div className="mt-6">{children}</div>
     </figure>
@@ -247,5 +244,3 @@ export function LignesGrille({
     </g>
   );
 }
-
-export const COULEUR_SURFACE = surface;

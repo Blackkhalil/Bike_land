@@ -119,14 +119,10 @@ export default async function PageTableauDeBord({ searchParams }: { searchParams
     ? (demandee as Granularite)
     : "mois";
 
-  const [reservations, velos, clients] = await Promise.all([
-    depot.listerReservations(),
-    depot.listerVelos(),
-    depot.listerClients(),
-  ]);
+  const [reservations, velos] = await Promise.all([depot.listerReservations(), depot.listerVelos()]);
 
   const periode = construirePeriode(granularite);
-  const stats = calculerStatistiques(reservations, velos, clients, periode);
+  const stats = calculerStatistiques(reservations, velos, periode);
 
   // Les réglages d'ouverture, et ce qu'ils donnent côté client : le
   // prochain départ réellement proposé pour chaque créneau ouvert.

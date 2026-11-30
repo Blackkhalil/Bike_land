@@ -199,7 +199,6 @@ verifier("export CSV : vendeur nommé", csv.split("\n")[1]?.includes(";Koffi;"),
 const stats2 = calculerStatistiques(
   reservations.filter((r: { reference: string }) => [vente.donnees.reference, venteCode.donnees.reference].includes(r.reference)),
   velos,
-  await depot.listerClients(),
   { debut: jour, fin: jour, libelle: "Aujourd'hui" },
 );
 verifier("chiffre du jour = les deux ventes", stats2.chiffreAffaires.valeur, prix + avecCode.donnees.totalXof);
