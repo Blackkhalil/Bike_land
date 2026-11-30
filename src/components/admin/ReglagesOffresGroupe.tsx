@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
 import { ChampPrenom, usePrenomRetenu } from "@/components/admin/ChampPrenom";
+import { BARRE_COLLANTE, useAvertirSiNonEnregistre, useMontrerLeMessage } from "@/components/admin/ReglagesProduits";
 import {
   heureEnClair,
   lireChemin,
@@ -123,6 +124,8 @@ export function ReglagesOffresGroupe({
     probleme && !MESSAGE_ANGLAIS.test(probleme) ? `${probleme.trim().replace(/[.\s]+$/, "")}.` : null;
 
   const modifie = JSON.stringify(valeurs) !== JSON.stringify(reference);
+  useAvertirSiNonEnregistre(modifie);
+  const zoneMessage = useMontrerLeMessage(erreur ?? succes);
   // Illisibles en base : il faut enregistrer, même sans rien changer, pour
   // que la vente reprenne.
   const aEnregistrer = modifie || source === "illisible";
@@ -292,6 +295,7 @@ export function ReglagesOffresGroupe({
             <ChampPrenom id="reglages-offres-prenom" valeur={prenom} onChange={setPrenom} erreur={erreurs.prenom} />
           </div>
 
+          <div ref={zoneMessage} className="scroll-mb-24">
           {erreur && (
             <div
               role="alert"
@@ -320,8 +324,11 @@ export function ReglagesOffresGroupe({
               {succes}
             </p>
           )}
+          </div>
 
-          <div className="mt-5 flex flex-wrap items-center gap-3">
+          {/* Collée en bas de l'écran tant que des changements attendent :
+              sur téléphone, le bouton était à huit écrans de la première case. */}
+          <div className={`mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 ${modifie ? BARRE_COLLANTE : ""}`}>
             <button
               type="submit"
               disabled={!aEnregistrer || envoi || enCours}
@@ -329,6 +336,11 @@ export function ReglagesOffresGroupe({
             >
               {envoi ? "Enregistrement…" : "Enregistrer les réglages"}
             </button>
+            {modifie && (
+              <p className="min-w-0 flex-1 text-[0.78rem] font-semibold text-orange-sourd">Modifications non enregistrées</p>
+            )}
+          </div>
+          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-5">
             {modifie && (
               <button
                 type="button"
@@ -382,7 +394,7 @@ function CaseReglage({
     return (
       <fieldset id={id} className="m-0 min-w-0 border-0 p-0 sm:col-span-2 xl:col-span-3">
         <legend className="text-[0.78rem] font-semibold text-gris-cadre">{champ.libelle}</legend>
-        <div className="mt-2 flex flex-wrap gap-2">
+        <div className="mt-2 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
           {ORDRE_JOURS.map((jour) => {
             const actif = jours.includes(jour);
             return (
@@ -405,7 +417,7 @@ function CaseReglage({
             );
           })}
         </div>
-        {note && <p className={`mt-1.5 text-[0.74rem] ${erreur ? "text-orange-sourd" : "text-gris-cadre"}`}>{note}</p>}
+        {note && <p className={`mt-1.5 text-[0.75rem] ${erreur ? "text-orange-sourd" : "text-gris-cadre"}`}>{note}</p>}
       </fieldset>
     );
   }
@@ -419,7 +431,7 @@ function CaseReglage({
 
   return (
     <label className="block" htmlFor={id}>
-      <span className="text-[0.78rem] font-semibold text-gris-cadre">{champ.libelle}</span>
+      <span className="block text-[0.78rem] font-semibold leading-snug text-gris-cadre sm:min-h-[2lh]">{champ.libelle}</span>
       <span className="mt-1 flex items-center gap-2">
         {champ.unite === "jour" ? (
           <select
@@ -428,7 +440,7 @@ function CaseReglage({
             onChange={(evenement) => onChange(evenement.target.value)}
             aria-invalid={erreur ? true : undefined}
             aria-describedby={note ? `${id}-note` : undefined}
-            className={`h-10 w-full rounded-[var(--radius-bouton)] border bg-white px-3 text-[0.88rem] ${bordure}`}
+            className={`h-11 w-full rounded-[var(--radius-bouton)] border bg-white px-3 text-[0.88rem] pointer-fine:h-10 ${bordure}`}
           >
             {ORDRE_JOURS.map((jour) => (
               <option key={jour} value={String(jour)}>
@@ -445,17 +457,15 @@ function CaseReglage({
             onChange={(evenement) => onChange(evenement.target.value)}
             aria-invalid={erreur ? true : undefined}
             aria-describedby={note ? `${id}-note` : undefined}
-            className={`h-10 w-full min-w-0 rounded-[var(--radius-bouton)] border bg-white px-3 text-[0.88rem] tabular-nums ${bordure}`}
+            className={`h-11 w-full min-w-0 rounded-[var(--radius-bouton)] border bg-white px-3 text-[0.88rem] tabular-nums pointer-fine:h-10 ${bordure}`}
           />
         )}
-        {suffixe[champ.unite] && (
-          <span aria-hidden="true" className="shrink-0 text-[0.82rem] text-gris-cadre">
-            {suffixe[champ.unite]}
-          </span>
-        )}
+        <span aria-hidden="true" className="w-8 shrink-0 text-left text-[0.82rem] text-gris-cadre">
+          {suffixe[champ.unite]}
+        </span>
       </span>
       {note && (
-        <span id={`${id}-note`} className={`mt-1 block text-[0.74rem] ${erreur ? "text-orange-sourd" : "text-gris-cadre"}`}>
+        <span id={`${id}-note`} className={`mt-1 block text-[0.75rem] ${erreur ? "text-orange-sourd" : "text-gris-cadre"}`}>
           {note}
         </span>
       )}

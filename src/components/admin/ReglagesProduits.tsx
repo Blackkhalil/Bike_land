@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 
 import { ChampPrenom, usePrenomRetenu } from "@/components/admin/ChampPrenom";
 import {
@@ -28,6 +28,39 @@ import { site } from "@/lib/site";
 
 /** Les jours dans l'ordre de la semaine, lundi d'abord. */
 const ORDRE_JOURS = [1, 2, 3, 4, 5, 6, 0];
+
+/**
+ * Tant que des changements attendent d'être enregistrés, le navigateur
+ * demande confirmation avant de fermer ou de recharger l'onglet. Les liens
+ * de l'administration, eux, ne sont pas retenus.
+ */
+export function useAvertirSiNonEnregistre(modifie: boolean) {
+  useEffect(() => {
+    if (!modifie) return;
+    const avertir = (evenement: BeforeUnloadEvent) => {
+      evenement.preventDefault();
+    };
+    window.addEventListener("beforeunload", avertir);
+    return () => window.removeEventListener("beforeunload", avertir);
+  }, [modifie]);
+}
+
+/**
+ * Le message d'un enregistrement (réussi ou refusé) est amené à l'écran :
+ * avec la barre collante, on enregistre parfois loin de lui. Sa marge du
+ * bas le garde au-dessus de la barre.
+ */
+export function useMontrerLeMessage(message: unknown) {
+  const zone = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (message) zone.current?.scrollIntoView({ block: "nearest" });
+  }, [message]);
+  return zone;
+}
+
+/** La barre d'enregistrement, collée en bas de l'écran tant que des changements attendent. */
+export const BARRE_COLLANTE =
+  "sticky bottom-0 z-10 -mx-4 border-t border-noir-piste/10 bg-white px-4 py-3 sm:-mx-6 sm:px-6";
 
 /**
  * Les réglages des produits, produit par produit : un formulaire par
@@ -133,6 +166,8 @@ function CarteLocationLibre({
   const [succes, setSucces] = useState(false);
 
   const modifie = JSON.stringify(valeurs) !== JSON.stringify(reference);
+  useAvertirSiNonEnregistre(modifie);
+  const zoneMessage = useMontrerLeMessage(erreur ?? succes);
   const changer = (champ: Exclude<keyof FormulaireLocation, "grille">, valeur: string) => {
     setValeurs((avant) => ({ ...avant, [champ]: valeur }));
     setSucces(false);
@@ -235,13 +270,13 @@ function CarteLocationLibre({
     <section
       id="reglages-location-libre"
       aria-labelledby="titre-reglages-location-libre"
-      className="min-w-0 scroll-mt-24 rounded-[var(--radius-carte)] border border-noir-piste/8 bg-white p-6"
+      className="min-w-0 scroll-mt-24 rounded-[var(--radius-carte)] border border-noir-piste/8 bg-white p-4 sm:p-6"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <h2 id="titre-reglages-location-libre" className="text-[1.05rem] font-semibold">
           Location libre
         </h2>
-        <a href={`${site.url}/velos`} target="_blank" rel="noreferrer" className="lien-souligne text-[0.82rem] font-semibold text-orange-sourd">
+        <a href={`${site.url}/velos`} target="_blank" rel="noreferrer" className="lien-souligne cible-elargie text-[0.82rem] font-semibold text-orange-sourd">
           Voir les gammes sur le site
         </a>
       </div>
@@ -353,7 +388,7 @@ function CarteLocationLibre({
               libellées (deux par deux sur téléphone, sans défilement caché).
               Une case vide : la durée n'est pas proposée dans cette gamme ;
               celle d'une heure est obligatoire. */}
-          <div className="mt-6 rounded-[var(--radius-bouton)] border border-noir-piste/10 p-4">
+          <div className="mt-6 rounded-[var(--radius-bouton)] border border-noir-piste/10 p-3 sm:p-4">
             <p className="text-[0.9rem] font-semibold">Prix en ligne, par gamme et par durée (F CFA)</p>
             <p className="mt-1 text-[0.78rem] leading-relaxed text-gris-cadre">
               Frais du paiement en ligne compris ({formatXof(FRAIS_PAIEMENT_EN_LIGNE_XOF)}). Le prix d&apos;une heure
@@ -386,7 +421,7 @@ function CarteLocationLibre({
                             inputMode="numeric"
                             value={valeurs.grille[gamme.code][String(heures)]}
                             onChange={(evenement) => changerPrix(gamme.code, heures, evenement.target.value)}
-                            className="mt-1 h-10 w-full min-w-0 rounded-[var(--radius-bouton)] border border-noir-piste/20 bg-white px-2 text-[0.88rem] tabular-nums aria-[invalid=true]:border-2 aria-[invalid=true]:border-orange-signal"
+                            className="mt-1 h-11 w-full min-w-0 rounded-[var(--radius-bouton)] border border-noir-piste/20 bg-white px-2 text-[0.88rem] tabular-nums aria-[invalid=true]:border-2 aria-[invalid=true]:border-orange-signal pointer-fine:h-10"
                           />
                         </label>
                       );
@@ -420,6 +455,7 @@ function CarteLocationLibre({
             )}
           </p>
 
+          <div ref={zoneMessage} className="scroll-mb-24">
           {erreur && (
             <p
               role="alert"
@@ -434,8 +470,11 @@ function CarteLocationLibre({
               Enregistré&nbsp;: le site et le comptoir appliquent maintenant ces réglages.
             </p>
           )}
+          </div>
 
-          <div className="mt-5 flex flex-wrap items-center gap-3">
+          {/* Collée en bas de l'écran tant que des changements attendent :
+              sur téléphone, le bouton était à plusieurs écrans des cases. */}
+          <div className={`mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 ${modifie ? BARRE_COLLANTE : ""}`}>
             <button
               type="submit"
               disabled={!modifie || envoi || enCours}
@@ -443,6 +482,11 @@ function CarteLocationLibre({
             >
               {envoi ? "Enregistrement…" : "Enregistrer"}
             </button>
+            {modifie && (
+              <p className="min-w-0 flex-1 text-[0.78rem] font-semibold text-orange-sourd">Modifications non enregistrées</p>
+            )}
+          </div>
+          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-5">
             {modifie && (
               <button
                 type="button"
@@ -541,6 +585,8 @@ function CartePadel({
   const [instant] = useState(() => new Date().getTime());
 
   const modifie = JSON.stringify(valeurs) !== JSON.stringify(reference);
+  useAvertirSiNonEnregistre(modifie);
+  const zoneMessage = useMontrerLeMessage(erreur ?? succes);
   const changer = <C extends keyof FormulairePadel>(champ: C, valeur: FormulairePadel[C]) => {
     setValeurs((avant) => ({ ...avant, [champ]: valeur }));
     setSucces(false);
@@ -599,14 +645,14 @@ function CartePadel({
   return (
     <section
       aria-labelledby="reglages-padel"
-      className="rounded-[var(--radius-carte)] border border-noir-piste/8 bg-white p-6"
+      className="rounded-[var(--radius-carte)] border border-noir-piste/8 bg-white p-4 sm:p-6"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <h2 id="reglages-padel" className="text-[1.05rem] font-semibold">
           Padel bike
         </h2>
         {/* Lien complet : l'administration peut avoir sa propre adresse. */}
-        <a href={`${site.url}/padel-bike`} target="_blank" rel="noreferrer" className="lien-souligne text-[0.82rem] font-semibold text-orange-sourd">
+        <a href={`${site.url}/padel-bike`} target="_blank" rel="noreferrer" className="lien-souligne cible-elargie text-[0.82rem] font-semibold text-orange-sourd">
           Voir la page sur le site
         </a>
       </div>
@@ -702,7 +748,7 @@ function CartePadel({
 
         {/* Le programme : Padel bike part certains jours seulement, que
             l'équipe programme ici, chaque semaine ou date par date. */}
-        <div className="mt-6 rounded-[var(--radius-bouton)] border border-noir-piste/10 p-4">
+        <div className="mt-6 rounded-[var(--radius-bouton)] border border-noir-piste/10 p-3 sm:p-4">
           <p className="text-[0.9rem] font-semibold">Programme des départs</p>
           <p className="mt-1 text-[0.78rem] leading-relaxed text-gris-cadre">
             Padel bike ne part que les jours programmés ici : des jours de chaque semaine, des
@@ -710,7 +756,7 @@ function CartePadel({
           </p>
         <fieldset className="mt-4">
           <legend className="text-[0.78rem] font-semibold text-gris-cadre">Chaque semaine (facultatif)</legend>
-          <div className="mt-2 flex flex-wrap gap-2">
+          <div className="mt-2 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
             {ORDRE_JOURS.map((jour) => {
               const actif = valeurs.jours.includes(jour);
               return (
@@ -752,13 +798,13 @@ function CartePadel({
                   ajouterDate();
                 }
               }}
-              className="h-10 rounded-[var(--radius-bouton)] border border-noir-piste/20 bg-white px-3 text-[0.88rem]"
+              className="h-11 rounded-[var(--radius-bouton)] border border-noir-piste/20 bg-white px-3 text-[0.88rem] pointer-fine:h-10"
             />
             <button
               type="button"
               onClick={ajouterDate}
               disabled={!dateAjoutable}
-              className="min-h-10 rounded-[var(--radius-bouton)] bg-orange-signal px-4 text-[0.82rem] font-semibold text-noir-piste transition-opacity hover:opacity-85 disabled:opacity-40"
+              className="min-h-11 rounded-[var(--radius-bouton)] bg-orange-signal px-4 text-[0.82rem] font-semibold text-noir-piste transition-opacity hover:opacity-85 disabled:opacity-40 pointer-fine:min-h-10"
             >
               Ajouter cette date
             </button>
@@ -774,7 +820,7 @@ function CartePadel({
                   <button
                     type="button"
                     onClick={() => retirerDate(date)}
-                    className="grid h-10 w-10 place-items-center text-[1.1rem] leading-none text-orange-sourd"
+                    className="grid h-11 w-11 place-items-center text-[1.1rem] leading-none text-orange-sourd"
                   >
                     <span aria-hidden="true">×</span>
                     <span className="sr-only">Retirer le {formatDateAvecJour(date)}</span>
@@ -813,6 +859,7 @@ function CartePadel({
           )}
         </p>
 
+        <div ref={zoneMessage} className="scroll-mb-24">
         {erreur && (
           <p
             role="alert"
@@ -827,8 +874,10 @@ function CartePadel({
             Enregistré&nbsp;: le site et le comptoir appliquent maintenant ces réglages.
           </p>
         )}
+        </div>
 
-        <div className="mt-5 flex flex-wrap items-center gap-3">
+        {/* Collée en bas de l'écran tant que des changements attendent. */}
+        <div className={`mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 ${modifie ? BARRE_COLLANTE : ""}`}>
           <button
             type="submit"
             disabled={!modifie || envoi || enCours}
@@ -836,6 +885,11 @@ function CartePadel({
           >
             {envoi ? "Enregistrement…" : "Enregistrer"}
           </button>
+          {modifie && (
+            <p className="min-w-0 flex-1 text-[0.78rem] font-semibold text-orange-sourd">Modifications non enregistrées</p>
+          )}
+        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-5">
           {modifie && (
             <button
               type="button"
@@ -887,7 +941,7 @@ function Champ({
 }) {
   return (
     <label className="block" htmlFor={id}>
-      <span className="text-[0.78rem] font-semibold text-gris-cadre">{libelle}</span>
+      <span className="block text-[0.78rem] font-semibold leading-snug text-gris-cadre sm:min-h-[2lh]">{libelle}</span>
       <input
         id={id}
         type={type}
@@ -896,12 +950,12 @@ function Champ({
         onChange={(evenement) => onChange(evenement.target.value)}
         aria-invalid={erreur ? true : undefined}
         aria-describedby={erreur || aide ? `${id}-note` : undefined}
-        className={`mt-1 h-10 w-full rounded-[var(--radius-bouton)] border bg-white px-3 text-[0.88rem] tabular-nums ${
+        className={`mt-1 h-11 w-full rounded-[var(--radius-bouton)] border bg-white px-3 text-[0.88rem] tabular-nums pointer-fine:h-10 ${
           erreur ? "border-orange-signal" : "border-noir-piste/20"
         }`}
       />
       {(erreur || aide) && (
-        <span id={`${id}-note`} className={`mt-1 block text-[0.74rem] ${erreur ? "text-orange-sourd" : "text-gris-cadre"}`}>
+        <span id={`${id}-note`} className={`mt-1 block text-[0.75rem] ${erreur ? "text-orange-sourd" : "text-gris-cadre"}`}>
           {erreur ?? aide}
         </span>
       )}
