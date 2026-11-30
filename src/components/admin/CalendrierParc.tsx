@@ -45,6 +45,9 @@ const HAUTEUR_LIGNE = 44;
 const MARGE_LIGNE = 8;
 const ESPACE_COULOIRS = 2;
 
+/** Ce qu'une barre gagne au plus de chaque côté sous le doigt : 24 px de large pour une sortie d'une heure. */
+const MARGE_TACTILE = 5;
+
 /** En dessous de cette largeur, une barre ne porte plus le nom du client (il reste dans l'infobulle et l'agenda). */
 const LARGEUR_BARRE_NOMMEE = 40;
 
@@ -158,7 +161,7 @@ export function CalendrierParc({
                           <span className="block truncate font-semibold">
                             {reservation.lignes.map((ligne) => ligne.veloNom).join(", ")}
                           </span>
-                          <span className="block truncate text-[0.75rem] text-gris-cadre">
+                          <span className="block text-[0.75rem] leading-snug text-gris-cadre [overflow-wrap:anywhere]">
                             {reservation.client.prenom} {reservation.client.nom}
                           </span>
                         </span>
@@ -218,7 +221,7 @@ export function CalendrierParc({
                 ),
               }))
               .filter((creneau) => creneau.indexDebut >= 0 && creneau.indexFin >= creneau.indexDebut);
-            const barres = disposerBarres(creneaux);
+            const barres = disposerBarres(creneaux, jours.length * LARGEUR_JOUR);
 
             return (
               <div key={velo.id} className="flex items-center border-b border-noir-piste/8">
@@ -250,11 +253,13 @@ export function CalendrierParc({
                     </div>
                   )}
 
-                  {/* Une sortie d'une heure ne fait que 16 px. Deux sorties
+                  {/* Une sortie d'une heure ne fait que 14 px. Deux sorties
                       qui se toucheraient passent sur deux couloirs, l'une
-                      au-dessus de l'autre : aucune n'en cache une autre. Pas
-                      de zone tactile élargie, elle déborderait sur la
-                      voisine ; au doigt, l'agenda du téléphone prend le relais. */}
+                      au-dessus de l'autre : aucune n'en cache une autre. Au
+                      doigt, sur tablette, chaque barre se touche dans une
+                      zone plus grande qu'elle, qui s'arrête à mi-chemin de
+                      ses voisines. Pas d'overflow-hidden sur le lien, il la
+                      rognerait. */}
                   {barres.map((barre) => {
                     const nommee = barre.couloirs === 1 && barre.width >= LARGEUR_BARRE_NOMMEE;
                     return (
@@ -262,11 +267,12 @@ export function CalendrierParc({
                         key={barre.reservation.id}
                         href={`/admin/reservations?detail=${barre.reservation.reference}`}
                         title={`${barre.reservation.reference} : ${barre.reservation.client.prenom} ${barre.reservation.client.nom} · ${formatPlageReservation(barre.reservation)}`}
-                        className={`absolute flex items-center overflow-hidden rounded-[var(--radius-bouton)] text-[0.7rem] font-semibold text-craie transition-opacity hover:opacity-85 ${
+                        className={`absolute flex items-center rounded-[var(--radius-bouton)] text-[0.7rem] font-semibold text-craie transition-opacity hover:opacity-85 ${
                           nommee ? "px-2" : ""
                         } ${barre.reservation.statut === "EN_COURS" ? "bg-orange-signal" : "bg-noir-releve"}`}
                         style={{ left: barre.left, width: barre.width, top: barre.top, height: barre.height }}
                       >
+                        <span aria-hidden="true" className="absolute" style={barre.zone} />
                         <span className={nommee ? "truncate" : "sr-only"}>
                           {barre.reservation.client.prenom} {barre.reservation.client.nom[0]}.
                         </span>
@@ -332,10 +338,23 @@ function positionBarre(creneau: {
  * couloir, dans la même ligne. Seules les barres d'un même groupe de
  * sorties qui se touchent partagent la hauteur ; une sortie seule garde
  * toute la hauteur de la ligne.
+ *
+ * Chaque barre reçoit aussi sa zone tactile, en décalages autour d'elle :
+ * la hauteur de la ligne ou la part de son couloir et, de chaque côté,
+ * `MARGE_TACTILE` au plus, sans dépasser la moitié de l'écart avec sa
+ * voisine ni le bord de la grille. Deux zones ne se recouvrent jamais.
  */
 function disposerBarres<T extends Parameters<typeof positionBarre>[0]>(
   creneaux: T[],
-): (T & { left: number; width: number; top: number; height: number; couloirs: number })[] {
+  largeurGrille: number,
+): (T & {
+  left: number;
+  width: number;
+  top: number;
+  height: number;
+  couloirs: number;
+  zone: { top: number; right: number; bottom: number; left: number };
+})[] {
   const barres = creneaux
     .map((creneau) => ({ ...creneau, ...positionBarre(creneau), couloir: 0, couloirs: 1 }))
     .sort((a, b) => a.left - b.left);
@@ -357,8 +376,19 @@ function disposerBarres<T extends Parameters<typeof positionBarre>[0]>(
     groupe.push(barre);
   }
   clore();
+  // D'un côté de la barre : la distance au bord de la grille, et l'écart avec
+  // chaque barre, négatif pour celles qui ne sont pas de ce côté.
+  const marge = (bord: number, ecarts: number[]) =>
+    Math.min(MARGE_TACTILE, bord, ...ecarts.filter((ecart) => ecart >= 0).map((ecart) => ecart / 2));
   return barres.map((barre) => {
     const height = (HAUTEUR_LIGNE - 2 * MARGE_LIGNE - (barre.couloirs - 1) * ESPACE_COULOIRS) / barre.couloirs;
-    return { ...barre, top: MARGE_LIGNE + barre.couloir * (height + ESPACE_COULOIRS), height };
+    const droite = barre.left + barre.width;
+    const zone = {
+      top: barre.couloir === 0 ? -MARGE_LIGNE : -ESPACE_COULOIRS / 2,
+      right: -marge(largeurGrille - droite, barres.map((autre) => autre.left - droite)),
+      bottom: barre.couloir === barre.couloirs - 1 ? -MARGE_LIGNE : -ESPACE_COULOIRS / 2,
+      left: -marge(barre.left, barres.map((autre) => barre.left - autre.left - autre.width)),
+    };
+    return { ...barre, top: MARGE_LIGNE + barre.couloir * (height + ESPACE_COULOIRS), height, zone };
   });
 }

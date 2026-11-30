@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
+import Form from "next/form";
 import Link from "next/link";
 import { Fragment } from "react";
 
+import { BoutonFiltrer } from "@/components/admin/BoutonFiltrer";
 import { CalendrierParc } from "@/components/admin/CalendrierParc";
 import { Pastille } from "@/components/ui";
 import { SaisieRetard } from "@/components/admin/SaisieRetard";
@@ -250,14 +252,25 @@ export default async function PageReservationsAdmin({ searchParams }: { searchPa
 
       {/* Liste filtrable. Le filtre ramène ici, sous la barre collante du
           téléphone : sans l'ancre, la page se rechargeait tout en haut, et
-          l'agent croyait que le filtre n'avait rien fait. */}
+          l'agent croyait que le filtre n'avait rien fait. Il passe par le
+          routeur (next/form), sans recharger la page : rechargée, elle
+          s'affichait parfois après que le navigateur avait renoncé à
+          l'ancre, et restait en haut. */}
       <section id="liste" className="mt-8 scroll-mt-20 rounded-[var(--radius-carte)] bg-white p-6 lg:scroll-mt-4">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <h2 className="font-display text-[1rem] font-bold uppercase tracking-tight">
             Toutes les réservations
           </h2>
 
-          <form method="get" action="/admin/reservations#liste" className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+          {/* La clé recrée les champs quand le filtre change. La page n'étant
+              plus rechargée, ils garderaient sinon l'ancienne saisie après
+              un retour en arrière ou un passage par le menu. */}
+          <Form
+            key={`${filtreStatut} ${recherche}`}
+            action="/admin/reservations#liste"
+            prefetch={false}
+            className="flex w-full flex-wrap items-center gap-2 sm:w-auto"
+          >
             <input
               type="search"
               name="reference"
@@ -279,13 +292,8 @@ export default async function PageReservationsAdmin({ searchParams }: { searchPa
                 </option>
               ))}
             </select>
-            <button
-              type="submit"
-              className="h-11 rounded-full bg-noir-piste px-5 text-[0.82rem] font-semibold text-craie pointer-fine:h-9"
-            >
-              Filtrer
-            </button>
-          </form>
+            <BoutonFiltrer />
+          </Form>
         </div>
 
         {/* Une fiche par réservation, deux par ligne sur tablette : le
@@ -560,8 +568,15 @@ function FicheReservation({
             )}
           </div>
         )}
+        {/* La clé : d'une fiche à l'autre, sans rechargement, les minutes et
+            la pénalité de la précédente restaient affichées. */}
         {payee ? (
-          <SaisieRetard reference={reservation.reference} retard={reservation.retard} regle={regleRetard} />
+          <SaisieRetard
+            key={reservation.reference}
+            reference={reservation.reference}
+            retard={reservation.retard}
+            regle={regleRetard}
+          />
         ) : (
           <p className="text-[0.82rem] text-gris-cadre">
             Les minutes de retard se notent une fois la réservation payée.
