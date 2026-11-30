@@ -137,6 +137,9 @@ export default async function PageReserverGamme({ params }: { params: Params }) 
   const autres = GAMMES.filter((autre) => autre.code !== gamme.code);
   const nombre = deLaGamme.length;
   const sortie = roadTripEnGroupe ? null : sortieEncadreeDe(gamme.code, enEtat.length);
+  // Sans location libre ni road trip, rien ne se réserve dans cette gamme :
+  // la page présente les vélos, sans parler de créneau.
+  const reservable = locationLibre || sortie !== null;
   // « Le road trip du samedi se fait en vélo Premium ou Prestige » : sur la
   // page Classique, sous le prix. Sur celle du Prestige : le groupe de dix
   // ne tient pas sur son seul vélo.
@@ -202,7 +205,7 @@ export default async function PageReserverGamme({ params }: { params: Params }) 
             {horsGamme && <p className="mt-2 max-w-xl text-[0.88rem] text-craie/60">{horsGamme}</p>}
             {/* Sur téléphone et tablette, l'encart de réservation vient après toute la
                 présentation : ce raccourci y mène dès le premier écran. */}
-            {enEtat.length > 0 && (locationLibre || sortie) && (
+            {enEtat.length > 0 && reservable && (
               <a href="#reserver" className={classesBouton("primaire", "md", "mt-6 w-full sm:w-auto lg:hidden")}>
                 {locationLibre ? "Choisir mon jour" : "Choisir mon départ"}
               </a>
@@ -211,14 +214,13 @@ export default async function PageReserverGamme({ params }: { params: Params }) 
             <p className="mt-8 max-w-xl text-[0.98rem] leading-relaxed text-craie/75">{gamme.description}</p>
 
             <div className="mt-8 max-w-xl rounded-[var(--radius-carte)] border border-craie/15 bg-noir-releve p-5">
-              {/* Rien à réserver dans cette gamme : plus de créneau dont parler. */}
               <p className="text-[0.9rem] font-semibold">
-                {locationLibre || sortie
+                {reservable
                   ? "Vous réservez une gamme, pas un vélo précis"
                   : "Des vélos préparés avant chaque départ"}
               </p>
               <p className="mt-2 text-[0.88rem] leading-relaxed text-craie/70">
-                {!locationLibre && !sortie
+                {!reservable
                   ? `Chaque vélo ${gamme.nom}`
                   : nombre > 1
                     ? `Nous vous attribuons des vélos ${gamme.nom} libres sur votre créneau, un par personne, parmi les ${nombre} de la gamme. Chacun`
@@ -273,11 +275,13 @@ export default async function PageReserverGamme({ params }: { params: Params }) 
       {nombre > 0 && (
         <Section fond="craie" className="py-16 sm:py-20">
           <TitreSection>{nombre > 1 ? `Les vélos ${gamme.nom}` : `Le vélo ${gamme.nom}`}</TitreSection>
-          <p className="mt-4 max-w-2xl text-[0.95rem] leading-relaxed text-gris-cadre">
-            {nombre > 1
-              ? "Vous roulerez sur l'un d'eux, selon ceux qui sont libres sur votre créneau."
-              : "Exemplaire unique : c'est lui que vous roulerez."}
-          </p>
+          {reservable && (
+            <p className="mt-4 max-w-2xl text-[0.95rem] leading-relaxed text-gris-cadre">
+              {nombre > 1
+                ? "Vous roulerez sur l'un d'eux, selon ceux qui sont libres sur votre créneau."
+                : "Exemplaire unique : c'est lui que vous roulerez."}
+            </p>
+          )}
           <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {deLaGamme.map((velo) => (
               <CarteVelo key={velo.id} velo={velo} />
