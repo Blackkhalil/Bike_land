@@ -118,14 +118,18 @@ export function NavigationAdmin({
         aria-label="Navigation de l'administration"
         className={`${
           ouvert ? "block" : "hidden"
-        } absolute inset-x-0 top-full max-h-[calc(100dvh-69px)] overflow-y-auto overscroll-contain border-b border-craie/15 bg-noir-piste px-5 py-5 text-craie lg:fixed lg:inset-y-0 lg:left-0 lg:right-auto lg:block lg:max-h-none lg:w-64 lg:border-b-0 lg:border-r lg:border-craie/15 lg:px-6 lg:py-5`}
+        } absolute inset-x-0 top-full max-h-[calc(100dvh-69px)] overflow-y-auto overscroll-contain border-b border-craie/15 bg-noir-piste px-5 py-5 text-craie lg:fixed lg:inset-y-0 lg:left-0 lg:right-auto lg:flex lg:max-h-none lg:w-64 lg:flex-col lg:border-b-0 lg:border-r lg:border-craie/15 lg:px-6 lg:py-5`}
       >
         <Link href="/admin" className="hidden lg:block">
           <Marque taille={28} />
         </Link>
 
         <p className="mt-5 hidden text-[0.75rem] font-semibold uppercase tracking-[0.14em] text-craie/40 lg:block">Exploitation</p>
-        <ul className="mt-3 space-y-1 sm:grid sm:grid-cols-2 sm:gap-x-4 sm:gap-y-1 sm:space-y-0 lg:block lg:space-y-0.5">
+        {/* Sur grand écran, quand la fenêtre est trop basse pour tout
+            montrer, seule la liste défile : le bas de la barre (mode de
+            données, site public, sécurité, déconnexion) reste visible. Les
+            4 px de marge intérieure gardent le contour de focus entier. */}
+        <ul className="mt-3 space-y-1 sm:grid sm:grid-cols-2 sm:gap-x-4 sm:gap-y-1 sm:space-y-0 lg:-mx-1 lg:mt-2 lg:block lg:min-h-0 lg:space-y-0.5 lg:overflow-y-auto lg:p-1">
           {liens.map((lien) => {
             const actif = lien.exact ? chemin === lien.href : chemin.startsWith(lien.href);
             const enAttente = lien.href === "/admin/preuves" ? enAttenteDeVerification : 0;
@@ -157,9 +161,10 @@ export function NavigationAdmin({
         </ul>
 
         {/* Resserré sur grand écran (note de mode sur une ligne, détail au
-            survol, liens du bas sur une rangée) : la barre fixe tient dans
-            environ 730 px de haut, la hauteur utile d'un portable. */}
-        <div className="mt-8 space-y-3 border-t border-craie/15 pt-5 lg:mt-5 lg:space-y-2 lg:pt-4">
+            survol, liens du bas serrés) : à la souris, la barre fixe fait
+            moins de 800 px de haut. Dans une fenêtre plus basse (portable,
+            tablette au doigt), ce bloc reste en place et la liste défile. */}
+        <div className="mt-8 space-y-3 border-t border-craie/15 pt-5 lg:mt-4 lg:shrink-0 lg:space-y-2 lg:pt-4">
           <p
             title={
               modeDonnees === "demo"
