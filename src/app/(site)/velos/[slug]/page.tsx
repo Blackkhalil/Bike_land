@@ -182,7 +182,7 @@ export default async function PageVelo({ params }: { params: Params }) {
       >
         <div className="mx-auto max-w-[1280px] px-5 sm:px-8">
           <nav aria-label="Fil d'ariane" className="etiquette flex items-center gap-2 opacity-75">
-            <Link href="/velos" className="lien-souligne cible-elargie">
+            <Link href="/velos" className="lien-souligne cible-elargie after:-inset-y-[13px]">
               Nos vélos
             </Link>
             <span aria-hidden="true">/</span>
@@ -361,8 +361,8 @@ export default async function PageVelo({ params }: { params: Params }) {
               <p className="titre-editorial mt-3 text-[1.45rem]">On réserve une gamme, pas un vélo</p>
               <p className="mt-3 text-[0.92rem] leading-relaxed text-gris-cadre">
                 {seulDeSaGamme
-                  ? `Le ${velo.nom} est l'unique vélo ${nomGamme} : il vous est réservé s'il est libre sur votre créneau.`
-                  : `Le ${velo.nom} fait partie des vélos ${nomGamme}. À la réservation, nous vous attribuons un vélo ${nomGamme} libre sur votre créneau : celui-ci ou un autre de la gamme, réglé à votre taille au départ.`}
+                  ? `Le ${velo.nom} est l'unique vélo ${nomGamme}\u00a0: il vous est réservé s'il est libre sur votre créneau.`
+                  : `Le ${velo.nom} fait partie des vélos ${nomGamme}. À la réservation, nous vous attribuons un vélo ${nomGamme} libre sur votre créneau\u00a0: celui-ci ou un autre de la gamme, réglé à votre taille au départ.`}
               </p>
               <BoutonLien href={reservable ? lienGamme : "/produits"} taille="lg" className="mt-6 w-full">
                 {reservable ? `Réserver un vélo ${nomGamme}` : "Voir nos sorties"}
@@ -389,7 +389,8 @@ export default async function PageVelo({ params }: { params: Params }) {
       </Section>
 
       {/* --- Autres vélos --- */}
-      <Section fond="craie" className="py-16 sm:py-20">
+      {/* Pas de marge en haut : la section craie d'au-dessus a déjà la sienne. */}
+      <Section fond="craie" className="pb-16 sm:pb-20">
         <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
           <TitreSection>Voir aussi</TitreSection>
           <BoutonLien href="/velos" variante="contour" className="text-noir-piste">

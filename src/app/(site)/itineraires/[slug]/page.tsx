@@ -150,7 +150,8 @@ export default async function PageItineraire({ params }: { params: Params }) {
         </ol>
       </Section>
 
-      <Section fond="craie" className="py-20">
+      {/* Pas de marge en haut : la section craie d'au-dessus a déjà la sienne. */}
+      <Section fond="craie" className="pb-20">
         <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <TitreSection>Les vélos de ce circuit</TitreSection>

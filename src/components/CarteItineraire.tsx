@@ -14,15 +14,9 @@ export function ambiancePour(slug: string) {
   return ambiances[slug as keyof typeof ambiances] ?? "littoral";
 }
 
-export function CarteItineraire({
-  itineraire,
-  className = "",
-}: {
-  itineraire: Itineraire;
-  className?: string;
-}) {
+export function CarteItineraire({ itineraire }: { itineraire: Itineraire }) {
   return (
-    <article className={`overflow-hidden rounded-[var(--radius-carte)] bg-craie text-noir-piste ${className}`}>
+    <article className="overflow-hidden rounded-[var(--radius-carte)] bg-craie text-noir-piste">
       <Link href={`/itineraires/${itineraire.slug}`} className="block">
         <div className="relative aspect-16/10 overflow-hidden">
           {itineraire.photo ? (

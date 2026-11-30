@@ -9,7 +9,7 @@ import type { Velo } from "@/lib/types";
  * amorce de légende tombe exactement sur la pièce désignée, quelle que
  * soit la largeur d'écran.
  *
- * Sous `lg`, les légendes deviendraient illisibles : on bascule alors sur
+ * Sous `xl`, les légendes deviendraient illisibles : on bascule alors sur
  * une simple grille sous le visuel.
  */
 
@@ -146,9 +146,10 @@ export function SpecificationsAnnotees({ velo, className = "" }: { velo: Velo; c
         </g>
       </svg>
 
-      {/* Repli sans annotations, sous 1280 px */}
+      {/* Repli sans annotations, sous 1280 px. Le vélo ne dépasse pas 768 px
+          de large : il en faisait jusqu'à 1 215 sur un petit ordinateur. */}
       <div className="xl:hidden">
-        <VeloIllustration categorie={velo.categorie} teintes={velo.teintes} className="w-full" />
+        <VeloIllustration categorie={velo.categorie} teintes={velo.teintes} className="mx-auto w-full max-w-3xl" />
         <dl className="mt-6 grid gap-x-6 gap-y-5 sm:grid-cols-2">
           {annotations.map((annotation) => (
             <div key={annotation.titre} className="border-t border-current/15 pt-3">
