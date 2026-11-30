@@ -48,7 +48,7 @@ export function ControlesAvis({ id, publie }: { id: string; publie: boolean }) {
           type="button"
           onClick={() => basculer(false)}
           disabled={envoi || enCours}
-          className="rounded-[var(--radius-bouton)] border border-noir-piste/25 px-5 py-2.5 text-[0.85rem] font-semibold transition-colors hover:bg-noir-piste/5 disabled:opacity-50"
+          className="min-h-11 rounded-[var(--radius-bouton)] border border-noir-piste/25 px-5 py-2.5 text-[0.85rem] font-semibold transition-colors hover:bg-noir-piste/5 disabled:opacity-50"
         >
           Retirer du site
         </button>
@@ -57,7 +57,7 @@ export function ControlesAvis({ id, publie }: { id: string; publie: boolean }) {
           type="button"
           onClick={() => basculer(true)}
           disabled={envoi || enCours}
-          className="rounded-[var(--radius-bouton)] bg-orange-signal px-5 py-2.5 text-[0.85rem] font-semibold text-noir-piste transition-opacity hover:opacity-85 disabled:opacity-50"
+          className="min-h-11 rounded-[var(--radius-bouton)] bg-orange-signal px-5 py-2.5 text-[0.85rem] font-semibold text-noir-piste transition-opacity hover:opacity-85 disabled:opacity-50"
         >
           Publier sur la fiche du vélo
         </button>

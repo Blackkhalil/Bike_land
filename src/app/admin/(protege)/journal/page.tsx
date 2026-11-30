@@ -71,7 +71,7 @@ export default async function PageJournal({ searchParams }: { searchParams: Rech
             name="type"
             defaultValue={type}
             aria-label="Type d'événement"
-            className="h-11 w-full rounded-full border border-noir-piste/20 bg-white px-4 text-[0.85rem] sm:h-9 sm:w-60"
+            className="h-11 w-full rounded-full border border-noir-piste/20 bg-white px-4 text-[0.85rem] pointer-fine:h-9 sm:w-60"
           >
             <option value="">Tous les événements</option>
             {Object.entries(TYPES_EVENEMENT).map(([valeur, libelle]) => (
@@ -88,9 +88,9 @@ export default async function PageJournal({ searchParams }: { searchParams: Rech
           defaultValue={reference}
           placeholder="Référence BL-…"
           aria-label="Référence d'une réservation"
-          className="h-11 min-w-0 flex-1 rounded-full border border-noir-piste/20 bg-white px-4 text-[0.85rem] sm:h-9 sm:w-48 sm:flex-none"
+          className="h-11 min-w-0 flex-1 rounded-full border border-noir-piste/20 bg-white px-4 text-[0.85rem] pointer-fine:h-9 sm:w-48 sm:flex-none"
         />
-        <button type="submit" className="h-11 rounded-full bg-noir-piste px-5 text-[0.82rem] font-semibold text-craie sm:h-9">
+        <button type="submit" className="h-11 rounded-full bg-noir-piste px-5 text-[0.82rem] font-semibold text-craie pointer-fine:h-9">
           Filtrer
         </button>
         {filtre && (
