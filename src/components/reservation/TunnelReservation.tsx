@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Bouton } from "@/components/Bouton";
 import { RoadTripEnGroupe } from "@/components/offres-groupe/RoadTripEnGroupe";
@@ -179,6 +179,20 @@ export function TunnelReservation({
   const reglagesCourants: ReglagesProduits = { ...reglages, locationLibre: locationReglee };
   const grilleGamme = locationReglee.grille[gamme];
   const [etape, setEtape] = useState<Etape>(1);
+  // Chaque changement d'étape (Continuer, Retour, le fil des étapes, ou le
+  // retour imposé par une erreur du serveur) remonte l'écran au fil des
+  // étapes, puis place le focus sur le titre de l'étape. Sans cela, l'étape 2,
+  // bien plus courte que la 1, s'ouvrait au-dessus de l'écran : on ne voyait
+  // plus que le pied de page. Rien ne bouge au premier affichage.
+  const filEtapes = useRef<HTMLOListElement>(null);
+  const titreEtape = useRef<HTMLHeadingElement>(null);
+  const etapeMontree = useRef(etape);
+  useEffect(() => {
+    if (etapeMontree.current === etape) return;
+    etapeMontree.current = etape;
+    filEtapes.current?.scrollIntoView({ block: "start" });
+    titreEtape.current?.focus({ preventScroll: true });
+  }, [etape]);
 
   // La sortie encadrée que la gamme réserve en ligne : le road trip du
   // samedi, aucune pour le Classique (Gbashi bike se commande sur
@@ -524,6 +538,15 @@ export function TunnelReservation({
   // commission que SasPay ajoute par-dessus.
   const montantDebite = devis.totalXof + fraisEncaissement(devis.totalXof);
 
+  // Les formules proposées : le road trip si la gamme a des départs, la
+  // location libre si elle se réserve en ligne.
+  const formules = OFFRES.filter(
+    (item) =>
+      (item.code !== "road-trip" || roadTripOffert) &&
+      // Fermée en ligne depuis le tableau de bord : plus proposée.
+      (item.code !== "location-libre" || locationLibreProposee),
+  );
+
   const basculerOption = (code: string) =>
     setOptionsChoisies((actuelles) =>
       actuelles.includes(code)
@@ -532,12 +555,15 @@ export function TunnelReservation({
     );
 
   // Le téléphone est devenu obligatoire : SasPay pousse la demande de
-  // paiement dessus. Sans numéro, il n'y a personne à joindre.
-  const coordonneesValides =
-    prenom.trim().length >= 2 &&
-    nom.trim().length >= 2 &&
-    /^\S+@\S+\.\S+$/.test(email.trim()) &&
-    /^[+0-9 ().-]{8,20}$/.test(telephone.trim());
+  // paiement dessus. Sans numéro, il n'y a personne à joindre. Ce qui manque
+  // encore est nommé sous le bouton : le client sait pourquoi il reste gris.
+  const coordonneesManquantes = [
+    prenom.trim().length < 2 && "votre prénom",
+    nom.trim().length < 2 && "votre nom",
+    !/^\S+@\S+\.\S+$/.test(email.trim()) && "une adresse email valide",
+    !/^[+0-9 ().-]{8,20}$/.test(telephone.trim()) && "un numéro de téléphone valide",
+  ].filter((manque): manque is string => typeof manque === "string");
+  const coordonneesValides = coordonneesManquantes.length === 0;
 
   const envoyer = async () => {
     setEnvoiEnCours(true);
@@ -698,7 +724,12 @@ export function TunnelReservation({
       <div className="lg:col-span-7">
         <NoteHoraires offre={offre} locationLibre={locationLibreProposee} className="mb-6" />
         {/* Fil des étapes */}
-        <ol className="flex flex-wrap items-center gap-x-3 gap-y-0 sm:gap-y-2">
+        {/* Resserré de 1024 à 1279 px : la colonne y est un peu plus étroite
+            que le fil, et « Paiement » tombait seul à la ligne. */}
+        <ol
+          ref={filEtapes}
+          className="flex scroll-mt-24 flex-wrap items-center gap-x-3 gap-y-0 sm:gap-y-2 lg:gap-x-2 xl:gap-x-3"
+        >
           {etapes.map((item, index) => (
             <li key={item.numero} className="flex items-center gap-3">
               <button
@@ -731,7 +762,7 @@ export function TunnelReservation({
               {index < etapes.length - 1 && (
                 <span
                   aria-hidden="true"
-                  className="hidden h-px w-6 bg-noir-piste/20 sm:block sm:w-10"
+                  className="hidden h-px w-6 bg-noir-piste/20 sm:block sm:w-10 lg:w-5 xl:w-10"
                 />
               )}
             </li>
@@ -784,17 +815,20 @@ export function TunnelReservation({
         {/* ---------------------------------------------- Étape 1 : location */}
         {etapeAffichee === 1 && (
           <div className="mt-10">
-            <h2 className="titre-editorial text-[1.6rem]">Votre location</h2>
+            <h2 ref={titreEtape} tabIndex={-1} className="titre-editorial text-[1.6rem]">
+              Votre location
+            </h2>
 
             <div className="mt-6 flex flex-wrap items-center gap-5 rounded-[var(--radius-carte)] bg-craie p-5">
               {apercu?.photo ? (
                 <div className="relative h-24 w-32 shrink-0 overflow-hidden rounded-[var(--radius-bouton)] bg-white">
+                  {/* Une affiche se montre entière, sur le fond blanc : recadrée, elle perdait son titre. */}
                   <Image
                     src={apercu.photo}
                     alt={`Un vélo ${nomGamme(gamme)}`}
                     fill
                     sizes="128px"
-                    className={`object-cover ${apercu.photo.startsWith("/images/affiches/") ? "object-left" : ""}`}
+                    className={apercu.photo.startsWith("/images/affiches/") ? "object-contain" : "object-cover"}
                   />
                 </div>
               ) : apercu ? (
@@ -805,7 +839,9 @@ export function TunnelReservation({
                   <VeloIllustration categorie={apercu.categorie} teintes={apercu.teintes} className="w-full" />
                 </div>
               ) : null}
-              <div className="flex-1">
+              {/* Une largeur minimale : sur un petit téléphone, le texte passe
+                  sous la vignette au lieu de s'y écraser, presque un mot par ligne. */}
+              <div className="min-w-[11rem] flex-1">
                 <p className="titre-editorial text-[1.35rem]">Vélo {nomGamme(gamme)}</p>
                 <p className="mt-2 text-[0.85rem]">
                   Le{" "}
@@ -834,7 +870,7 @@ export function TunnelReservation({
               {offre === "location-libre" && (
                 <a
                   href={`/reserver/${gamme.toLowerCase()}?debut=${dateDebut}`}
-                  className="lien-souligne cible-elargie text-[0.82rem] font-semibold text-orange-signal"
+                  className="lien-souligne cible-elargie text-[0.82rem] font-semibold text-orange-signal after:-inset-y-[13px]"
                 >
                   Changer le jour
                 </a>
@@ -846,13 +882,10 @@ export function TunnelReservation({
               <legend className="titre-editorial text-[1.2rem]">
                 Votre formule
               </legend>
-              <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                {OFFRES.filter(
-                  (item) =>
-                    (item.code !== "road-trip" || roadTripOffert) &&
-                    // Fermée en ligne depuis le tableau de bord : plus proposée.
-                    (item.code !== "location-libre" || locationLibreProposee),
-                ).map((item) => {
+              {/* Une seule formule (le road trip passé en groupe, ou la location
+                  libre fermée) : sa carte prend toute la largeur, sans moitié vide. */}
+              <div className={`mt-4 grid gap-3 ${formules.length > 1 ? "sm:grid-cols-2" : ""}`}>
+                {formules.map((item) => {
                   const actif = offre === item.code;
                   // Une gamme dont la seule sortie en ligne porte son propre
                   // nom donne ce nom à la formule encadrée.
@@ -968,7 +1001,9 @@ export function TunnelReservation({
                     .
                   </p>
                 )}
-                <div className="mt-3 flex flex-wrap gap-2">
+                {/* En grille sur téléphone, comme les durées au-dessus : les
+                    créneaux ne forment plus un escalier au bord droit dentelé. */}
+                <div className="mt-3 grid grid-cols-2 gap-2 min-[360px]:grid-cols-3 sm:flex sm:flex-wrap">
                   {departsPossibles.map((heure) => {
                     const actif = heureRetenue === heure;
                     return (
@@ -977,7 +1012,7 @@ export function TunnelReservation({
                         type="button"
                         onClick={() => setHeureDebut(heure)}
                         aria-pressed={actif}
-                        className={`min-h-[44px] min-w-[5.5rem] rounded-[var(--radius-bouton)] border px-3 text-[0.9rem] transition-colors ${
+                        className={`min-h-[44px] w-full min-w-[5.5rem] rounded-[var(--radius-bouton)] border px-2 text-[0.9rem] transition-colors sm:w-auto sm:px-3 ${
                           actif
                             ? "border-orange-signal bg-orange-signal font-semibold text-noir-piste"
                             : "border-noir-piste/20 bg-white hover:border-noir-piste/50"
@@ -1237,7 +1272,9 @@ export function TunnelReservation({
         {/* ------------------------------------------- Étape 2 : coordonnées */}
         {etapeAffichee === 2 && (
           <div className="mt-10">
-            <h2 className="titre-editorial text-[1.6rem]">Vos coordonnées</h2>
+            <h2 ref={titreEtape} tabIndex={-1} className="titre-editorial text-[1.6rem]">
+              Vos coordonnées
+            </h2>
             <p className="mt-3 max-w-lg text-[0.92rem] leading-relaxed text-gris-cadre">
               Nous n&apos;ouvrons pas de compte. Ces informations servent à
               préparer votre vélo, vous envoyer la facture et vous transmettre
@@ -1278,7 +1315,8 @@ export function TunnelReservation({
                 onChange={setTelephone}
                 erreur={erreursChamps["client.telephone"]}
                 autoComplete="tel"
-                aide="Pour vous joindre en cas d'imprévu."
+                aide="Le numéro Mobile Money qui recevra la demande de paiement."
+                obligatoire
               />
             </div>
 
@@ -1314,7 +1352,11 @@ export function TunnelReservation({
             </div>
             {!coordonneesValides && (
               <p className="mt-3 text-[0.82rem] text-gris-cadre">
-                Prénom, nom et adresse email sont nécessaires pour continuer.
+                Pour continuer, il nous manque encore{" "}
+                {coordonneesManquantes.length > 1
+                  ? `${coordonneesManquantes.slice(0, -1).join(", ")} et ${coordonneesManquantes[coordonneesManquantes.length - 1]}`
+                  : coordonneesManquantes[0]}
+                .
               </p>
             )}
           </div>
@@ -1323,7 +1365,9 @@ export function TunnelReservation({
         {/* ---------------------------------------------- Étape 3 : paiement */}
         {etapeAffichee === 3 && (
           <div className="mt-10">
-            <h2 className="titre-editorial text-[1.6rem]">Paiement</h2>
+            <h2 ref={titreEtape} tabIndex={-1} className="titre-editorial text-[1.6rem]">
+              Paiement
+            </h2>
             <p className="mt-3 max-w-lg text-[0.92rem] leading-relaxed text-gris-cadre">
               Une demande de paiement partira sur votre téléphone, que vous validerez avec votre
               code Mobile Money. Aucune coordonnée de paiement ne transite ni n&apos;est conservée
@@ -1608,8 +1652,10 @@ export function TunnelReservation({
             </dl>
 
             <div className="mt-5 flex items-baseline justify-between border-t border-noir-piste/12 pt-4">
+              {/* À l'étape du paiement, le montant débité s'affiche à côté, frais
+                  Mobile Money compris : ce total-ci est celui de la location. */}
               <p className="font-display text-[1.05rem] font-bold uppercase">
-                Total à payer
+                {etape === 3 ? "Total de la location" : "Total à payer"}
               </p>
               <p className="font-display text-[1.5rem] font-extrabold tabular-nums text-orange-sourd">
                 {formatXof(devis.totalXof)}
