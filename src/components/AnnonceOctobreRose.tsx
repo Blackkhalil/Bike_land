@@ -137,7 +137,9 @@ export function AnnonceOctobreRose() {
       }}
       className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-[28rem] overflow-y-auto rounded-[var(--radius-bloc)] bg-noir-piste p-0 text-craie"
     >
-      <div className="relative bg-rose-octobre px-6 pb-7 pt-6">
+      {/* Sur un écran de moins de 700 px de haut, l'en-tête se resserre
+          (ruban masqué, titre plus petit) pour laisser voir le texte. */}
+      <div className="relative bg-rose-octobre px-6 pb-7 pt-6 [@media(max-height:700px)]:pb-5 [@media(max-height:700px)]:pt-4">
         <button
           type="button"
           onClick={fermer}
@@ -148,22 +150,26 @@ export function AnnonceOctobreRose() {
             <path d="M3 3 15 15M15 3 3 15" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
           </svg>
         </button>
-        <Ruban className="h-16 w-12 text-craie" />
-        <Pastille ton="sombre" className="mt-5">
+        <Ruban className="h-16 w-12 text-craie [@media(max-height:700px)]:hidden" />
+        <Pastille ton="sombre" className="mt-5 [@media(max-height:700px)]:mt-0">
           Octobre rose
         </Pastille>
-        <h2 id="annonce-octobre-rose-titre" className="titre-editorial mt-4 text-[2.2rem]">
+        <h2 id="annonce-octobre-rose-titre" className="titre-editorial mt-4 text-[2.2rem] [@media(max-height:700px)]:text-[1.8rem]">
           Roulez en rose
           <br />
           avec Bike Land
         </h2>
       </div>
-      <div className="px-6 pb-6 pt-5">
+      <div className="px-6 pt-5">
         <p id="annonce-octobre-rose-texte" className="text-[0.95rem] leading-relaxed text-craie/85">
           {texte}
           {prix}
         </p>
-        <div className="mt-6 flex flex-wrap gap-3">
+        {/* Les boutons restent collés au bas de la fenêtre : sur un petit
+            écran ou à l'horizontale, ils tombaient sous le bord, sans rien
+            qui l'indique. Le haut de la rangée fond le texte qui défile
+            dessous, signe qu'il continue. */}
+        <div className="sticky bottom-0 -mx-6 flex flex-wrap gap-3 bg-[linear-gradient(to_bottom,transparent,var(--color-noir-piste)_1.5rem)] px-6 pb-6 pt-6">
           {/* Tant que l'inscription en ligne est ouverte, le bouton y mène
               droit. Ensuite, la carte de la page Nos produits dit où en
               est la sortie. */}

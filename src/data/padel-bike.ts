@@ -53,9 +53,13 @@ export function horairePadel(reglages: Pick<ReglagesPadel, "depart">): string {
   return formatHeureMinute(reglages.depart);
 }
 
-/** « 18 h 30 - 22 h 30 » : du départ au retour des vélos. */
+/**
+ * « 18 h 30 - 22 h 30 » : du départ au retour des vélos. La plage ne se
+ * coupe jamais : espaces insécables autour du tiret, et un gluon (U+2060)
+ * juste après lui, faute de quoi la ligne pouvait encore finir sur « - ».
+ */
 export function plageHorairePadel(reglages: Pick<ReglagesPadel, "depart" | "retour">): string {
-  return `${formatHeureMinute(reglages.depart)} - ${formatHeureMinute(reglages.retour)}`;
+  return `${formatHeureMinute(reglages.depart)}\u00a0-\u2060\u00a0${formatHeureMinute(reglages.retour)}`;
 }
 
 /** L'instant du départ ce jour-là, heure du Bénin, en millisecondes UTC. */

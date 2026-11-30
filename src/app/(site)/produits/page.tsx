@@ -148,12 +148,17 @@ function ReperesDepart({
   );
 }
 
-/** Une ligne de repères : le terme à gauche, la valeur à droite. */
+/**
+ * Une ligne de repères : le terme, puis la valeur, alignée à gauche. Sur
+ * téléphone, la valeur passe sous son terme ; dès 768 px, les deux forment
+ * une grille. Alignées à droite dans une colonne étroite, les conditions et
+ * les prix couraient sur cinq lignes.
+ */
 function Repere({ terme, children }: { terme: string; children: ReactNode }) {
   return (
-    <div className="flex items-baseline justify-between gap-6 border-b border-current/15 py-3.5 first:border-t">
+    <div className="flex flex-col gap-1 border-b border-current/15 py-3.5 first:border-t md:grid md:grid-cols-[7rem_1fr] md:items-baseline md:gap-x-4">
       <dt className="shrink-0 text-[0.85rem]">{terme}</dt>
-      <dd className="text-right text-[0.95rem] font-semibold">{children}</dd>
+      <dd className="text-left text-[0.95rem] font-semibold">{children}</dd>
     </div>
   );
 }
@@ -264,10 +269,10 @@ function RoadTripEnGroupe({ reglages }: { reglages: ReglagesOffres }) {
           En ligne, au plus tard le {NOMS_JOURS[limite.jour]} à {heureEnClair(limite.heure)} pour le week-end
         </Repere>
       </dl>
-      <ul className="mt-6 max-w-md space-y-2 text-[0.88rem] text-craie/75">
+      <ul className="mt-6 max-w-md space-y-6 text-[0.88rem] text-craie/75">
         {itineraires.map((itineraire) => (
           <li key={itineraire.slug}>
-            <Link href={`/itineraires/${itineraire.slug}`} className="lien-souligne cible-elargie font-semibold text-craie">
+            <Link href={`/itineraires/${itineraire.slug}`} className="lien-souligne cible-elargie font-semibold text-craie after:-inset-y-[13px]">
               {itineraire.titre}
             </Link>
             {` · ${itineraire.distanceKm} km · ${itineraire.duree.toLowerCase()}`}
@@ -319,7 +324,7 @@ function BikeForAll({ reglages }: { reglages: ReglagesOffres }) {
         </Repere>
         <Repere terme="Groupe">{bfa.personnesMin} personnes minimum</Repere>
         <Repere terme="Tarif">
-          <span className="font-display text-[1.2rem] text-orange-signal">dès {formatMontant(bfa.budgetMinXof)}</span>{" "}
+          <span className="font-display text-[1.2rem] text-orange-sourd">dès {formatMontant(bfa.budgetMinXof)}</span>{" "}
           pour le groupe
           <span className="block text-[0.82rem] font-normal opacity-80">
             {formatMontant(bfa.tarifHeurePersonneXof)} de l&apos;heure par personne, plus{" "}
@@ -331,7 +336,7 @@ function BikeForAll({ reglages }: { reglages: ReglagesOffres }) {
           Gâteaux ({formatMontant(reglages.consommables.gateauPrixXof)} pièce), accompagnateur Bike Land
         </Repere>
         <Repere terme="Réservation">
-          En ligne, au moins {dureeEnClair(reglages.delaiMinimumMinutes)} avant le départ ; pour le week-end, au plus
+          En ligne, au moins {dureeEnClair(reglages.delaiMinimumMinutes)} avant le départ&nbsp;; pour le week-end, au plus
           tard le {NOMS_JOURS[limite.jour]} à {heureEnClair(limite.heure)}
         </Repere>
       </dl>
@@ -367,7 +372,7 @@ function GbashiSurReservation({ reglages }: { reglages: ReglagesOffres }) {
       </div>
       <TitreSection className="mt-5">Gbashi bike</TitreSection>
       <p className="mt-3 font-display text-[1.4rem] leading-tight">Le road trip version sport</p>
-      <p className="mt-5 max-w-md text-[0.98rem] leading-relaxed text-craie/85">
+      <p className="mt-5 max-w-md text-[0.98rem] leading-relaxed text-craie">
         On roule ensemble jusqu&apos;au bord de mer, un coordinateur en tête. À l&apos;arrivée, séance de muscu
         encadrée par nos coachs. Puis eau et coco frais pour tout le monde, et retour en groupe.
       </p>
@@ -381,7 +386,7 @@ function GbashiSurReservation({ reglages }: { reglages: ReglagesOffres }) {
         </Repere>
         <Repere terme="Tarif">
           <span className="font-display text-[1.2rem]">dès {formatMontant(prixDepart)}</span> par personne
-          <span className="block text-[0.82rem] font-normal opacity-80">
+          <span className="block text-[0.82rem] font-normal opacity-90">
             {GAMMES.map((gamme, index) => (
               <Fragment key={gamme.code}>
                 {index > 0 && " · "}
@@ -403,7 +408,7 @@ function GbashiSurReservation({ reglages }: { reglages: ReglagesOffres }) {
         <BoutonChatGroupe offre="gbashi-groupe" variante="clair" taille="lg">
           Réserver Gbashi Bike
         </BoutonChatGroupe>
-        <p className="mt-3 max-w-md text-[0.85rem] leading-relaxed text-craie/85">
+        <p className="mt-3 max-w-md text-[0.85rem] leading-relaxed text-craie">
           Choisissez votre dimanche et vos vélos avec notre assistant&nbsp;: il calcule le prix, vous payez en
           Mobile Money.
         </p>
@@ -767,7 +772,7 @@ export default async function PageProduits() {
             </div>
             <TitreSection className="mt-5">Gbashi bike</TitreSection>
             <p className="mt-3 font-display text-[1.4rem] leading-tight">Le road trip version sport</p>
-            <p className="mt-5 max-w-md text-[0.98rem] leading-relaxed text-craie/85">
+            <p className="mt-5 max-w-md text-[0.98rem] leading-relaxed text-craie">
               On roule ensemble jusqu&apos;à la plage, un coordinateur en tête. À l&apos;arrivée,
               place au sport&nbsp;: des exercices et des poids, comme à la salle, mais devant la plage.
               Puis eau et coco frais pour tout le monde, et retour en groupe.
@@ -780,7 +785,7 @@ export default async function PageProduits() {
               <Repere terme="Tarif">
                 <span className="font-display text-[1.2rem]">dès {formatXof(PRIX_MINIMUM_GBASHI_BIKE_XOF)}</span>{" "}
                 par personne
-                <span className="block text-[0.82rem] font-normal opacity-80">
+                <span className="block text-[0.82rem] font-normal opacity-90">
                   {/* Chaque gamme reste avec son prix, en bout de ligne aussi. */}
                   {GAMMES.map((gamme, index) => (
                     <Fragment key={gamme.code}>
@@ -808,7 +813,7 @@ export default async function PageProduits() {
               >
                 Commander sur WhatsApp
               </BoutonLien>
-              <p className="mt-3 max-w-md text-[0.85rem] leading-relaxed text-craie/85">
+              <p className="mt-3 max-w-md text-[0.85rem] leading-relaxed text-craie">
                 Gbashi bike ne se réserve plus en ligne&nbsp;: dites-nous le jour choisi et le
                 nombre de personnes, nous organisons la sortie. Le prix dépend de la gamme.
               </p>
@@ -875,12 +880,12 @@ export default async function PageProduits() {
               </Repere>
               <Repere terme="Compris">Vélo, casque, antivol, kit, eau et coco frais</Repere>
             </dl>
-            <ul className="mt-6 max-w-md space-y-2 text-[0.88rem] text-craie/75">
+            <ul className="mt-6 max-w-md space-y-6 text-[0.88rem] text-craie/75">
               {itineraires.map((itineraire) => (
                 <li key={itineraire.slug}>
                   <Link
                     href={`/itineraires/${itineraire.slug}`}
-                    className="lien-souligne cible-elargie font-semibold text-craie"
+                    className="lien-souligne cible-elargie font-semibold text-craie after:-inset-y-[13px]"
                   >
                     {itineraire.titre}
                   </Link>
@@ -1001,7 +1006,7 @@ export default async function PageProduits() {
               variante="contour"
               className="border-craie/30 text-craie hover:bg-craie/10"
             >
-              Appeler le {site.telephone}
+              Appeler le {site.telephone.replace(/ /g, "\u00a0")}
             </BoutonLien>
           </div>
           {groupe ? (

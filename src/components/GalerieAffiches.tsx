@@ -155,7 +155,7 @@ export function GalerieAffiches({
         {affiches.map((affiche, index) => (
           <li
             key={affiche.src}
-            className="relative aspect-[3/4] w-[82%] shrink-0 snap-start overflow-hidden rounded-[var(--radius-carte)] bg-noir-releve sm:w-[60%] lg:w-[78%]"
+            className="relative aspect-[3/4] w-[82%] shrink-0 snap-start overflow-hidden rounded-[var(--radius-carte)] bg-noir-releve sm:w-[min(42%,60svh)] lg:w-[78%]"
           >
             {affiche.video ? (
               <VideoDeGalerie affiche={affiche} video={affiche.video} />
@@ -164,7 +164,7 @@ export function GalerieAffiches({
                 src={affiche.src}
                 alt={affiche.alt}
                 fill
-                sizes="(min-width: 1280px) 470px, (min-width: 1024px) 39vw, (min-width: 640px) 60vw, 82vw"
+                sizes="(min-width: 1280px) 470px, (min-width: 1024px) 39vw, (min-width: 640px) 42vw, 82vw"
                 loading={index === 0 ? "eager" : "lazy"}
                 className="object-cover"
               />
@@ -173,8 +173,9 @@ export function GalerieAffiches({
         ))}
       </ul>
       <div className="mt-3 flex items-center justify-between gap-4">
-        <p className="text-[0.8rem] opacity-80">{compte} : glissez pour les voir</p>
-        <div className="flex gap-2">
+        <p className="text-[0.8rem] opacity-90">{compte}&nbsp;: glissez pour les voir</p>
+        {/* La bulle du chatbot monte au-dessus des flèches au lieu de les couvrir. */}
+        <div data-evite-bulle className="flex gap-2">
           <button
             type="button"
             onClick={() => defiler(-1)}

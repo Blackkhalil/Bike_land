@@ -141,7 +141,9 @@ export default async function PageOctobreRose() {
               </p>
             )}
           </div>
-          <div className="relative aspect-[4/5] overflow-hidden rounded-[var(--radius-bloc)] bg-noir-releve">
+          {/* Sous 1024 px, la photo ne dépasse plus l'écran : en portrait sur
+              toute la largeur, elle faisait 880 px de haut sur tablette. */}
+          <div className="relative aspect-[4/5] overflow-hidden rounded-[var(--radius-bloc)] bg-noir-releve sm:max-lg:aspect-[3/2] max-lg:max-h-[85svh]">
             <Image
               src="/images/produits/octobre-rose.jpg"
               alt="Deux cyclistes roulent côte à côte en souriant, sur la route des Pêches"
@@ -172,7 +174,7 @@ export default async function PageOctobreRose() {
               <div className="rounded-[var(--radius-bloc)] bg-white p-6 sm:p-8">
                 <h2 className="titre-editorial text-[1.6rem]">Inscription sur WhatsApp</h2>
                 <p className="mt-3 text-[0.95rem] leading-relaxed text-gris-cadre">
-                  Écrivez-nous : nous vous envoyons la date et le programme dès qu&apos;ils sont fixés.
+                  Écrivez-nous&nbsp;: nous vous envoyons la date et le programme dès qu&apos;ils sont fixés.
                 </p>
                 <BoutonLien
                   href={lienWhatsApp(MESSAGES_WHATSAPP.octobreRose)}
@@ -221,7 +223,7 @@ export default async function PageOctobreRose() {
             <div className="rounded-[var(--radius-bloc)] bg-white p-6">
               <p className="etiquette opacity-75">Bon à savoir</p>
               <ul className="mt-3 space-y-2.5 text-[0.9rem] leading-relaxed">
-                <li>Un vélo vous est attribué : le prix est le même pour tous nos vélos.</li>
+                <li>Un vélo vous est attribué&nbsp;: le prix est le même pour tous nos vélos.</li>
                 <li>
                   Vélo et casque fournis, {texteOffertOctobreRose()} offerts à chacun, sans caution&nbsp;: la
                   sortie est encadrée.
