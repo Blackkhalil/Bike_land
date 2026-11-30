@@ -32,8 +32,11 @@ export default async function LayoutAdminProtege({ children }: { children: React
   if (!(await sessionAdminValide())) redirect("/admin/connexion");
   const captures = await capturesAVerifier();
 
+  // `espace-admin` : globals.css y montre le soulignement des liens
+  // `lien-souligne` en permanence au doigt (sans survol, ils ressemblaient
+  // à du texte), sans toucher au site public.
   return (
-    <div className="min-h-screen bg-craie text-noir-piste">
+    <div className="espace-admin min-h-screen bg-craie text-noir-piste">
       <NavigationAdmin
         protege={modeAcces() === "protege"}
         modeDonnees={modeDonnees()}
