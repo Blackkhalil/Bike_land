@@ -65,7 +65,7 @@ export default async function PageMessagesAdmin({ searchParams }: { searchParams
             type="search"
             name="q"
             defaultValue={recherche}
-            placeholder="Nom ou mot-clé"
+            placeholder="Nom, email, mot-clé"
             aria-label="Rechercher un message"
             className="h-11 min-w-0 flex-1 rounded-full border border-noir-piste/20 px-4 text-[0.85rem] pointer-fine:h-9 sm:w-64 sm:flex-none"
           />
