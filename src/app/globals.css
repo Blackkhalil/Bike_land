@@ -61,16 +61,10 @@
   --page: var(--color-noir-piste);
 }
 
-html {
-  -webkit-text-size-adjust: 100%;
-}
-
 body {
   background: var(--page);
   color: var(--color-craie);
-  font-family: var(--font-sans);
   font-synthesis-weight: none;
-  -webkit-font-smoothing: antialiased;
 }
 
 /* L'encre par défaut du site est CLAIRE, parce que le fond par défaut est
@@ -300,42 +294,7 @@ dialog[data-chat-groupe][data-modalite="pointeur"] :focus-visible {
   }
 }
 
-/* ------------------------------------------------------------------
-   Mouvement — un seul moment orchestré sur la page (l'entrée du héros).
-   Les apparitions au scroll section par section sont supprimées : la
-   classe .reveal devient volontairement inerte, les éléments qui la
-   portent encore restent simplement visibles.
-   ------------------------------------------------------------------ */
-
-@keyframes entree-heros-objet {
-  from {
-    opacity: 0;
-    transform: translateX(6%);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-@keyframes entree-heros-aplat {
-  from {
-    transform: scaleY(0);
-  }
-  to {
-    transform: scaleY(1);
-  }
-}
-
-.heros-objet {
-  animation: entree-heros-objet 0.9s var(--ease-doux) both;
-}
-
-.heros-aplat {
-  transform-origin: top;
-  animation: entree-heros-aplat 0.7s var(--ease-doux) both;
-}
-
+/* Moins de mouvement demandé : animations et transitions quasi instantanées. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
