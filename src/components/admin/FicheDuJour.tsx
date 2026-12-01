@@ -22,7 +22,8 @@ function formatCoco(coco: unknown): string {
  * C'est le cœur de la fiche : les deux formules n'engagent pas les mêmes
  * gestes. Un road trip demande de préparer des cocos et des eaux ; une
  * location libre demande de réclamer une pièce d'identité, un engagement
- * signé et une caution en espèces, et de les rendre au retour.
+ * signé et une caution en espèces (sauf réglée à 0 F), et de rendre la
+ * pièce et la caution au retour.
  */
 function consignes(reservation: Reservation, sens: "depart" | "retour"): string[] {
   if (reservation.offre === "octobre-rose") {
@@ -92,14 +93,18 @@ function consignes(reservation: Reservation, sens: "depart" | "retour"): string[
       nombreVelos > 1
         ? `Contrôler l'état des ${nombreVelos} vélos avant de rendre quoi que ce soit.`
         : "Contrôler l'état du vélo avant de rendre quoi que ce soit.",
-      `Rendre la caution de ${formatXof(reservation.cautionXof)} et la pièce d'identité.`,
+      reservation.cautionXof > 0
+        ? `Rendre la caution de ${formatXof(reservation.cautionXof)} et la pièce d'identité.`
+        : "Rendre la pièce d'identité.",
     ];
   }
   return [
     ...(nombreVelos > 1 ? [`Remettre ${nombreVelos} vélos et ${nombreVelos} casques.`] : []),
     "Vérifier la pièce d'identité (CIP) et la garder jusqu'au retour du vélo.",
     "Faire signer l'engagement de restitution sur papier.",
-    `Encaisser la caution de ${formatXof(reservation.cautionXof)} en espèces.`,
+    ...(reservation.cautionXof > 0
+      ? [`Encaisser la caution de ${formatXof(reservation.cautionXof)} en espèces.`]
+      : []),
     `Retour attendu après ${reservation.dureeHeures ?? "?"} h.`,
   ];
 }

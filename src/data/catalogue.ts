@@ -13,7 +13,7 @@ export const pointsDeRetrait: PointDeRetrait[] = [
     nom: "Atelier Route des Pêches",
     ville: "Cotonou",
     adresse: "Route des Pêches, Fidjrossè, Cotonou",
-    horaires: "Tous les jours, 8 h - 22 h",
+    horaires: "Du lundi au vendredi 8 h - 22 h, samedi et dimanche dès 7 h",
     actif: true,
   },
   // Points « à venir » avec l'ouverture des road trips longue distance :

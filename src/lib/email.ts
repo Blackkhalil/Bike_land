@@ -298,12 +298,17 @@ function detailsOffre(reservation: Reservation): [string, string][] {
  *
  * La caution de la location libre se remet EN ESPECES au depart et se
  * recupere a la restitution du velo : elle n'est ni prelevee en ligne,
- * ni pre-autorisee sur un compte.
+ * ni pre-autorisee sur un compte. Réglée à 0 F, on n'en parle plus ; la
+ * pièce d'identité et l'engagement, eux, sont toujours demandés.
  */
 function aPrevoir(reservation: Reservation): string[] {
   if (reservation.offre === "location-libre") {
     return [
-      `Une caution de ${formatXof(reservation.cautionXof)} en espèces, rendue quand vous rapportez ${reservation.lignes.length > 1 ? "les vélos" : "le vélo"}.`,
+      ...(reservation.cautionXof > 0
+        ? [
+            `Une caution de ${formatXof(reservation.cautionXof)} en espèces, rendue quand vous rapportez ${reservation.lignes.length > 1 ? "les vélos" : "le vélo"}.`,
+          ]
+        : []),
       "Une pièce d'identité (CIP), qui vous est rendue au retour du vélo.",
       "La signature de l'engagement de restitution, sur place.",
     ];
@@ -741,8 +746,14 @@ export async function envoyerNotificationAdmin(reservation: Reservation) {
   // Road trip : deux cocos par personne, comme le devis les promet au client.
   const cocos = cocosDe(reservation);
   const aPreparer =
-    reservation.cautionXof > 0
-      ? `À réclamer au départ : pièce d'identité, engagement signé et caution de ${formatXof(reservation.cautionXof)} en espèces.`
+    reservation.offre === "location-libre"
+      ? // La caution peut être réglée à 0 F : la pièce d'identité reste à réclamer.
+        champ(
+          "À réclamer au départ",
+          reservation.cautionXof > 0
+            ? `pièce d'identité, engagement signé et caution de ${formatXof(reservation.cautionXof)} en espèces.`
+            : "pièce d'identité et engagement signé.",
+        )
       : enRose(reservation)
         ? `À préparer : ${n} vélo${n > 1 ? "s" : ""} (${velos}), ${n} casque${n > 1 ? "s" : ""}, et à offrir ${texteOffertOctobreRose(n)} pour la sortie Octobre rose.`
         : reservation.offre === "padel-bike"

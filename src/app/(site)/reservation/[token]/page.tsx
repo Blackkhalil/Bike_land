@@ -264,18 +264,13 @@ export default async function PageSuiviReservation({
                     ? formatHeureMinute(reservation.horaire.depart)
                     : formatHeure(reservation.heureDebut)}
               </p>
-              {sortie ? (
+              {/* L'heure de la réservation se suffit : les horaires généraux
+                  du point n'y ajoutaient qu'une contradiction (un départ à
+                  7 h, « 8 h - 22 h » dessous). Ils restent en pied de page. */}
+              {sortie && (
                 <p className="mt-2 text-[0.85rem] text-gris-cadre">
                   Le groupe part à {formatHoraire(sortie.depart)}, à l&apos;heure.
                 </p>
-              ) : (
-                // Une location libre a ses heures, dites juste au-dessus : les
-                // horaires généraux du point n'y ajoutent qu'une contradiction
-                // (un départ à 7 h le samedi, « 8 h - 22 h » dessous).
-                point &&
-                reservation.offre !== "location-libre" && (
-                  <p className="mt-2 text-[0.85rem] text-gris-cadre">{point.horaires}</p>
-                )
               )}
             </div>
             <div className="rounded-[var(--radius-carte)] bg-white p-6">

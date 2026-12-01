@@ -550,6 +550,8 @@ function CarteLocationLibre({
               type="button"
               onClick={() => {
                 setValeurs(versFormulaireLocation(parDefaut));
+                setErreurs({});
+                setErreur(null);
                 setSucces(false);
               }}
               className="lien-souligne cible-elargie text-[0.82rem] font-semibold text-gris-cadre"
@@ -941,6 +943,8 @@ function CartePadel({
             type="button"
             onClick={() => {
               setValeurs(versFormulaire(parDefaut));
+              setErreurs({});
+              setErreur(null);
               setSucces(false);
             }}
             className="lien-souligne cible-elargie text-[0.82rem] font-semibold text-gris-cadre"

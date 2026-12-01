@@ -25,6 +25,7 @@ import {
   CRENEAUX_ROAD_TRIP,
   creneauxDisponibles,
   departsComplets,
+  dureesEnClair,
   formatHeure,
   GAMMES,
   gammesDuDepart,
@@ -487,7 +488,7 @@ export default async function PageProduits() {
   // La location libre réglée dans l'administration : heures, caution, grille.
   const libre = reglages.locationLibre;
   const forfait = libre.grille.CLASSIQUE[libre.grille.CLASSIQUE.length - 1];
-  const dureeMax = Math.max(...Object.values(libre.grille).flatMap((paliers) => paliers.map((palier) => palier.heures)));
+  const durees = dureesEnClair(Object.values(libre.grille).flat());
 
   const sommaire = [
     { id: "padel-bike", nom: "Padel bike" },
@@ -954,11 +955,11 @@ export default async function PageProduits() {
             <TitreSection className="mt-5">Location libre</TitreSection>
             <p className="mt-3 font-display text-[1.4rem] leading-tight">{locationLibre?.accroche}</p>
             <p className="mt-5 max-w-md text-[0.98rem] leading-relaxed text-gris-cadre">
-              Vous prenez le vélo et vous roulez où vous voulez, à votre rythme, de 1 à {dureeMax}{" "}
-              heures. Départs de {formatHeure(libre.premierDepartSemaine)} à {formatHeure(libre.dernierDepart)} en
-              semaine, dès {formatHeure(libre.premierDepartWeekend)} le samedi et le dimanche, quand aucune sortie en
-              groupe n&apos;est réservée à cette heure-là. Le vélo revient à l&apos;atelier à{" "}
-              {formatHeure(libre.retourAuPlusTard)} au plus tard.
+              Vous prenez le vélo et vous roulez où vous voulez, à votre rythme, {durees}. Départs
+              de {formatHeure(libre.premierDepartSemaine)} à {formatHeure(libre.dernierDepart)} en
+              semaine, dès {formatHeure(libre.premierDepartWeekend)} le samedi et le dimanche, quand
+              aucune sortie en groupe n&apos;est réservée à cette heure-là. Le vélo revient à
+              l&apos;atelier à {formatHeure(libre.retourAuPlusTard)} au plus tard.
             </p>
             <dl className="mt-8 max-w-md">
               <Repere terme="Tarif">
@@ -967,8 +968,9 @@ export default async function PageProduits() {
                 </span>{" "}
                 l&apos;heure
               </Repere>
-              {forfait && (
-                <Repere terme={`Forfait ${forfait.heures} h`}>dès {formatXof(forfait.prixXof)}</Repere>
+              {/* Une seule durée : son prix est déjà dit juste au-dessus. */}
+              {forfait && forfait.heures > 1 && (
+                <Repere terme={`Forfait ${forfait.heures}\u00a0h`}>dès {formatXof(forfait.prixXof)}</Repere>
               )}
               <Repere terme="Au départ">Pièce d&apos;identité (CIP) et engagement signé</Repere>
               <Repere terme="Caution">

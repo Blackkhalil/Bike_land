@@ -69,8 +69,9 @@ export function LesGammes({
   const durees = DUREES_LOCATION_LIBRE.filter((heures) =>
     GAMMES.some((gamme) => grille[gamme.code].some((palier) => palier.heures === heures)),
   );
-  // La plus longue durée revient-elle, dans chaque gamme, le moins cher à l'heure ?
-  const forfaitLePlusAvantageux = GAMMES.every((gamme) => {
+  // La plus longue durée revient-elle, dans chaque gamme, le moins cher à
+  // l'heure ? Une seule durée n'a rien à quoi se comparer.
+  const forfaitLePlusAvantageux = durees.length > 1 && GAMMES.every((gamme) => {
     const paliers = grille[gamme.code];
     const dernier = paliers[paliers.length - 1];
     return (

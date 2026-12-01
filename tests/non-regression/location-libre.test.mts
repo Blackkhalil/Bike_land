@@ -159,7 +159,7 @@ verifier("7 h : refusée, 422, hors des heures du jour", [r.statut, Boolean(r.do
 verifier(
   "…le message dit les heures",
   r.donnees.erreur,
-  "Cette heure de départ n'est pas proposée : ce jour-là, départs de 8 h à 20 h, vélo rendu à 22 h au plus tard.",
+  "Cette heure de départ n'est pas proposée : ce jour-là, départs de 8 h à 20 h, vélo rendu à 22 h au plus tard. Aucun montant n'a été prélevé.",
 );
 r = await reserverLocation(MARDI, 8, 1);
 verifier("8 h : 201", r.statut, 201);

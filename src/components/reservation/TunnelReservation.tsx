@@ -13,12 +13,14 @@ import { optionsLocation } from "@/data/catalogue";
 import {
   creneauDuJour,
   departDejaPasse,
+  dureesEnClair,
   DUREE_ROAD_TRIP_HEURES as dureeRoadTrip,
   EXIGENCES,
   exigencesLocationLibre,
   EXPIRATION_PANIER_MINUTES,
   formatHeure,
   GAMMES,
+  horairesEnClair,
   OFFRES,
   noteDepartsHorsGamme,
   personnesMinRoadTrip,
@@ -195,6 +197,9 @@ export function TunnelReservation({
     offreInitiale === "road-trip" && !roadTripOffert ? "location-libre" : offreInitiale,
   );
   const [dureeHeures, setDureeHeures] = useState(dureeInitiale);
+  // La durée qui n'est plus proposée et qu'une autre a remplacée, tant que
+  // le client n'a pas vérifié la nouvelle.
+  const [dureeRetiree, setDureeRetiree] = useState<number | null>(null);
 
   // Le jour et l'heure vivent ici depuis que les deux formules ne se
   // réservent plus de la même façon : le road trip part à l'un des deux
@@ -248,7 +253,12 @@ export function TunnelReservation({
   // affiche une que le serveur a calculée, et qui sera recalculée à
   // l'écriture, car un quota peut s'épuiser entre-temps.
   const [codeParrainage, setCodeParrainage] = useState("");
-  const [remise, setRemise] = useState<{ code: string; montantXof: number } | null>(null);
+  const [remise, setRemise] = useState<{
+    code: string;
+    montantXof: number;
+    /** Le total sur lequel le serveur l'a calculée : elle ne vaut que pour lui. */
+    pourTotalXof: number;
+  } | null>(null);
   const [verificationPromo, setVerificationPromo] = useState(false);
   const [messagePromo, setMessagePromo] = useState<string | null>(null);
 
@@ -305,7 +315,11 @@ export function TunnelReservation({
         return;
       }
 
-      setRemise({ code: donnees.code, montantXof: donnees.remiseXof });
+      setRemise({
+        code: donnees.code,
+        montantXof: donnees.remiseXof,
+        pourTotalXof: devisSansRemise.totalXof,
+      });
       setCodeParrainage(donnees.code);
       setMessagePromo(null);
     } catch {
@@ -360,6 +374,28 @@ export function TunnelReservation({
       .catch(() => undefined);
     return () => controleur.abort();
   }, [offre, dateDebut, gamme, maintenant, relecture]);
+
+  // Les durées proposées : celles de la grille affichée que le serveur donne
+  // encore pour ce jour. La durée choisie peut en sortir pendant que la page
+  // est ouverte : la première proposée la remplace, et le client revient à la
+  // première étape vérifier l'heure et le prix avant de payer. Jamais pendant
+  // l'envoi ni l'attente du paiement.
+  const dureesProposees =
+    heuresDuJour.date === dateDebut
+      ? grilleGamme.filter((palier) => String(palier.heures) in heuresDuJour.parDuree)
+      : grilleGamme;
+  const dureeDeRemplacement = dureesProposees[0]?.heures;
+  if (
+    offre === "location-libre" &&
+    !attentePaiement &&
+    !envoiEnCours &&
+    dureeDeRemplacement !== undefined &&
+    !dureesProposees.some((palier) => palier.heures === dureeHeures)
+  ) {
+    setDureeRetiree(dureeHeures);
+    setDureeHeures(dureeDeRemplacement);
+    setEtape(1);
+  }
 
   // Les départs proposés pour une durée : ceux que le serveur a donnés pour
   // ce jour, moins ceux que l'horloge a dépassés depuis.
@@ -478,35 +514,28 @@ export function TunnelReservation({
   const dureeTarifee = grilleGamme.some((palier) => palier.heures === dureeHeures)
     ? dureeHeures
     : (grilleGamme[0]?.heures ?? dureeHeures);
-  const devis = calculerDevis(
-    {
-      offre,
-      // La gamme choisie fixe le tarif. Le serveur recalcule tout avant
-      // d'encaisser : ce qui est affiché ici n'engage rien.
-      gamme,
-      // Le jour aussi, en road trip : Gbashi bike, le dimanche, a son prix.
-      date: dateDuPrix,
-      nombrePersonnes: nombreEffectif,
-      dureeHeures: offre === "location-libre" ? dureeTarifee : undefined,
-      options: optionsChoisies.map((code) => ({ code, quantite: 1 })),
-      remise: remise ?? undefined,
-    },
-    reglagesCourants,
-  );
-
   // Le montant avant remise : c'est sur lui que le code s'applique, et
   // c'est donc lui qu'on envoie vérifier.
-  const devisSansRemise = calculerDevis(
-    {
-      offre,
-      gamme,
-      date: dateDuPrix,
-      nombrePersonnes: nombreEffectif,
-      dureeHeures: offre === "location-libre" ? dureeTarifee : undefined,
-      options: optionsChoisies.map((code) => ({ code, quantite: 1 })),
-    },
-    reglagesCourants,
-  );
+  const demandeDevis = {
+    offre,
+    // La gamme choisie fixe le tarif. Le serveur recalcule tout avant
+    // d'encaisser : ce qui est affiché ici n'engage rien.
+    gamme,
+    // Le jour aussi, en road trip : Gbashi bike, le dimanche, a son prix.
+    date: dateDuPrix,
+    nombrePersonnes: nombreEffectif,
+    dureeHeures: offre === "location-libre" ? dureeTarifee : undefined,
+    options: optionsChoisies.map((code) => ({ code, quantite: 1 })),
+  };
+  const devisSansRemise = calculerDevis(demandeDevis, reglagesCourants);
+
+  // La remise ne vaut que pour le total sur lequel le serveur l'a calculée.
+  // Une autre durée, un autre nombre de vélos ou un autre prix : le code
+  // reste saisi, et le client l'applique de nouveau.
+  const remiseValable = remise?.pourTotalXof === devisSansRemise.totalXof ? remise : null;
+  const devis = remiseValable
+    ? calculerDevis({ ...demandeDevis, remise: remiseValable }, reglagesCourants)
+    : devisSansRemise;
 
   /**
    * Change de formule, et remet jour et heure en accord avec elle.
@@ -539,6 +568,7 @@ export function TunnelReservation({
 
   /** Change la durée, en ramenant l'heure de départ dans les clous. */
   const choisirDuree = (heures: number) => {
+    setDureeRetiree(null);
     setDureeHeures(heures);
     const possibles = departsPour(heures);
     if (!possibles.includes(heureDebut))
@@ -594,7 +624,7 @@ export function TunnelReservation({
           dateFin,
           heureDebut: heureRetenue,
           options: optionsChoisies.map((code) => ({ code, quantite: 1 })),
-          codeParrainage: remise?.code,
+          codeParrainage: remiseValable?.code,
           // Le total avant remise et la caution que la page montre : le
           // serveur refuse si la grille ou la caution ont changé depuis.
           attendu:
@@ -628,12 +658,8 @@ export function TunnelReservation({
         } else if (reponse.status === 409 && donnees.code === "PRIX") {
           // Le prix ou la caution vient de changer : le nouveau montant
           // s'affiche, le client le vérifie avant de payer de nouveau. Une
-          // remise calculée sur l'ancien prix se redemande.
+          // remise calculée sur l'ancien prix se redemande (`remiseValable`).
           setErreurGlobale(donnees.erreur);
-          if (remise) {
-            setRemise(null);
-            setMessagePromo("Le prix a changé : appliquez de nouveau votre code.");
-          }
         } else if (reponse.status === 409 && (donnees.code === "COMPLET" || donnees.code === "HORAIRE")) {
           // Jour ou départ fermé entre-temps depuis l'admin, ou une sortie en
           // groupe réservée sur ces heures : les heures du jour se relisent.
@@ -940,6 +966,8 @@ export function TunnelReservation({
                       </span>
                       <span className="mt-2 text-[0.85rem] leading-relaxed text-gris-cadre">
                         {item.description}
+                        {/* Les durées réglées pour cette gamme. */}
+                        {item.code === "location-libre" && <> Durée&nbsp;: {dureesEnClair(dureesProposees)}.</>}
                       </span>
                     </label>
                   );
@@ -959,8 +987,17 @@ export function TunnelReservation({
                 <legend className="text-[0.9rem] font-semibold">
                   Combien de temps&nbsp;?
                 </legend>
+                {dureeRetiree !== null && (
+                  <p
+                    role="status"
+                    className="mt-3 rounded-[var(--radius-carte)] border-l-4 border-orange-signal bg-white px-4 py-3 text-[0.86rem] leading-relaxed"
+                  >
+                    La location de {dureeRetiree}&nbsp;h n&apos;est plus proposée. Nous avons mis{" "}
+                    {dureeHeures}&nbsp;h à la place&nbsp;: vérifiez l&apos;heure et le prix.
+                  </p>
+                )}
                 <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  {grilleGamme.map((palier) => {
+                  {dureesProposees.map((palier) => {
                     const actif = dureeHeures === palier.heures;
                     return (
                       <button
@@ -1209,9 +1246,10 @@ export function TunnelReservation({
                 Retrait et restitution&nbsp;:{" "}
                 <strong className="text-noir-piste">{point.nom}</strong>,{" "}
                 {point.adresse}, {point.ville}.
-                {/* Les heures du point valent pour le road trip ; en location
-                    libre, les heures du jour sont dites plus haut. */}
-                {offre === "road-trip" && ` ${point.horaires}.`}
+                {/* Les horaires du point, tirés des réglages, pour le road
+                    trip ; en location libre, les heures du jour sont dites
+                    plus haut. */}
+                {offre === "road-trip" && ` ${horairesEnClair(locationReglee)}.`}
               </p>
             )}
 
@@ -1276,7 +1314,10 @@ export function TunnelReservation({
             )}
 
             <Bouton
-              onClick={() => setEtape(2)}
+              onClick={() => {
+                setDureeRetiree(null);
+                setEtape(2);
+              }}
               disabled={aucunDepart || gammeComplete || sansDepartOuvert || groupeImpossible}
               taille="lg"
               className="mt-8"
@@ -1461,12 +1502,12 @@ export function TunnelReservation({
                 n'en ont pas, et un champ trop présent laisse croire qu'on
                 paie plus cher sans code. */}
             <div className="mt-8">
-              {remise ? (
+              {remiseValable ? (
                 <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-carte)] border border-vert-lagune/50 bg-vert-lagune/10 px-5 py-4">
                   <p className="text-[0.9rem]">
-                    Code <strong className="font-semibold">{remise.code}</strong> appliqué,{" "}
+                    Code <strong className="font-semibold">{remiseValable.code}</strong> appliqué,{" "}
                     <strong className="font-semibold">
-                      {formatXof(remise.montantXof)} de remise
+                      {formatXof(remiseValable.montantXof)} de remise
                     </strong>
                   </p>
                   <button
@@ -1511,9 +1552,10 @@ export function TunnelReservation({
                       {verificationPromo ? "Vérification…" : "Appliquer"}
                     </button>
                   </div>
-                  {messagePromo && (
+                  {/* Un code appliqué à un autre total, et toujours dans le champ. */}
+                  {(messagePromo || (remise && codeParrainage.trim() !== "")) && (
                     <p role="alert" className="mt-2 text-[0.84rem] text-orange-sourd">
-                      {messagePromo}
+                      {messagePromo ?? <>Le prix a changé&nbsp;: appliquez de nouveau votre code.</>}
                     </p>
                   )}
                 </>
@@ -1688,6 +1730,12 @@ export function TunnelReservation({
                 est remise en espèces au départ, en même temps que votre pièce
                 d&apos;identité. Elle vous est rendue à la restitution
                 {devis.nombrePersonnes > 1 ? " des vélos" : " du vélo"}, elle n&apos;est jamais encaissée en ligne.
+              </p>
+            ) : offre === "location-libre" ? (
+              // Une caution réglée à 0 F : la pièce d'identité, elle, reste demandée.
+              <p className="mt-3 text-[0.78rem] leading-relaxed text-gris-cadre">
+                Aucune caution à laisser au départ. Votre pièce d&apos;identité vous est rendue au
+                retour {devis.nombrePersonnes > 1 ? "des vélos" : "du vélo"}.
               </p>
             ) : (
               <p className="mt-3 text-[0.78rem] leading-relaxed text-vert-lagune">

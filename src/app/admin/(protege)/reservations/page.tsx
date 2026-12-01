@@ -204,7 +204,7 @@ export default async function PageReservationsAdmin({ searchParams }: { searchPa
                       <NomsVelos reservation={reservation} /> ·{" "}
                       {resumeOffre(reservation)}
                       {reservation.offre === "location-libre" &&
-                        ` · CIP + caution ${formatXof(reservation.cautionXof)} à réclamer`}
+                        ` · CIP${reservation.cautionXof > 0 ? ` + caution ${formatXof(reservation.cautionXof)}` : ""} à réclamer`}
                     </span>
                   </span>
                   <span className="shrink-0 font-mono text-[0.78rem] text-gris-cadre">
@@ -232,8 +232,8 @@ export default async function PageReservationsAdmin({ searchParams }: { searchPa
                     </strong>
                     <span className="block text-[0.78rem] text-gris-cadre">
                       <NomsVelos reservation={reservation} />
-                      {reservation.cautionXof > 0 &&
-                        ` · caution ${formatXof(reservation.cautionXof)} et CIP à rendre`}
+                      {reservation.offre === "location-libre" &&
+                        ` · ${reservation.cautionXof > 0 ? `caution ${formatXof(reservation.cautionXof)} et ` : ""}CIP à rendre`}
                     </span>
                   </span>
                   <span className="shrink-0 font-mono text-[0.78rem] text-gris-cadre">

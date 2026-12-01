@@ -11,18 +11,23 @@ import { DonneesStructurees } from "@/components/DonneesStructurees";
 import { filDAriane } from "@/lib/donnees-structurees";
 import { metadonneesPage } from "@/lib/seo";
 
-export const metadata: Metadata = metadonneesPage({
-  titre: "Louer un vélo à Cotonou en cinq étapes",
-  description:
-    "Choisissez votre gamme, réservez en ligne sans créer de compte, payez en Mobile Money et retrouvez " +
-    "le coordinateur au départ, à Cotonou.",
-  chemin: "/comment-ca-marche",
-});
+/** Location libre fermée en ligne : on n'y loue plus, on y réserve une sortie. */
+export async function generateMetadata(): Promise<Metadata> {
+  const locationLibre = locationLibreEnLigne(await lireOuverture());
+  return metadonneesPage({
+    titre: locationLibre ? "Louer un vélo à Cotonou en cinq étapes" : "Réserver chez Bike Land en cinq étapes",
+    description:
+      (locationLibre ? "Choisissez votre gamme" : "Choisissez votre sortie") +
+      ", réservez en ligne sans créer de compte, payez en Mobile Money et retrouvez " +
+      "le coordinateur au départ, à Cotonou.",
+    chemin: "/comment-ca-marche",
+  });
+}
 
 /**
  * Régénérée au plus toutes les cinq minutes, et après chaque geste du tableau
- * de bord : l'étape 02 ne propose la location libre que si elle est ouverte en
- * ligne.
+ * de bord : l'étape 02 et le bouton du bas ne proposent la location libre que
+ * si elle est ouverte en ligne.
  */
 export const revalidate = 300;
 
@@ -161,8 +166,8 @@ export default async function PageCommentCaMarche() {
         </div>
 
         <div className="mt-16 flex flex-wrap gap-3">
-          <BoutonLien href="/velos" variante="primaire" taille="lg">
-            Choisir ma gamme
+          <BoutonLien href={locationLibre ? "/velos" : "/produits"} variante="primaire" taille="lg">
+            {locationLibre ? "Choisir ma gamme" : "Voir nos sorties"}
           </BoutonLien>
           <BoutonLien href="/contact" variante="contour" taille="lg" className="text-noir-piste">
             Poser une question
