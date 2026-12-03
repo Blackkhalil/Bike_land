@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
-import Form from "next/form";
 import Link from "next/link";
 import { Fragment } from "react";
 
-import { BoutonFiltrer } from "@/components/admin/BoutonFiltrer";
 import { CalendrierParc } from "@/components/admin/CalendrierParc";
+import { FiltreReservations } from "@/components/admin/FiltreReservations";
 import { Pastille } from "@/components/ui";
 import { SaisieRetard } from "@/components/admin/SaisieRetard";
 import { estOffreGroupe, GAMMES } from "@/data/offres";
@@ -253,7 +252,7 @@ export default async function PageReservationsAdmin({ searchParams }: { searchPa
       {/* Liste filtrable. Le filtre ramène ici, sous la barre collante du
           téléphone : sans l'ancre, la page se rechargeait tout en haut, et
           l'agent croyait que le filtre n'avait rien fait. Il passe par le
-          routeur (next/form), sans recharger la page : rechargée, elle
+          routeur (FiltreReservations), sans recharger la page : rechargée, elle
           s'affichait parfois après que le navigateur avait renoncé à
           l'ancre, et restait en haut. */}
       <section id="liste" className="mt-8 scroll-mt-20 rounded-[var(--radius-carte)] bg-white p-6 lg:scroll-mt-4">
@@ -265,10 +264,8 @@ export default async function PageReservationsAdmin({ searchParams }: { searchPa
           {/* La clé recrée les champs quand le filtre change. La page n'étant
               plus rechargée, ils garderaient sinon l'ancienne saisie après
               un retour en arrière ou un passage par le menu. */}
-          <Form
+          <FiltreReservations
             key={`${filtreStatut} ${recherche}`}
-            action="/admin/reservations#liste"
-            prefetch={false}
             className="flex w-full flex-wrap items-center gap-2 sm:w-auto"
           >
             <input
@@ -292,8 +289,7 @@ export default async function PageReservationsAdmin({ searchParams }: { searchPa
                 </option>
               ))}
             </select>
-            <BoutonFiltrer />
-          </Form>
+          </FiltreReservations>
         </div>
 
         {/* Une fiche par réservation, deux par ligne sur tablette : le

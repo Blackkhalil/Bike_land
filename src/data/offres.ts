@@ -234,13 +234,20 @@ export const DUREE_MAX_LOCATION_LIBRE = 4;
 export const DUREES_LOCATION_LIBRE: readonly number[] = [1, 2, 3, 4];
 
 /**
- * Les durées que propose une grille réglée, en clair : « de 1 à 4 heures »,
- * ou « une heure » quand elle n'en propose qu'une (la première heure a
- * toujours un prix, `MESSAGE_PRIX_UNE_HEURE`).
+ * Les durées que propose une grille réglée, en clair : « de 1 à 4 heures »
+ * quand elles se suivent, « 1, 2 ou 4 heures » quand il en manque une au
+ * milieu (une case vidée dans les Réglages), « une heure » quand il n'y en a
+ * qu'une (la première heure a toujours un prix, `MESSAGE_PRIX_UNE_HEURE`).
  */
 export function dureesEnClair(paliers: readonly { heures: number }[]): string {
-  const max = Math.max(1, ...paliers.map((palier) => palier.heures));
-  return max === 1 ? "une heure" : `de 1 à ${max}${INSECABLE}heures`;
+  const durees = [...new Set(paliers.map((palier) => palier.heures))].sort((a, b) => a - b);
+  const premiere = durees[0] ?? 1;
+  const derniere = durees[durees.length - 1] ?? 1;
+  if (durees.length <= 1) return derniere === 1 ? "une heure" : `${derniere}${INSECABLE}heures`;
+  if (durees.every((heures, index) => heures === premiere + index)) {
+    return `de ${premiere} à ${derniere}${INSECABLE}heures`;
+  }
+  return `${durees.slice(0, -1).join(", ")} ou ${derniere}${INSECABLE}heures`;
 }
 
 /** Le road trip du samedi le moins cher : celui du Premium, le Classique n'y allant pas. */

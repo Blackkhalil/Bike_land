@@ -88,6 +88,8 @@ console.log("\n— Les durées en clair");
 verifier("de 1 à 4 heures", dureesEnClair(DEFAUT.grille.CLASSIQUE), "de 1 à 4 heures");
 verifier("toutes gammes confondues, dans le désordre", dureesEnClair([{ heures: 1 }, { heures: 3 }, { heures: 1 }, { heures: 2 }]), "de 1 à 3 heures");
 verifier("une seule durée : « une heure »", dureesEnClair([{ heures: 1 }]), "une heure");
+verifier("une case vidée au milieu : « 1, 2 ou 4 heures »", dureesEnClair([{ heures: 1 }, { heures: 2 }, { heures: 4 }]), "1, 2 ou 4 heures");
+verifier("deux durées qui ne se suivent pas : « 1 ou 3 heures »", dureesEnClair([{ heures: 3 }, { heures: 1 }]), "1 ou 3 heures");
 
 console.log("\n— La FAQ sur la caution");
 const reponseCaution = (cautionXof: number, locationLibre: boolean) =>
