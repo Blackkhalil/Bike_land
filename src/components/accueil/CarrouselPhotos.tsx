@@ -35,6 +35,10 @@ const INTERVALLE_MS = 3_500;
 export function CarrouselPhotos({ photos }: { photos: PhotoCarrousel[] }) {
   const piste = useRef<HTMLDivElement>(null);
   const [actif, setActif] = useState(0);
+  // La photo réellement au centre, pour le compteur du téléphone : `actif`
+  // change dès que l'avance part, et le défilement doux le remettait un
+  // instant sur la précédente, d'où un clignotement.
+  const [vue, setVue] = useState(0);
   const [enPause, setEnPause] = useState(false);
   const [automatique, setAutomatique] = useState(false);
 
@@ -100,6 +104,7 @@ export function CarrouselPhotos({ photos }: { photos: PhotoCarrousel[] }) {
       }
     });
     setActif(proche);
+    setVue(proche);
   };
 
   // Aucune photo déposée : la section disparaît plutôt que d'afficher un
@@ -172,7 +177,7 @@ export function CarrouselPhotos({ photos }: { photos: PhotoCarrousel[] }) {
       {photos.length > 1 && (
         <p className="mt-2 text-center text-[0.85rem] tabular-nums text-gris-cadre sm:hidden">
           <span className="sr-only">Photo </span>
-          {actif + 1}&nbsp;/&nbsp;{photos.length}
+          {vue + 1}&nbsp;/&nbsp;{photos.length}
         </p>
       )}
 

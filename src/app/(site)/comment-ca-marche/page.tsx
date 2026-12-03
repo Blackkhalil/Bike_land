@@ -143,12 +143,12 @@ export default async function PageCommentCaMarche() {
                 "Les hébergements et les repas",
                 "Le transport jusqu'au point de départ",
                 "Les réparations dues à une négligence",
-                "Le rapatriement au-delà de 60 km",
+                "Le rapatriement au-delà de 60\u00a0km",
               ],
             },
           ].map((bloc) => (
             <div key={bloc.titre}>
-              <h2 className="font-display text-[1.15rem] font-bold uppercase tracking-tight">
+              <h2 className="font-display text-[1.15rem] font-bold uppercase tracking-tight md:max-[800px]:min-h-[2lh]">
                 {bloc.titre}
               </h2>
               <ul className="mt-5">

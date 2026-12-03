@@ -172,7 +172,7 @@ export default async function PageAPropos() {
         <div className="mt-10 grid gap-6 sm:max-w-sm">
           {points.map((point) => (
             <div key={point.id} className="rounded-[var(--radius-carte)] bg-white p-7">
-              <p className="etiquette text-orange-sourd">{point.ville}</p>
+              <p className="etiquette">{point.ville}</p>
               <h3 className="mt-3 font-display text-[1.3rem] font-extrabold uppercase leading-none">
                 {point.nom}
               </h3>

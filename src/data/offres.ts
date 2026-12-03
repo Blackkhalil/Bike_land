@@ -1133,11 +1133,14 @@ export function formatHeure(heure: number): string {
 export function horairesEnClair(horaires: HorairesLocationLibre): string {
   const heure = (h: number) => `${h}${INSECABLE}h`;
   const retour = heure(horaires.retourAuPlusTard);
+  // « 8 h - 22 h » d'un seul tenant : le gluon (U+2060) interdit la coupure
+  // que le tiret autorise juste après lui.
+  const plage = (debut: number) => `${heure(debut)}${INSECABLE}-\u2060${INSECABLE}${retour}`;
   if (horaires.premierDepartSemaine === horaires.premierDepartWeekend) {
-    return `Tous les jours, ${heure(horaires.premierDepartSemaine)} - ${retour}`;
+    return `Tous les jours, ${plage(horaires.premierDepartSemaine)}`;
   }
   return (
-    `Du lundi au vendredi ${heure(horaires.premierDepartSemaine)} - ${retour}, ` +
+    `Du lundi au vendredi ${plage(horaires.premierDepartSemaine)}, ` +
     `samedi et dimanche dès ${heure(horaires.premierDepartWeekend)}`
   );
 }

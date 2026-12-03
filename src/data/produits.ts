@@ -131,7 +131,7 @@ export function rendezVousOctobreRose(): string | null {
     `rassemblement à ${formatHoraire(sortie.rassemblement)}, départ ${formatHoraire(sortie.depart)}`;
   const memesHoraires = sorties.every((sortie) => horaires(sortie) === horaires(sorties[0]));
   if (memesHoraires) return `${joursDesSorties()}, ${horaires(sorties[0])}`;
-  return sorties.map((sortie) => `${formatDateAvecJour(sortie.date)}, ${horaires(sortie)}`).join(" ; ");
+  return sorties.map((sortie) => `${formatDateAvecJour(sortie.date)}, ${horaires(sortie)}`).join("\u00a0; ");
 }
 
 /**

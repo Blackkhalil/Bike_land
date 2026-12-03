@@ -24,7 +24,7 @@ const { REGLAGES_LOCATION_LIBRE_PAR_DEFAUT: DEFAUT } = await charger("src/data/r
 const { DureeNonTarifeeError } = await charger("src/lib/tarification.ts");
 
 let echecs = 0;
-const normaliser = (v: unknown) => JSON.stringify(v)?.replace(/[  ]/g, " ");
+const normaliser = (v: unknown) => JSON.stringify(v)?.replace(/[  ]/g, " ").replace(/⁠/g, "");
 const verifier = (nom: string, obtenu: unknown, attendu: unknown) => {
   const ok = normaliser(obtenu) === normaliser(attendu);
   if (!ok) echecs += 1;

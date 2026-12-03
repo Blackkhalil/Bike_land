@@ -95,7 +95,7 @@ export function LesGammes({
         <div className="mt-6 max-w-2xl rounded-[var(--radius-carte)] border border-noir-piste/15 bg-white px-5 py-4">
           <p className="text-[0.95rem] font-semibold">{TITRE_LOCATION_LIBRE_FERMEE}</p>
           <p className="mt-1 text-[0.9rem] leading-relaxed text-gris-cadre">{SUITE_LOCATION_LIBRE_FERMEE}</p>
-          <Link href="/produits" className="lien-souligne cible-elargie mt-2 inline-block text-[0.88rem] font-semibold text-orange-sourd">
+          <Link href="/produits" className="lien-souligne cible-elargie mt-2 inline-block text-[0.88rem] font-semibold text-orange-sourd after:-inset-y-[13px]">
             Voir nos sorties
           </Link>
         </div>

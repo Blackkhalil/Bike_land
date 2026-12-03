@@ -150,7 +150,7 @@ export function FormulaireAvis({
           value={titre}
           maxLength={80}
           onChange={(evenement) => setTitre(evenement.target.value)}
-          placeholder="Une matinée parfaite sur la route des Pêches"
+          placeholder="Une matinée parfaite"
           className="mt-2 w-full rounded-[var(--radius-bouton)] border border-noir-piste/20 bg-craie px-4 py-3 text-[0.95rem] outline-none transition-colors focus:border-orange-signal"
         />
       </label>

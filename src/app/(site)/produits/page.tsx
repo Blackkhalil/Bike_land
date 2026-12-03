@@ -175,7 +175,7 @@ function NumeroWhatsApp({ message }: { message: string }) {
       href={lienWhatsApp(message)}
       target="_blank"
       rel="noreferrer noopener"
-      className="lien-souligne whitespace-nowrap tabular-nums"
+      className="lien-souligne cible-elargie whitespace-nowrap tabular-nums after:-inset-y-[13px]"
     >
       {site.whatsapp[1].numero}
     </a>
@@ -273,7 +273,7 @@ function RoadTripEnGroupe({ reglages }: { reglages: ReglagesOffres }) {
       <ul className="mt-6 max-w-md space-y-6 text-[0.88rem] text-craie/75">
         {itineraires.map((itineraire) => (
           <li key={itineraire.slug}>
-            <Link href={`/itineraires/${itineraire.slug}`} className="lien-souligne cible-elargie font-semibold text-craie after:-inset-y-[13px]">
+            <Link href={`/itineraires/${itineraire.slug}`} className="lien-souligne cible-elargie font-semibold text-craie after:-inset-y-[14px]">
               {itineraire.titre}
             </Link>
             {` · ${itineraire.distanceKm} km · ${itineraire.duree.toLowerCase()}`}
@@ -886,7 +886,7 @@ export default async function PageProduits() {
                 <li key={itineraire.slug}>
                   <Link
                     href={`/itineraires/${itineraire.slug}`}
-                    className="lien-souligne cible-elargie font-semibold text-craie after:-inset-y-[13px]"
+                    className="lien-souligne cible-elargie font-semibold text-craie after:-inset-y-[14px]"
                   >
                     {itineraire.titre}
                   </Link>

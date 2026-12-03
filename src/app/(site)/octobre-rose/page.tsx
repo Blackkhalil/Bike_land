@@ -143,7 +143,7 @@ export default async function PageOctobreRose() {
           </div>
           {/* Sous 1024 px, la photo ne dépasse plus l'écran : en portrait sur
               toute la largeur, elle faisait 880 px de haut sur tablette. */}
-          <div className="relative aspect-[4/5] overflow-hidden rounded-[var(--radius-bloc)] bg-noir-releve sm:max-lg:aspect-[3/2] max-lg:max-h-[85svh]">
+          <div className="relative aspect-[4/5] w-full overflow-hidden rounded-[var(--radius-bloc)] bg-noir-releve sm:max-lg:aspect-[3/2] max-lg:max-h-[85svh]">
             <Image
               src="/images/produits/octobre-rose.jpg"
               alt="Deux cyclistes roulent côte à côte en souriant, sur la route des Pêches"

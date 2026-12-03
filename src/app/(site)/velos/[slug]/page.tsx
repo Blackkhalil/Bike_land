@@ -24,6 +24,7 @@ import { DonneesStructurees } from "@/components/DonneesStructurees";
 import { depot } from "@/lib/db";
 import { filDAriane, veloALouer } from "@/lib/donnees-structurees";
 import { formatXof } from "@/lib/format";
+import { insecables } from "@/lib/offres-groupe/textes-chat";
 import { offresGroupeEnVente } from "@/lib/offres-groupe/vitrine";
 import { lireOuverture } from "@/lib/ouverture";
 import { DESCRIPTION_MAX, libelleVelo, metadonneesPage, premierQuiTient, SUFFIXE_TITRE, TITRE_MAX } from "@/lib/seo";
@@ -203,7 +204,7 @@ export default async function PageVelo({ params }: { params: Params }) {
               {/* La gamme avant le nom : c'est elle qui fixe le tarif, et
                   le client doit savoir dans quelle catégorie il regarde
                   avant de lire le prix. */}
-              <p className="etiquette text-orange-sourd">
+              <p className="etiquette">
                 {nomGamme}
               </p>
               <TitreSection as="h1" taille="lg" className="mt-4 lg:mt-5">
@@ -288,7 +289,7 @@ export default async function PageVelo({ params }: { params: Params }) {
       <Section fond="noir" className="py-16 sm:py-20">
         <div className="grid gap-12 lg:grid-cols-12 lg:gap-10">
           <div className="lg:col-span-7">
-            <p className="mt-6 max-w-2xl text-[1.05rem] leading-relaxed">{velo.description}</p>
+            <p className="mt-6 max-w-2xl text-[1.05rem] leading-relaxed">{insecables(velo.description)}</p>
 
             <h2 className="etiquette mt-12 opacity-75">Caractéristiques</h2>
             <dl className="mt-5 grid gap-x-8 sm:grid-cols-2">
@@ -354,7 +355,7 @@ export default async function PageVelo({ params }: { params: Params }) {
                     . Le jour se choisit sur la page de la gamme.
                   </>
                 ) : null}
-                {horsGamme && (reservable ? ` ${horsGamme}` : horsGamme)}
+                {horsGamme && (reservable ? ` ${insecables(horsGamme)}` : insecables(horsGamme))}
               </p>
             </div>
             )}
@@ -362,7 +363,7 @@ export default async function PageVelo({ params }: { params: Params }) {
 
           <div id="reserver" className="scroll-mt-24 lg:col-span-5">
             <div className="rounded-[var(--radius-bloc)] border border-noir-piste/10 bg-white p-6 text-noir-piste sm:p-7 lg:sticky lg:top-24">
-              <p className="etiquette text-orange-sourd">Gamme {nomGamme}</p>
+              <p className="etiquette">Gamme {nomGamme}</p>
               <p className="titre-editorial mt-3 text-[1.45rem]">
                 {reservable ? "On réserve une gamme, pas un vélo" : "Partez en sortie avec nous"}
               </p>

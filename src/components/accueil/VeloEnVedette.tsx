@@ -85,7 +85,7 @@ export function VeloEnVedette({
         />
 
         <div className="relative z-10 max-w-xl lg:order-1">
-          <p className="etiquette text-orange-signal">Le parc Bike Land</p>
+          <p className="etiquette">Le parc Bike Land</p>
 
           <h2 className="mt-4 titre-editorial text-[clamp(2rem,5vw,3.6rem)]">
             Des machines
