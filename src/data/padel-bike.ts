@@ -8,8 +8,9 @@
  * « Réglages des produits », src/data/reglages.ts) : l'heure du départ, le
  * soir à 18 h 30 au lancement, et celle du retour, les jours, le prix, le
  * nombre de personnes, la date d'ouverture, le délai de réservation. La
- * sortie part certains jours seulement, que l'équipe programme elle-même :
- * des jours de chaque semaine, des dates une à une, ou les deux. Les règles
+ * sortie part les jours que l'équipe programme elle-même (des jours de
+ * chaque semaine, des dates une à une, ou les deux) et, si elle le règle
+ * ainsi, le jour que le client choisit (`jourAuChoix`). Les règles
  * ci-dessous reçoivent ces réglages en paramètre.
  *
  * Avant l'ouverture (le vendredi 20 novembre 2026 au lancement), la page
@@ -80,9 +81,20 @@ function departEnConflit(reglages: ReglagesPadel, date: DateISO): boolean {
   return croiseUnDepartDuCalendrier(date, bloc.heureDebut, bloc.heureFin - bloc.heureDebut);
 }
 
-/** Ce jour est-il programmé : un jour de chaque semaine coché, ou une date ajoutée ? */
-export function jourProgrammePadel(reglages: Pick<ReglagesPadel, "jours" | "dates">, date: DateISO): boolean {
-  return reglages.jours.includes(new Date(`${date}T12:00:00Z`).getUTCDay()) || reglages.dates.includes(date);
+/** Le programme des départs, tel que les règles le lisent : sans `jourAuChoix`, seulement les jours programmés. */
+type ProgrammePadel = Pick<ReglagesPadel, "jours" | "dates"> & { jourAuChoix?: boolean };
+
+/**
+ * Padel bike part-il ce jour-là, d'après son programme : un jour de chaque
+ * semaine coché, une date ajoutée, ou n'importe quel jour quand le client
+ * choisit le sien (`jourAuChoix`) ?
+ */
+export function jourProgrammePadel(reglages: ProgrammePadel, date: DateISO): boolean {
+  return (
+    reglages.jourAuChoix === true ||
+    reglages.jours.includes(new Date(`${date}T12:00:00Z`).getUTCDay()) ||
+    reglages.dates.includes(date)
+  );
 }
 
 /**
@@ -94,7 +106,7 @@ export function jourProgrammePadel(reglages: Pick<ReglagesPadel, "jours" | "date
  * convenue avec le client.
  */
 export function prochainJourPadelAuComptoir(
-  reglages: Pick<ReglagesPadel, "jours" | "dates" | "depart">,
+  reglages: ProgrammePadel & Pick<ReglagesPadel, "depart">,
   maintenant: Date | number = new Date(),
 ): DateISO {
   const instant = new Date(maintenant).getTime();
@@ -148,11 +160,13 @@ export function prochainsDepartsPadel(
  * dimanche, 18 h 30 - 22 h 30 » quand seuls des jours de chaque semaine sont
  * programmés ; sinon les prochains départs, « Ven. 21 nov., sam. 29 nov.,
  * 18 h 30 - 22 h 30 » ; « Dates bientôt annoncées » quand rien n'est
- * programmé.
+ * programmé ; « Le jour de votre choix, 18 h 30 - 22 h 30 » quand le
+ * client choisit son jour.
  */
 export function quandPadel(reglages: ReglagesPadel, maintenant: Date | number = new Date()): string {
   const plage = plageHorairePadel(reglages);
   const majuscule = (texte: string) => texte.charAt(0).toUpperCase() + texte.slice(1);
+  if (reglages.jourAuChoix) return `Le jour de votre choix, ${plage}`;
   if (reglages.dates.length === 0 && reglages.jours.length > 0) return `${majuscule(programmeEnClair(reglages))}, ${plage}`;
   const prochains = prochainsDepartsPadel(reglages, maintenant);
   if (prochains.length === 0) return `Dates bientôt annoncées, ${plage}`;

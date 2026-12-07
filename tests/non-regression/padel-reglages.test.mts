@@ -39,7 +39,11 @@ const appeler = async (route: (r: Request) => Promise<Response>, url: string, co
 const benin = (date: string, heure: string) => Date.parse(`${date}T${heure}:00Z`) - 3_600_000;
 const jourSemaine = (date: string) => new Date(`${date}T12:00:00Z`).getUTCDay();
 
-const R = reglagesData.REGLAGES_PADEL_PAR_DEFAUT;
+const DEFAUT = reglagesData.REGLAGES_PADEL_PAR_DEFAUT;
+// Le programme seul, la case « Le client peut aussi choisir son jour »
+// décochée : les règles des jours programmés se vérifient ainsi. Le jour au
+// choix (la valeur de départ) a sa partie plus bas.
+const R = { ...DEFAUT, jourAuChoix: false };
 // Tous les jours programmés, pour les règles qui ne portent pas sur le programme.
 const TOUS = { ...R, jours: [0, 1, 2, 3, 4, 5, 6] };
 const SEMAINE = [0, 1, 2, 3, 4, 5, 6];
@@ -51,6 +55,7 @@ verifier(
   [R.depart, R.retour, R.prixXof, R.dureePadelHeures, R.jours.length, R.dates.length, R.personnesMin, R.personnesMax, R.ouverture, R.clotureHeuresAvant],
   ["18:30", "22:30", 3500, 3, 0, 0, 2, 12, "2026-11-20", 3],
 );
+verifier("par défaut, le client choisit son jour (demande du 7 décembre)", DEFAUT.jourAuChoix, true);
 verifier("vélos pris de 18 h à 23 h", reglagesData.blocPadel(R), { heureDebut: 18, heureFin: 23 });
 verifier(
   "en clair : 18 h 30, 3 h, 1 h 30, plage",
@@ -73,6 +78,8 @@ verifier("minimum au-dessus du maximum refusé", s.safeParse({ ...R, personnesMi
 verifier("plus de 12 personnes refusé", s.safeParse({ ...R, personnesMax: 15 }).success, false);
 verifier("prix sous 200 F refusé", s.safeParse({ ...R, prixXof: 150 }).success, false);
 verifier("aucun jour : accepté (rien de programmé, ou des dates seulement)", s.safeParse({ ...R, jours: [] }).success, true);
+verifier("la case du jour au choix absente (page ouverte avant elle) : cochée", s.parse({ ...R, jourAuChoix: undefined }).jourAuChoix, true);
+verifier("la case décochée : gardée décochée", s.parse(R).jourAuChoix, false);
 verifier("dates dédoublonnées et triées", s.parse({ ...R, dates: ["2026-11-28", "2026-11-21", "2026-11-28"] }).dates, ["2026-11-21", "2026-11-28"]);
 verifier("date impossible refusée", s.safeParse({ ...R, dates: ["2026-02-30"] }).success, false);
 verifier("heure mal écrite refusée", s.safeParse({ ...R, depart: "18h30" }).success, false);
@@ -81,11 +88,11 @@ verifier("jours dédoublonnés et triés", s.parse({ ...R, jours: [6, 0, 6] }).j
 
 console.log("\n— Lecture des réglages enregistrés");
 const lire = (valeur: string | null) => reglagesData.lireReglagesAvec(async () => valeur);
-verifier("rien d'enregistré : valeurs de départ", (await lire(null)).padel, R);
+verifier("rien d'enregistré : valeurs de départ", (await lire(null)).padel, DEFAUT);
 const partiel = (await lire(JSON.stringify({ prixXof: 4000 }))).padel;
 verifier("un seul champ enregistré : les autres par défaut", [partiel.prixXof, partiel.depart, partiel.jours.length], [4000, "18:30", 0]);
-verifier("JSON illisible : valeurs de départ", (await lire("{oups")).padel, R);
-verifier("valeur impossible : valeurs de départ", (await lire(JSON.stringify({ retour: "10:00" }))).padel, R);
+verifier("JSON illisible : valeurs de départ", (await lire("{oups")).padel, DEFAUT);
+verifier("valeur impossible : valeurs de départ", (await lire(JSON.stringify({ retour: "10:00" }))).padel, DEFAUT);
 
 console.log("\n— Ouverture, jours et délai (horloge fixée)");
 const veille = benin("2026-11-19", "12:00");
@@ -122,6 +129,22 @@ verifier("en clair", [reglagesData.programmeEnClair({ jours: [], dates: [] }), r
 verifier("jour programmé : la semaine ou la date", [P.jourProgrammePadel(semaineEtDates, "2026-11-28"), P.jourProgrammePadel(semaineEtDates, "2026-11-25"), P.jourProgrammePadel(semaineEtDates, "2026-11-26")], [true, true, false]);
 verifier("délai à 0 : jusqu'à l'heure du départ", [P.delaiPadelEnClair({ clotureHeuresAvant: 0 }), espaces(P.delaiPadelEnClair(R))], ["jusqu'à l'heure du départ", "jusqu'à 3 h avant le départ"]);
 
+console.log("\n— Le client choisit son jour (case cochée, la valeur de départ)");
+const auChoix = { ...R, jourAuChoix: true };
+verifier("tous les jours des 60 prochains se réservent", P.joursPadelReservables(auChoix, matin20).length, 61);
+verifier("un mercredi, rien de programmé : accepté", P.motifRefusPadel(auChoix, "2026-11-25", matin20), null);
+verifier("le samedi programmé, et un mercredi au choix : accepté", P.motifRefusPadel({ ...auChoix, jours: [6] }, "2026-11-25", matin20), null);
+verifier(
+  "toujours refusé : une date passée, au-delà de 60 jours, après la clôture du jour",
+  [P.motifRefusPadel(auChoix, "2026-11-19", matin20)?.code, P.motifRefusPadel(auChoix, "2027-01-30", matin20)?.code, P.motifRefusPadel(auChoix, "2026-11-20", apres)?.code],
+  ["DATE", "DATE", "DATE"],
+);
+verifier("toujours refusé : un départ pris par une autre sortie (le road trip du samedi matin)", P.departPadelCeJour({ ...auChoix, depart: "09:00", retour: "12:00" }, "2026-11-21"), false);
+verifier("avant l'ouverture : toujours fermé", P.joursPadelReservables({ ...auChoix, ouverture: "2026-12-01" }, matin20).length, 0);
+verifier("« Le jour de votre choix, 18 h 30 - 22 h 30 »", espaces(P.quandPadel(auChoix, matin20)), "Le jour de votre choix, 18 h 30 - 22 h 30");
+verifier("en clair : « tous les jours, au choix du client »", reglagesData.programmeEnClair({ jours: [6], dates: [], jourAuChoix: true }), "tous les jours, au choix du client");
+verifier("le comptoir propose aujourd'hui, le départ n'étant pas passé", P.prochainJourPadelAuComptoir(auChoix, matin20), "2026-11-20");
+
 console.log("\n— Le prix réglé");
 const avec = (padel: object) => ({ padel: { ...R, ...padel } });
 verifier("4 000 F, 2 personnes : 8 000 F", calculerDevis({ offre: "padel-bike", nombrePersonnes: 2 }, avec({ prixXof: 4000 })).totalXof, 8000);
@@ -146,6 +169,9 @@ console.log("\n— Ouvert dès aujourd'hui, à 4 000 F");
 await enregistrerReglages("padel", { ...R, ouverture: ici.date, prixXof: 4000 });
 r = await appeler(reserver, "/api/reservations", demande(2), "203.0.113.89");
 verifier("ouvert mais rien de programmé : 422 DATE", [r.statut, r.donnees.code], [422, "DATE"]);
+await enregistrerReglages("padel", { ...R, ouverture: ici.date, prixXof: 4000, jourAuChoix: true });
+r = await appeler(reserver, "/api/reservations", demande(2, ajouterJours(ici.date, 5)), "203.0.113.88");
+verifier("rien de programmé, mais le client choisit son jour : 201, confirmée", [r.statut, r.donnees.confirmee], [201, true]);
 await enregistrerReglages("padel", { ...R, ouverture: ici.date, prixXof: 4000, jours: SEMAINE });
 verifier("relu après enregistrement", (await lireReglages()).padel.prixXof, 4000);
 r = await appeler(reserver, "/api/reservations", demande(1), "203.0.113.91");

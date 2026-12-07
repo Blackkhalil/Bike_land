@@ -392,9 +392,11 @@ export default async function PageTableauDeBord({ searchParams }: { searchParams
               // Réglages des produits ; ici, seulement ouvrir ou fermer.
               remarque: padelLance
                 ? padelEnLigne
-                  ? premierJourPadel
-                    ? `Ouvert : réservable ${delaiPadelEnClair(padel)}. Prochain départ proposé : ${formatDate(premierJourPadel)}.`
-                    : "Ouvert, mais aucun départ programmé : ajoutez des jours ou des dates dans Réglages des produits."
+                  ? padel.jourAuChoix
+                    ? `Ouvert : le client choisit son jour et réserve ${delaiPadelEnClair(padel)}.`
+                    : premierJourPadel
+                      ? `Ouvert : réservable ${delaiPadelEnClair(padel)}. Prochain départ proposé : ${formatDate(premierJourPadel)}.`
+                      : "Ouvert, mais aucun départ programmé : ajoutez des jours ou des dates dans Réglages des produits, ou laissez le client choisir son jour."
                   : undefined
                 : padelEnLigne
                   ? `Réservation en ligne à partir du ${jourOuverturePadel(padel)}, d'elle-même, pour les jours programmés dans Réglages des produits. D'ici là, la vente se fait au comptoir.`

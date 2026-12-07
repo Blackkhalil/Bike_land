@@ -85,9 +85,16 @@ export function joursEnClair(jours: readonly number[]): string {
  * Ce qui est programmé, en clair : les jours de chaque semaine, les dates
  * ajoutées une à une, les deux, ou rien encore. « le samedi et le
  * dimanche », « aux dates programmées », « le samedi, et à d'autres dates
- * programmées », « aucun départ programmé pour le moment ».
+ * programmées », « aucun départ programmé pour le moment ». Quand le client
+ * choisit aussi son jour, tous les jours se réservent : « tous les jours,
+ * au choix du client ».
  */
-export function programmeEnClair(programme: { jours: readonly number[]; dates: readonly string[] }): string {
+export function programmeEnClair(programme: {
+  jours: readonly number[];
+  dates: readonly string[];
+  jourAuChoix?: boolean;
+}): string {
+  if (programme.jourAuChoix) return "tous les jours, au choix du client";
   if (programme.jours.length === 0) {
     return programme.dates.length > 0 ? "aux dates programmées" : "aucun départ programmé pour le moment";
   }
@@ -125,6 +132,14 @@ export interface ReglagesPadel {
    * seulement, que l'équipe programme elle-même (décision de l'exploitant).
    */
   dates: DateISO[];
+  /**
+   * Le client peut-il aussi réserver le jour de son choix, en plus des jours
+   * programmés (demande de l'exploitant, 7 décembre 2026) ? Oui : tous les
+   * jours des soixante prochains se réservent, sauf un jour fermé depuis le
+   * tableau de bord ou pris par une autre sortie, et toujours dans le délai
+   * de réservation. Non : seulement les jours programmés.
+   */
+  jourAuChoix: boolean;
   personnesMin: number;
   personnesMax: number;
   /** Le jour où la réservation en ligne ouvre, à minuit heure du Bénin. */
@@ -136,9 +151,9 @@ export interface ReglagesPadel {
 /**
  * Padel bike avant tout réglage : le soir à 18 h 30, retour des vélos à
  * 22 h 30, ouverture en ligne le vendredi 20 novembre 2026 (décisions de
- * l'exploitant). Aucun jour de départ : l'équipe les programme elle-même
- * depuis l'administration, et rien ne se réserve avant. Comme le reste,
- * l'ouverture se règle dans /admin/reglages.
+ * l'exploitant). Aucun jour programmé, mais le client choisit son jour
+ * (demande du 7 décembre 2026) : tous les jours se réservent. Comme le
+ * reste, cela se règle dans /admin/reglages.
  */
 export const REGLAGES_PADEL_PAR_DEFAUT: ReglagesPadel = {
   prixXof: PRIX_PADEL_BIKE_XOF,
@@ -147,6 +162,7 @@ export const REGLAGES_PADEL_PAR_DEFAUT: ReglagesPadel = {
   dureePadelHeures: DUREE_PADEL_HEURES,
   jours: [],
   dates: [],
+  jourAuChoix: true,
   personnesMin: 2,
   personnesMax: 12,
   ouverture: "2026-11-20",
@@ -177,6 +193,8 @@ export const schemaReglagesPadel = z
       .array(z.string().refine(estDateISOValide, "Date attendue au format AAAA-MM-JJ."))
       .max(400, "400 dates au plus.")
       .transform((dates) => [...new Set(dates)].sort()),
+    // Absent d'une page d'administration ouverte avant ce réglage : sa valeur par défaut.
+    jourAuChoix: z.boolean().default(true),
     personnesMin: z.number().int().min(1, "Une personne au moins.").max(12, "Douze au plus."),
     personnesMax: z.number().int().min(1, "Une personne au moins.").max(12, "Douze au plus par réservation."),
     ouverture: z.string().refine(estDateISOValide, "Date attendue au format AAAA-MM-JJ."),

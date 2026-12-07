@@ -11,7 +11,7 @@ import {
   GAMMES,
   type GammeVelo,
 } from "@/data/offres";
-import { jourCourtPadel, prochainsDepartsPadel } from "@/data/padel-bike";
+import { JOURS_RESERVABLES_PADEL, jourCourtPadel, prochainsDepartsPadel } from "@/data/padel-bike";
 import {
   formatDureeHeures,
   formatHeureMinute,
@@ -573,6 +573,7 @@ interface FormulairePadel {
   dureePadelHeures: string;
   jours: number[];
   dates: string[];
+  jourAuChoix: boolean;
   personnesMin: string;
   personnesMax: string;
   ouverture: string;
@@ -587,6 +588,7 @@ function versFormulaire(reglages: ReglagesPadel): FormulairePadel {
     dureePadelHeures: String(reglages.dureePadelHeures),
     jours: [...reglages.jours],
     dates: [...reglages.dates],
+    jourAuChoix: reglages.jourAuChoix,
     personnesMin: String(reglages.personnesMin),
     personnesMax: String(reglages.personnesMax),
     ouverture: reglages.ouverture,
@@ -603,6 +605,7 @@ function versReglages(formulaire: FormulairePadel) {
     dureePadelHeures: nombre(formulaire.dureePadelHeures),
     jours: formulaire.jours,
     dates: formulaire.dates,
+    jourAuChoix: formulaire.jourAuChoix,
     personnesMin: nombre(formulaire.personnesMin),
     personnesMax: nombre(formulaire.personnesMax),
     ouverture: formulaire.ouverture,
@@ -799,9 +802,25 @@ function CartePadel({
         <div className="mt-6 rounded-[var(--radius-bouton)] border border-noir-piste/10 p-3 sm:p-4">
           <p className="text-[0.9rem] font-semibold">Programme des départs</p>
           <p className="mt-1 text-[0.78rem] leading-relaxed text-gris-cadre">
-            Padel bike ne part que les jours programmés ici : des jours de chaque semaine, des
-            dates une à une, ou les deux. Sans rien de programmé, la page annonce des dates bientôt.
+            Padel bike part les jours programmés ici (des jours de chaque semaine, des dates une à
+            une, ou les deux) et, si la case est cochée, le jour que le client choisit. Sans rien de
+            programmé ni de case cochée, la page annonce des dates bientôt.
           </p>
+          <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-[var(--radius-bouton)] bg-craie px-3 py-3 text-[0.86rem] leading-relaxed">
+            <input
+              type="checkbox"
+              checked={valeurs.jourAuChoix}
+              onChange={(evenement) => changer("jourAuChoix", evenement.target.checked)}
+              className="mt-1 h-4 w-4 shrink-0 accent-[#f25c05]"
+            />
+            <span>
+              <span className="font-semibold">Le client peut aussi choisir son jour</span>
+              <span className="mt-0.5 block text-[0.78rem] text-gris-cadre">
+                Cochée&nbsp;: il réserve le jour qu&apos;il veut, jusqu&apos;à {JOURS_RESERVABLES_PADEL} jours à
+                l&apos;avance, en plus des jours programmés. Décochée&nbsp;: seulement les jours programmés.
+              </span>
+            </span>
+          </label>
         <fieldset className="mt-4">
           <legend className="text-[0.78rem] font-semibold text-gris-cadre">Chaque semaine (facultatif)</legend>
           <div className="mt-2 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
@@ -887,7 +906,8 @@ function CartePadel({
           <span className="font-semibold">Sur le site&nbsp;: </span>
           {lisible ? (
             <>
-              {programmeEnClair({ jours: lu.jours, dates: datesAVenir })}, de {formatHeureMinute(lu.depart)} à{" "}
+              {programmeEnClair({ jours: lu.jours, dates: datesAVenir, jourAuChoix: lu.jourAuChoix })}, de{" "}
+              {formatHeureMinute(lu.depart)} à{" "}
               {formatHeureMinute(lu.retour)},{" "}
               {formatDureeHeures(lu.dureePadelHeures)} de padel, {formatXof(lu.prixXof)} par personne,{" "}
               {lu.personnesMin === lu.personnesMax
@@ -897,9 +917,11 @@ function CartePadel({
               {lu.clotureHeuresAvant > 0 ? `jusqu'à ${lu.clotureHeuresAvant} h avant le départ` : "jusqu'à l'heure du départ"}.
               <span className="mt-1 block">
                 <span className="font-semibold">Prochains départs&nbsp;: </span>
-                {prochains.length > 0
-                  ? prochains.map((date) => jourCourtPadel(date)).join(", ")
-                  : "aucun pour le moment, programmez des jours ou des dates."}
+                {lu.jourAuChoix
+                  ? "chaque jour, au choix du client."
+                  : prochains.length > 0
+                    ? prochains.map((date) => jourCourtPadel(date)).join(", ")
+                    : "aucun pour le moment, programmez des jours ou des dates, ou laissez le client choisir son jour."}
               </span>
             </>
           ) : (

@@ -29,9 +29,14 @@ const verifier = (nom: string, obtenu: unknown, attendu: unknown) => {
 };
 
 const demain = ajouterJours(aujourdhui(), 1);
-const velos = (await depot.listerVelos()).filter((v: { statut: string }) => v.statut === "DISPONIBLE");
 // Un vélo pour chaque réservation : le road trip de demain n'existe que le
-// week-end, la location libre se prend l'après-midi.
+// week-end, la location libre se prend l'après-midi. Chacun est pris parmi
+// les vélos libres à ces heures : l'historique de démonstration remplit
+// certains jours, selon la date où le test tourne (le 8 décembre 2026, le
+// deuxième vélo du parc était déjà pris à 15 h).
+const libreDe14a16 = (await depot.velosLibres(demain, 14, 16))[0];
+const libreDe15a16 = (await depot.velosLibres(demain, 15, 16)).find((v: { id: string }) => v.id !== libreDe14a16.id);
+const velos = [libreDe14a16, libreDe15a16];
 const enLigne = (await depot.creerReservation({
   veloId: velos[0].id, offre: "location-libre", dureeHeures: 2, dateDebut: demain, dateFin: demain,
   heureDebut: 14, options: [], client: { prenom: "Aïcha", nom: "Test", email: "en-ligne@example.com", telephone: "0100000000" },
