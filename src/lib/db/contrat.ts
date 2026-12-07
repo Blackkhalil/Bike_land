@@ -80,6 +80,13 @@ export interface CreneauOccupe {
   fin: DateISO;
   heureDebut: number;
   heureFin: number;
+  /**
+   * La minute où part la sortie en groupe qui prend ce créneau
+   * (`departDuGroupe`) : une location libre doit rendre le vélo assez tôt
+   * avant (`creneauxVusDeLaLocation`). Absente pour une location libre et
+   * pour un jour d'indisponibilité.
+   */
+  departGroupe?: number;
 }
 
 /** Deux créneaux se gênent-ils ? Même jour, et heures qui se recouvrent. */
@@ -90,8 +97,140 @@ export function creneauxSeChevauchent(
   // Les jours doivent d'abord se recouvrir.
   if (a.debut > b.fin || b.debut > a.fin) return false;
   // Puis les heures. Un retour à 11 h et un départ à 11 h ne se gênent
-  // pas : le vélo est rendu avant d'être repris.
+  // pas : le vélo est rendu avant d'être repris, sauf entre une location
+  // libre et un groupe, qui ont un délai (`creneauxDuVeloSeGenent`).
   return a.heureDebut < b.heureFin && b.heureDebut < a.heureFin;
+}
+
+/* ------------------------- Le délai entre une location libre et un groupe */
+
+/**
+ * Une sortie en groupe, pour le délai entre le retour d'une location libre
+ * et son départ (`delaiAvantGroupeMinutes`, demande de l'exploitant du
+ * 7 décembre 2026) : toute formule sauf la location libre. Le road trip,
+ * Gbashi bike, Padel bike, Octobre rose et les offres de groupe partent
+ * ensemble, à une heure dite, avec un coordinateur.
+ */
+export function estSortieEnGroupe(offre: CodeOffre): boolean {
+  return offre !== "location-libre";
+}
+
+/**
+ * La minute où part une réservation en groupe, `null` pour une location
+ * libre : la minute exacte d'une offre de groupe (8 h 15 = 495), l'horaire
+ * d'une sortie réglée à la minute (Padel bike, « 17:30 » = 1050), sinon son
+ * heure pleine de départ.
+ */
+export function departDuGroupe(sortie: {
+  offre: CodeOffre;
+  heureDebut: number;
+  minuteDebut?: number | null;
+  depart?: string | null;
+}): number | null {
+  if (!estSortieEnGroupe(sortie.offre)) return null;
+  if (typeof sortie.minuteDebut === "number") return sortie.minuteDebut;
+  const horaire = sortie.depart?.match(/^(\d{1,2}):(\d{2})$/);
+  if (horaire) return Number(horaire[1]) * 60 + Number(horaire[2]);
+  return sortie.heureDebut * 60;
+}
+
+/**
+ * Une réservation sur un vélo, telle que la disponibilité la compare à une
+ * autre : ses jours et ses heures pleines, ses minutes exactes quand elle en
+ * porte (offre de groupe), et `departGroupe`, la minute où part un groupe
+ * (`departDuGroupe`), `null` pour une location libre.
+ */
+export interface CreneauDuVelo {
+  debut: DateISO;
+  fin: DateISO;
+  heureDebut: number;
+  heureFin: number;
+  minuteDebut?: number | null;
+  minuteFin?: number | null;
+  departGroupe: number | null;
+}
+
+/** La location rentre-t-elle moins de `delai` minutes avant le départ du groupe, ou pendant sa sortie ? */
+function locationTropProcheDuGroupe(location: CreneauDuVelo, groupe: CreneauDuVelo, delai: number): boolean {
+  if (location.departGroupe !== null || groupe.departGroupe === null) return false;
+  const finGroupe = typeof groupe.minuteFin === "number" ? groupe.minuteFin : groupe.heureFin * 60;
+  return location.heureDebut * 60 < finGroupe && location.heureFin * 60 > groupe.departGroupe - delai;
+}
+
+/**
+ * Le délai entre le retour d'une location libre et le départ d'un groupe
+ * manque-t-il entre ces deux réservations d'un même vélo, le même jour ?
+ * Dans un sens comme dans l'autre : la location réservée avant le groupe, ou
+ * après. Une location de 7 h à 8 h et un groupe parti à 8 h se gênent avec
+ * 15 minutes de délai ; un groupe parti à 8 h 15, ou à 17 h 30 après une
+ * location rendue à 17 h, non. Deux locations, ou deux groupes, n'ont pas de
+ * délai entre eux. Zéro minute : jamais.
+ */
+export function delaiAvantGroupeManque(a: CreneauDuVelo, b: CreneauDuVelo, delai: number): boolean {
+  if (delai <= 0 || a.debut > b.fin || b.debut > a.fin) return false;
+  return locationTropProcheDuGroupe(a, b, delai) || locationTropProcheDuGroupe(b, a, delai);
+}
+
+/**
+ * Deux réservations d'un même vélo se gênent-elles ? Leurs heures pleines se
+ * recouvrent, les jours se recouvrant (`creneauxSeChevauchent`), ou le délai
+ * entre le retour d'une location libre et le départ d'un groupe manque
+ * (`delaiAvantGroupeManque`).
+ */
+export function creneauxDuVeloSeGenent(a: CreneauDuVelo, b: CreneauDuVelo, delai: number): boolean {
+  return creneauxSeChevauchent(a, b) || delaiAvantGroupeManque(a, b, delai);
+}
+
+/**
+ * Un créneau pris d'un vélo, tel que l'écran du comptoir le reçoit, gêne-t-il
+ * cette vente ? Les heures qui se recouvrent, ou le délai entre le retour
+ * d'une location libre et le départ d'un groupe (`creneauxDuVeloSeGenent`).
+ * Le créneau pris porte la minute du départ d'un groupe (`departGroupe`) ;
+ * sans elle, c'est une location libre. `depart` : l'horaire réglé de la
+ * vente, pour Padel bike (« 17:30 »). Une indication : le serveur recompte.
+ */
+export function creneauPrisGene(
+  vente: { offre: CodeOffre; date: DateISO; heureDebut: number; heureFin: number; depart?: string | null },
+  pris: CreneauOccupe,
+  delai: number,
+): boolean {
+  const demande: CreneauDuVelo = {
+    debut: vente.date,
+    fin: vente.date,
+    heureDebut: vente.heureDebut,
+    heureFin: vente.heureFin,
+    departGroupe: departDuGroupe({ offre: vente.offre, heureDebut: vente.heureDebut, depart: vente.depart }),
+  };
+  return creneauxDuVeloSeGenent(demande, { ...pris, departGroupe: pris.departGroupe ?? null }, delai);
+}
+
+/**
+ * La largeur, en heures, dont une recherche de réservations à l'heure pleine
+ * doit s'élargir de chaque côté pour voir celles que le délai rend gênantes :
+ * une heure pour un délai d'une heure au plus, rien sans délai.
+ */
+export function margeDuDelai(delai: number): number {
+  return delai > 0 ? Math.ceil(delai / 60) : 0;
+}
+
+/**
+ * Les créneaux d'un vélo tels que la location libre les voit : une sortie en
+ * groupe y commence assez tôt pour que la location rentre `delai` minutes
+ * avant son départ. À l'heure pleine, comme la location libre : un groupe
+ * parti à 8 h prend le vélo dès 7 h avec 15 minutes de délai, un groupe parti
+ * à 17 h 30 dès 17 h, comme sans délai. C'est exact pour une location à
+ * l'heure pleine : elle rentre à 8 h, trop tard, ou à 7 h, à temps.
+ */
+export function creneauxVusDeLaLocation<T extends CreneauOccupe>(creneaux: readonly T[], delai: number): T[] {
+  if (delai <= 0) return [...creneaux];
+  return creneaux.map((creneau) =>
+    creneau.departGroupe === undefined
+      ? creneau
+      : {
+          ...creneau,
+          heureDebut: Math.max(0, Math.min(creneau.heureDebut, Math.floor((creneau.departGroupe - delai) / 60))),
+        },
+  );
 }
 
 /**
@@ -105,16 +244,18 @@ export function creneauxSeChevauchent(
  * Les heures comptées sont celles de la location libre en ligne réglées
  * dans l'administration, jour par jour : du premier départ du jour (7 h le
  * week-end, 8 h en semaine, par défaut) au dernier départ, le vélo rentré à
- * l'heure du retour.
+ * l'heure du retour. Une sortie en groupe y prend aussi le délai que la
+ * location doit laisser avant son départ (`creneauxVusDeLaLocation`).
  */
 export function resteUneHeureLibre(
   creneauxPris: CreneauOccupe[],
   debut: DateISO,
   fin: DateISO,
-  horaires: HorairesLocationLibre,
+  horaires: HorairesLocationLibre & { delaiAvantGroupeMinutes?: number },
 ): boolean {
+  const vus = creneauxVusDeLaLocation(creneauxPris, horaires.delaiAvantGroupeMinutes ?? 0);
   const prise = (jour: DateISO, heure: number) =>
-    creneauxPris.some((c) => jour >= c.debut && jour <= c.fin && c.heureDebut <= heure && heure < c.heureFin);
+    vus.some((c) => jour >= c.debut && jour <= c.fin && c.heureDebut <= heure && heure < c.heureFin);
   for (const jour of listerJours(debut, fin)) {
     const derniere = Math.min(horaires.dernierDepart, horaires.retourAuPlusTard - 1);
     for (let heure = premierDepartDuJour(jour, horaires); heure <= derniere; heure += 1) {
@@ -1109,7 +1250,9 @@ export interface Depot {
    * Les heures s'y trouvent depuis que deux clients peuvent louer le même
    * vélo le même jour : le calendrier s'en sert pour n'interdire une
    * journée que si elle est réellement pleine, et le sélecteur d'heure
-   * pour n'offrir que les départs encore libres.
+   * pour n'offrir que les départs encore libres. Le créneau d'une sortie en
+   * groupe porte la minute de son départ (`departGroupe`), pour le délai que
+   * la location libre doit laisser avant (`creneauxVusDeLaLocation`).
    */
   periodesIndisponibles(veloId: string): Promise<CreneauOccupe[]>;
 
@@ -1119,6 +1262,10 @@ export interface Depot {
    * Deux créneaux du même jour ne se gênent que s'ils se chevauchent
    * vraiment : 8 h-11 h et 14 h-16 h cohabitent sans difficulté sur la
    * même machine.
+   *
+   * `pour` : la formule de la réservation qu'on veut y écrire. Donnée, le
+   * délai réglé entre le retour d'une location libre et le départ d'un
+   * groupe compte aussi (`creneauxDuVeloSeGenent`), comme à l'écriture.
    */
   estDisponible(
     veloId: string,
@@ -1126,6 +1273,7 @@ export interface Depot {
     fin: DateISO,
     heureDebut: number,
     heureFin: number,
+    pour?: CodeOffre,
   ): Promise<boolean>;
 
   /**
@@ -1134,8 +1282,11 @@ export interface Depot {
    * places restantes d'une sortie Octobre rose, pour son jour seul : chaque
    * sortie a son créneau (`creneauOctobreRose`). Indicatif : c'est la
    * transaction qui écrit qui attribue, et revérifie.
+   *
+   * `pour` : la formule de la réservation, comme pour `estDisponible`. Le
+   * départ d'un groupe est son heure pleine, ou l'heure réglée de Padel bike.
    */
-  velosLibres(date: DateISO, heureDebut: number, heureFin: number): Promise<Velo[]>;
+  velosLibres(date: DateISO, heureDebut: number, heureFin: number, pour?: CodeOffre): Promise<Velo[]>;
 
   creerReservation(demande: DemandeReservation): Promise<ResultatReservation>;
   trouverReservationParToken(token: string): Promise<Reservation | null>;
@@ -1652,6 +1803,9 @@ export interface ParcDuJour {
    * Les créneaux pris ce jour-là, toutes offres confondues : réservations
    * payées, et demandes en attente de paiement depuis moins de 30 minutes.
    * Une réservation à l'heure pleine compte de heureDebut × 60 à heureFin × 60.
+   * Le parc sert aux sorties en groupe : une location libre y garde son vélo
+   * le délai réglé après son retour (`delaiAvantGroupeMinutes`), le temps de
+   * le préparer pour le groupe.
    */
   occupations: { veloId: string; debutMinute: number; finMinute: number }[];
 }

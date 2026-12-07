@@ -506,11 +506,15 @@ verifier("toute la gamme Prestige indisponible un samedi : la journée pleine, d
 console.log("\n— Les anciennes offres, à l'heure pleine, et les groupes, à la minute");
 const L = (await location(undefined, S4, 10, { gamme: "PREMIUM", moyenPaiement: "ESPECES", encaissement: { par: "Essai" } })).reservation as Resa;
 verifier("une location libre de 10 h à 12 h, payée au comptoir", [L.statut, L.heureDebut, L.heureFin], ["CONFIRMEE", 10, 12]);
-verifier("le parc du jour la compte de 10 h à 12 h", (await parcDu(S4)).occupations, [{ veloId: L.lignes[0].veloId, debutMinute: 600, finMinute: 720 }]);
+// Le parc sert aux groupes : la location garde son vélo les 15 minutes du
+// délai réglé entre son retour et le départ d'un groupe (7 décembre 2026).
+verifier("le parc du jour la compte de 10 h à 12 h 15, le délai avant un groupe compris", (await parcDu(S4)).occupations, [{ veloId: L.lignes[0].veloId, debutMinute: 600, finMinute: 735 }]);
 const dixHuitA11 = await erreurDe(depot.creerReservationGroupe(groupe(S4, 660, 690, 18)));
 verifier("un groupe de 18 à 11 h : refusé, 17 vélos libres (5 Premium)", [dixHuitA11?.name, dixHuitA11?.velosLibres, dixHuitA11?.parGamme?.PREMIUM], ["CapaciteInsuffisanteError", 17, 5]);
-const dixHuitA12: Resa = await reserverGroupe(S4, 720, 750, 18);
-verifier("le même groupe à 12 h, au retour du vélo : accepté, rangé de 12 h à 13 h", [dixHuitA12.lignes.length, dixHuitA12.heureDebut, dixHuitA12.heureFin], [18, 12, 13]);
+const dixHuitAuRetour = await erreurDe(depot.creerReservationGroupe(groupe(S4, 720, 750, 18)));
+verifier("le même groupe à 12 h, au retour du vélo : refusé, 17 vélos libres, le délai de 15 minutes", [dixHuitAuRetour?.name, dixHuitAuRetour?.velosLibres], ["CapaciteInsuffisanteError", 17]);
+const dixHuitA12: Resa = await reserverGroupe(S4, 735, 765, 18);
+verifier("à 12 h 15, le délai tenu : accepté, rangé de 12 h à 13 h", [dixHuitA12.lignes.length, dixHuitA12.heureDebut, dixHuitA12.heureFin], [18, 12, 13]);
 verifier(
   "il bloque la location libre sur l'heure qu'il touche, et seulement elle",
   [((await depot.velosLibres(S4, 12, 13)) as unknown[]).length, ((await depot.velosLibres(S4, 13, 14)) as unknown[]).length],
@@ -570,13 +574,13 @@ const veloLong = parcS1.velos[17].id;
 const longue = (await location(veloLong, mercredi, 9, { dateFin: vendredi, dureeHeures: 3, moyenPaiement: "ESPECES", encaissement: { par: "Essai" } })).reservation as Resa;
 verifier("du mercredi au vendredi, de 9 h à 12 h", [longue.dateDebut, longue.dateFin, longue.heureDebut, longue.heureFin], [mercredi, vendredi, 9, 12]);
 verifier(
-  "le parc la compte chaque jour de la période, de 9 h à 12 h, et pas la veille",
+  "le parc la compte chaque jour de la période, de 9 h à 12 h 15 (le délai), et pas la veille",
   [(await parcDu(ajouterJours(mercredi, 1))).occupations, (await parcDu(vendredi)).occupations, (await parcDu(ajouterJours(mercredi, -1))).occupations],
-  [[{ veloId: veloLong, debutMinute: 540, finMinute: 720 }], [{ veloId: veloLong, debutMinute: 540, finMinute: 720 }], []],
+  [[{ veloId: veloLong, debutMinute: 540, finMinute: 735 }], [{ veloId: veloLong, debutMinute: 540, finMinute: 735 }], []],
 );
 const jeudi18 = await erreurDe(depot.creerReservationGroupe(groupe(ajouterJours(mercredi, 1), 600, 630, 18)));
 verifier("un groupe de 18 le jeudi à 10 h : refusé, 17 vélos libres", [jeudi18?.name, jeudi18?.velosLibres], ["CapaciteInsuffisanteError", 17]);
-verifier("le même à 12 h, le vélo rendu : accepté", ((await depot.creerReservationGroupe(groupe(ajouterJours(mercredi, 1), 720, 750, 18))).reservation as Resa).lignes.length, 18);
+verifier("le même à 12 h 15, le vélo rendu et préparé : accepté", ((await depot.creerReservationGroupe(groupe(ajouterJours(mercredi, 1), 735, 765, 18))).reservation as Resa).lignes.length, 18);
 
 console.log("\n— Vente au comptoir");
 const comptoir = (autre: Record<string, unknown>) => depot.creerReservationGroupe(groupe(S7, 840, 870, 4, { moyenPaiement: "ESPECES", ...autre }));

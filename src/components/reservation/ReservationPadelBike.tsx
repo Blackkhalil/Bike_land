@@ -164,6 +164,7 @@ export function ReservationPadelBike({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         toutes: true,
+        offre: "padel-bike",
         dateDebut: date,
         dateFin: date,
         heureDebut: bloc.heureDebut,

@@ -34,10 +34,10 @@ export const depot: Depot = {
   trouverVeloParId: async (id) => (await obtenirDepot()).trouverVeloParId(id),
   listerPointsDeRetrait: async () => (await obtenirDepot()).listerPointsDeRetrait(),
   periodesIndisponibles: async (veloId) => (await obtenirDepot()).periodesIndisponibles(veloId),
-  estDisponible: async (veloId, debut, fin, heureDebut, heureFin) =>
-    (await obtenirDepot()).estDisponible(veloId, debut, fin, heureDebut, heureFin),
-  velosLibres: async (date, heureDebut, heureFin) =>
-    (await obtenirDepot()).velosLibres(date, heureDebut, heureFin),
+  estDisponible: async (veloId, debut, fin, heureDebut, heureFin, pour) =>
+    (await obtenirDepot()).estDisponible(veloId, debut, fin, heureDebut, heureFin, pour),
+  velosLibres: async (date, heureDebut, heureFin, pour) =>
+    (await obtenirDepot()).velosLibres(date, heureDebut, heureFin, pour),
   creerReservation: async (demande) => (await obtenirDepot()).creerReservation(demande),
   trouverReservationParToken: async (token) => (await obtenirDepot()).trouverReservationParToken(token),
   trouverReservationParReference: async (reference) =>

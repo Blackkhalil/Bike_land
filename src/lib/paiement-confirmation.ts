@@ -256,6 +256,7 @@ export async function confirmerParSasPay(
           reservation.dateFin,
           reservation.heureDebut,
           reservation.heureFin,
+          reservation.offre,
         ),
       ),
     );

@@ -11,7 +11,7 @@ import { estOffreGroupe, heureAuBenin, nomDeGamme, OUVERTURE_COMPTOIR_HEURE } fr
 import { jourProgrammePadel } from "@/data/padel-bike";
 import { formatHeureMinute, type ReglagesProduits } from "@/data/reglages";
 import { ajouterJours } from "@/lib/dates";
-import { creneauxSeChevauchent, type CreneauOccupe } from "@/lib/db/contrat";
+import { creneauPrisGene, type CreneauOccupe } from "@/lib/db/contrat";
 import { formatDateAvecJour, resumeOffre } from "@/lib/format";
 import {
   calculerModification,
@@ -205,9 +205,17 @@ function FenetreModification({
             !(occupes[velo.id] ?? []).some(
               (pris) =>
                 pris.reference !== vente.reference &&
-                creneauxSeChevauchent(
-                  { debut: calcul.date, fin: calcul.date, heureDebut: calcul.heureDebut, heureFin: calcul.heureFin },
+                // Le délai réglé entre le retour d'une location libre et le départ d'un groupe compte aussi.
+                creneauPrisGene(
+                  {
+                    offre: vente.offre,
+                    date: calcul.date,
+                    heureDebut: calcul.heureDebut,
+                    heureFin: calcul.heureFin,
+                    depart: calcul.horaire?.depart,
+                  },
                   pris,
+                  reglages.locationLibre.delaiAvantGroupeMinutes,
                 ),
             ),
         ).length

@@ -43,7 +43,7 @@ import {
 import { jourProgrammePadel, prochainJourPadelAuComptoir } from "@/data/padel-bike";
 import { VenteComptoirGroupe } from "@/components/offres-groupe/VenteComptoirGroupe";
 import { ajouterJours } from "@/lib/dates";
-import { creneauxSeChevauchent, type CreneauOccupe } from "@/lib/db/contrat";
+import { creneauPrisGene, type CreneauOccupe } from "@/lib/db/contrat";
 import { formatDateAvecJour, formatXof } from "@/lib/format";
 import { estOffreGroupe, FRAIS_PAIEMENT_EN_LIGNE_XOF } from "@/data/offres";
 import { formatMontant, heureEnClair } from "@/lib/offres";
@@ -464,10 +464,24 @@ export function VenteEspeces({
         : heure + dureeHeures;
   const velo = attribueDOffice ? undefined : velos.find((v) => v.id === veloId);
 
-  const occupeSurCreneau = (id: string) =>
+  // Un vélo pris sur ce créneau, ou trop près : le délai réglé sépare le
+  // retour d'une location libre et le départ d'un groupe.
+  const delaiAvantGroupe = reglages.locationLibre.delaiAvantGroupeMinutes;
+  const occupeSurCreneau = (id: string, delai = delaiAvantGroupe) =>
     (occupes[id] ?? []).some((pris) =>
-      creneauxSeChevauchent({ debut: date, fin: date, heureDebut: heure, heureFin }, pris),
+      creneauPrisGene(
+        { offre, date, heureDebut: heure, heureFin, depart: padel ? sortiePadel.depart : null },
+        pris,
+        delai,
+      ),
     );
+  // Libre sur ses heures, mais trop près d'une location ou d'un groupe : le
+  // délai seul l'empêche. L'écran le dit, au lieu d'un « Pris » sans raison.
+  const prisParLeDelai = (id: string) => delaiAvantGroupe > 0 && occupeSurCreneau(id) && !occupeSurCreneau(id, 0);
+  const messageDelai =
+    offre === "location-libre"
+      ? `Ce vélo part avec un groupe moins de ${delaiAvantGroupe} minutes après le retour de cette location. Choisissez un autre vélo ou une heure plus tôt.`
+      : `Ce vélo rentre d'une location moins de ${delaiAvantGroupe} minutes avant ce départ en groupe. Choisissez un autre vélo.`;
 
   // Octobre rose : autant de places que de vélos en état et libres sur la
   // sortie. Le serveur refait le compte à l'enregistrement.
@@ -480,7 +494,11 @@ export function VenteEspeces({
       (v) =>
         enEtat(v) &&
         !(occupes[v.id] ?? []).some((pris) =>
-          creneauxSeChevauchent({ debut: c.date, fin: c.date, heureDebut: c.heureDebut, heureFin: c.heureFin }, pris),
+          creneauPrisGene(
+            { offre: "octobre-rose", date: c.date, heureDebut: c.heureDebut, heureFin: c.heureFin },
+            pris,
+            delaiAvantGroupe,
+          ),
         ),
     ).length;
   };
@@ -587,7 +605,9 @@ export function VenteEspeces({
           : !enEtat(velo)
             ? "Ce vélo est en entretien."
             : occupeSurCreneau(velo.id)
-              ? "Ce vélo est déjà pris sur ce créneau."
+              ? prisParLeDelai(velo.id)
+                ? messageDelai
+                : "Ce vélo est déjà pris sur ce créneau."
               : sansPrix(velo.gamme)
                 ? messageDureeSansPrix(dureeHeures, velo.gamme)
               : roadTrip && !roadTripCeJour
@@ -1260,6 +1280,7 @@ export function VenteEspeces({
         <div className="mt-2 grid *:min-w-0 gap-2 sm:grid-cols-2">
           {velos.map((v) => {
             const pris = occupeSurCreneau(v.id);
+            const parLeDelai = pris && prisParLeDelai(v.id);
             // Le road trip du samedi ne se roule pas en Classique : ces
             // vélos restent visibles, grisés, sans prix ce jour-là.
             // Le samedi, une gamme qui n'a plus dix vélos libres ne porte pas
@@ -1329,12 +1350,21 @@ export function VenteEspeces({
                     nonChoisissable ? "text-orange-sourd" : "text-vert-lagune"
                   }`}
                 >
-                  {horsService ? "Entretien" : pris ? "Pris" : horsGamme || pasDePrix ? "Non" : "Libre"}
+                  {horsService ? "Entretien" : pris ? (parLeDelai ? "Délai" : "Pris") : horsGamme || pasDePrix ? "Non" : "Libre"}
                 </span>
               </label>
             );
           })}
         </div>
+        {velos.some((v) => enEtat(v) && prisParLeDelai(v.id)) && (
+          <p className="mt-2 text-[0.78rem] leading-relaxed text-gris-cadre">
+            «&nbsp;Délai&nbsp;»&nbsp;:{" "}
+            {offre === "location-libre"
+              ? `ce vélo part avec un groupe moins de ${delaiAvantGroupe} minutes après le retour de cette location.`
+              : `ce vélo rentre d'une location moins de ${delaiAvantGroupe} minutes avant ce départ.`}{" "}
+            Le délai se règle dans Réglages des produits, Location libre.
+          </p>
+        )}
         {erreurs.veloId && <p className="mt-2 text-[0.78rem] text-orange-sourd">{erreurs.veloId}</p>}
         {/* Plusieurs vélos de la même gamme : le vélo choisi, puis d'autres
             libres à cette heure, attribués à l'enregistrement. */}

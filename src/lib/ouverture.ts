@@ -57,7 +57,12 @@ import type { ReglagesLocationLibre } from "@/data/reglages";
 import { lireReglages } from "@/lib/reglages";
 import { CODE_INTERRUPTEUR_OFFRES } from "@/data/reglages-offres";
 import { depot } from "@/lib/db";
-import { joursDuCalendrier, occupationsDeLaGamme, type JoursDuCalendrier } from "@/lib/db/contrat";
+import {
+  creneauxVusDeLaLocation,
+  joursDuCalendrier,
+  occupationsDeLaGamme,
+  type JoursDuCalendrier,
+} from "@/lib/db/contrat";
 import { ajouterJours, aujourdhui, listerJours, type DateISO } from "@/lib/dates";
 import { formatDate, formatDateAvecJour } from "@/lib/format";
 import { estEnAttente } from "@/lib/reservations";
@@ -263,7 +268,7 @@ export async function etatsSortiesOctobreRose(
     Promise.all(
       sorties.map((sortie) => {
         const creneau = creneauOctobreRose(sortie);
-        return depot.velosLibres(creneau.date, creneau.heureDebut, creneau.heureFin);
+        return depot.velosLibres(creneau.date, creneau.heureDebut, creneau.heureFin, "octobre-rose");
       }),
     ),
     // Les places retenues le temps d'un paiement : des demandes pas encore
@@ -337,7 +342,10 @@ export async function calendrierDeLaGamme(
     Promise.all(enEtat.map((velo) => depot.periodesIndisponibles(velo.id))),
     depot.sortiesEntre(aujourdhuiIci, ajouterJours(aujourdhuiIci, JOURS_DU_CALENDRIER)),
   ]);
-  const occupees = [...occupationsDeLaGamme(creneauxParVelo, 0, 24), ...joursFermesCommeOccupes(ouverture)];
+  // Vus de la location libre : une sortie en groupe y prend aussi le délai
+  // réglé avant son départ, que la location doit laisser libre.
+  const vus = creneauxParVelo.map((creneaux) => creneauxVusDeLaLocation(creneaux, reglages.delaiAvantGroupeMinutes));
+  const occupees = [...occupationsDeLaGamme(vus, 0, 24), ...joursFermesCommeOccupes(ouverture)];
   // La plus courte durée que la grille réglée propose dans la gamme : un jour
   // n'est plein que si même elle ne trouve plus de départ.
   const dureeMin = Math.min(...reglages.grille[gamme].map((palier) => palier.heures), DUREE_MAX_LOCATION_LIBRE);
@@ -506,7 +514,7 @@ export async function departsDeLaGamme<T extends { date: DateISO; heureDebut: nu
   const pleins = await Promise.all(
     creneaux.map(
       async (creneau) =>
-        (await depot.velosLibres(creneau.date, creneau.heureDebut, creneau.heureFin)).filter(
+        (await depot.velosLibres(creneau.date, creneau.heureDebut, creneau.heureFin, "road-trip")).filter(
           (velo) => velo.gamme === gamme,
         ).length < personnesMinRoadTrip(creneau.date),
     ),

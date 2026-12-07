@@ -74,6 +74,21 @@ export const schemaDisponibilite = z
     // Toutes gammes confondues : Padel bike, dont les vélos sont attribués
     // d'office, compte tous les vélos libres.
     toutes: z.literal(true).optional(),
+    // La formule : le délai réglé sépare le retour d'une location libre et le
+    // départ d'un groupe sur un même vélo. Absente (page ouverte avant ce
+    // réglage) : le compte sans délai, l'écriture tranchant de toute façon.
+    offre: z
+      .enum([
+        "road-trip",
+        "location-libre",
+        "octobre-rose",
+        "gbashi-bike",
+        "padel-bike",
+        "bike-for-all",
+        "road-trip-groupe",
+        "gbashi-groupe",
+      ])
+      .optional(),
     dateDebut: dateISO,
     dateFin: dateISO,
     // Depuis que la disponibilité se compte à l'heure, une période seule

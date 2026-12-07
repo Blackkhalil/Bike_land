@@ -104,9 +104,14 @@ import {
   estDateISO,
   expirationDuPanier,
   creneauOctobreRoseDemande,
+  creneauxDuVeloSeGenent,
+  creneauxSeChevauchent,
+  delaiAvantGroupeManque,
+  departDuGroupe,
   HoraireIndisponibleError,
   journeeIndisponible,
   limiteJournal,
+  margeDuDelai,
   memeRemboursement,
   MESSAGE_VELO_INDISPONIBLE,
   messagePlacesManquantes,
@@ -130,6 +135,7 @@ import {
   velosLibresDeLaGamme,
   resteUneHeureLibre,
   TransactionDejaUtiliseeError,
+  type CreneauDuVelo,
   type CreneauOccupe,
   type Depot,
   type DemandeReservation,
@@ -558,31 +564,98 @@ function reservationVisible(): Prisma.BookingWhereInput {
   return { NOT: jamaisPayeeEnBase() };
 }
 
+/** Ce qu'il faut lire d'une ligne de réservation pour la comparer à un créneau, délai avant un groupe compris. */
+const selectionLigneDuVelo = {
+  bikeId: true,
+  startDate: true,
+  endDate: true,
+  startHour: true,
+  endHour: true,
+  startMinute: true,
+  endMinute: true,
+  booking: { select: { offer: true, startTime: true } },
+} satisfies Prisma.BookingItemSelect;
+
+type LigneDuVelo = Prisma.BookingItemGetPayload<{ select: typeof selectionLigneDuVelo }>;
+
+/** Une ligne de réservation lue en base, telle que la disponibilité la compare (`creneauxDuVeloSeGenent`). */
+function versCreneauDuVelo(ligne: LigneDuVelo): CreneauDuVelo {
+  return {
+    debut: versISO(ligne.startDate),
+    fin: versISO(ligne.endDate),
+    heureDebut: ligne.startHour,
+    heureFin: ligne.endHour,
+    minuteDebut: ligne.startMinute,
+    minuteFin: ligne.endMinute,
+    departGroupe: departDuGroupe({
+      offre: OFFRE_DU_DOMAINE[ligne.booking.offer],
+      heureDebut: ligne.startHour,
+      minuteDebut: ligne.startMinute,
+      depart: ligne.booking.startTime,
+    }),
+  };
+}
+
+/** Le créneau d'une ligne pour le calendrier : ses jours, ses heures, et la minute du départ d'un groupe. */
+function versCreneauOccupe(ligne: LigneDuVelo): CreneauOccupe {
+  const { debut, fin, heureDebut, heureFin, departGroupe } = versCreneauDuVelo(ligne);
+  return { debut, fin, heureDebut, heureFin, ...(departGroupe === null ? {} : { departGroupe }) };
+}
+
 /**
- * Filtre repérant les réservations qui bloquent un créneau donné.
+ * La minute où part la réservation qu'on veut écrire, pour le délai avant un
+ * groupe : `null` pour une location libre, l'heure réglée pour Padel bike,
+ * sinon son heure pleine de départ.
+ */
+function departDeLaDemande(offre: CodeOffre, heureDebut: number, reglages: { padel: { depart: string } }): number | null {
+  return departDuGroupe({ offre, heureDebut, depart: offre === "padel-bike" ? reglages.padel.depart : null });
+}
+
+/** Le délai réglé entre le retour d'une location libre et le départ d'un groupe, en minutes. */
+async function lireDelaiAvantGroupe(): Promise<number> {
+  return (await lireReglagesAvec(lireParametre)).locationLibre.delaiAvantGroupeMinutes;
+}
+
+/**
+ * Les vélos que les réservations qui bloquent empêchent de prendre pour ce
+ * créneau.
  *
  * Les jours doivent se recouvrir **et** les heures aussi. Sans le second
  * contrôle, un client parti à 8 h immobiliserait le vélo jusqu'au soir
  * alors qu'il le rend à 11 h.
  *
  * Les bornes sont strictes : un retour à 11 h et un départ à 11 h ne se
- * gênent pas, le vélo étant rendu avant d'être repris.
+ * gênent pas, le vélo étant rendu avant d'être repris. Sauf entre une
+ * location libre et un groupe : le délai réglé doit séparer le retour de la
+ * location et le départ du groupe (`creneauxDuVeloSeGenent`). La requête lit
+ * donc une heure de plus de chaque côté quand il y a un délai, et le tri fin
+ * se fait ici.
+ *
+ * `velos` : seulement parmi ces vélos. `sauf` : une réservation qu'on
+ * modifie, qui ne se gêne pas elle-même.
  */
-function conflitHoraire(
-  veloId: string,
-  debut: DateISO,
-  fin: DateISO,
-  heureDebut: number,
-  heureFin: number,
-): Prisma.BookingItemWhereInput {
-  return {
-    bikeId: veloId,
-    booking: bookingBloquant(),
-    startDate: { lte: new Date(`${fin}T00:00:00Z`) },
-    endDate: { gte: new Date(`${debut}T00:00:00Z`) },
-    startHour: { lt: heureFin },
-    endHour: { gt: heureDebut },
-  };
+async function velosPrisSur(
+  db: Prisma.TransactionClient,
+  demande: CreneauDuVelo,
+  delai: number,
+  filtre: { velos?: string[]; sauf?: string } = {},
+): Promise<Set<string>> {
+  const marge = margeDuDelai(delai);
+  const lignes = await db.bookingItem.findMany({
+    where: {
+      booking: bookingBloquant(),
+      ...(filtre.velos ? { bikeId: { in: filtre.velos } } : {}),
+      ...(filtre.sauf ? { bookingId: { not: filtre.sauf } } : {}),
+      startDate: { lte: new Date(`${demande.fin}T00:00:00Z`) },
+      endDate: { gte: new Date(`${demande.debut}T00:00:00Z`) },
+      startHour: { lt: demande.heureFin + marge },
+      endHour: { gt: demande.heureDebut - marge },
+    },
+    select: selectionLigneDuVelo,
+  });
+  return new Set(
+    lignes.filter((ligne) => creneauxDuVeloSeGenent(demande, versCreneauDuVelo(ligne), delai)).map((ligne) => ligne.bikeId),
+  );
 }
 
 /**
@@ -655,7 +728,11 @@ async function lireReservationsRoadTripGroupe(
  * lectures que la transaction protège d'une écriture concurrente. Une
  * lecture après l'autre : une transaction interactive n'a qu'une connexion.
  */
-async function lireParcDuJour(db: Prisma.TransactionClient, date: DateISO): Promise<ParcDuJourDe<VeloDuParcEnBase>> {
+async function lireParcDuJour(
+  db: Prisma.TransactionClient,
+  date: DateISO,
+  delaiApresLocation: number,
+): Promise<ParcDuJourDe<VeloDuParcEnBase>> {
   const jour = new Date(`${date}T00:00:00Z`);
   const bikes = await db.bike.findMany({
     where: { status: { notIn: ["RETIRE", "MAINTENANCE"] } },
@@ -665,9 +742,18 @@ async function lireParcDuJour(db: Prisma.TransactionClient, date: DateISO): Prom
   // Toutes les offres partagent les mêmes vélos : chaque réservation qui
   // bloque (payée, ou en attente de paiement depuis moins de 30 minutes) et
   // qui couvre ce jour, à la minute près quand elle en porte, sinon à l'heure.
+  // Une location libre garde son vélo le délai réglé après son retour : le
+  // parc sert aux sorties en groupe (`construireParcDuJour`).
   const lignes = await db.bookingItem.findMany({
     where: { booking: bookingBloquant(), startDate: { lte: jour }, endDate: { gte: jour } },
-    select: { bikeId: true, startHour: true, endHour: true, startMinute: true, endMinute: true },
+    select: {
+      bikeId: true,
+      startHour: true,
+      endHour: true,
+      startMinute: true,
+      endMinute: true,
+      booking: { select: { offer: true } },
+    },
   });
   return construireParcDuJour(
     date,
@@ -685,7 +771,9 @@ async function lireParcDuJour(db: Prisma.TransactionClient, date: DateISO): Prom
       heureFin: ligne.endHour,
       minuteDebut: ligne.startMinute,
       minuteFin: ligne.endMinute,
+      location: ligne.booking.offer === OFFRE_EN_BASE["location-libre"],
     })),
+    delaiApresLocation,
   );
 }
 
@@ -764,24 +852,13 @@ const depotDirect: Depot = {
         startDate: { lte: new Date(`${filtre.dateFin}T00:00:00Z`) },
         endDate: { gte: new Date(`${filtre.dateDebut}T00:00:00Z`) },
       },
-      select: {
-        bikeId: true,
-        startDate: true,
-        endDate: true,
-        startHour: true,
-        endHour: true,
-      },
+      select: selectionLigneDuVelo,
     });
 
     const prisParVelo = new Map<string, CreneauOccupe[]>();
     for (const ligne of lignes) {
       const creneaux = prisParVelo.get(ligne.bikeId) ?? [];
-      creneaux.push({
-        debut: versISO(ligne.startDate),
-        fin: versISO(ligne.endDate),
-        heureDebut: ligne.startHour,
-        heureFin: ligne.endHour,
-      });
+      creneaux.push(versCreneauOccupe(ligne));
       prisParVelo.set(ligne.bikeId, creneaux);
     }
     // Un vélo déclaré indisponible un jour de la période a ce jour-là pris
@@ -797,7 +874,8 @@ const depotDirect: Depot = {
     }
 
     // Les heures de la location libre en ligne réglées dans l'administration :
-    // le premier départ du jour (plus tôt le week-end), le dernier, le retour.
+    // le premier départ du jour (plus tôt le week-end), le dernier, le retour,
+    // et le délai à laisser avant le départ d'un groupe.
     const { locationLibre: horaires } = await lireReglagesAvec(lireParametre);
     return bikes
       .filter((bike) => resteUneHeureLibre(prisParVelo.get(bike.id) ?? [], filtre.dateDebut!, filtre.dateFin!, horaires))
@@ -853,12 +931,7 @@ const depotDirect: Depot = {
       Promise.all([
         client().bookingItem.findMany({
           where: { bikeId: veloId, booking: bookingBloquant() },
-          select: {
-            startDate: true,
-            endDate: true,
-            startHour: true,
-            endHour: true,
-          },
+          select: selectionLigneDuVelo,
           orderBy: [{ startDate: "asc" }, { startHour: "asc" }],
         }),
         // Les jours où le vélo est déclaré indisponible : pris en entier.
@@ -866,12 +939,7 @@ const depotDirect: Depot = {
       ]),
     );
     return [
-      ...lignes.map((ligne) => ({
-        debut: versISO(ligne.startDate),
-        fin: versISO(ligne.endDate),
-        heureDebut: ligne.startHour,
-        heureFin: ligne.endHour,
-      })),
+      ...lignes.map(versCreneauOccupe),
       ...jours.map((jour) => journeeIndisponible(versISO(jour.date))),
     ].sort((a, b) => a.debut.localeCompare(b.debut) || a.heureDebut - b.heureDebut);
   },
@@ -882,6 +950,7 @@ const depotDirect: Depot = {
     fin: DateISO,
     heureDebut: number,
     heureFin: number,
+    pour?: CodeOffre,
   ) {
     const bike = await client().bike.findUnique({
       where: { id: veloId },
@@ -900,36 +969,44 @@ const depotDirect: Depot = {
     });
     if (indisponible) return false;
 
-    const conflit = await client().bookingItem.findFirst({
-      where: conflitHoraire(veloId, debut, fin, heureDebut, heureFin),
-      select: { id: true },
-    });
-    return conflit === null;
+    // La formule donnée, le délai entre une location libre et un groupe compte aussi.
+    const reglages = pour ? await lireReglagesAvec(lireParametre) : null;
+    const pris = await velosPrisSur(
+      client(),
+      {
+        debut,
+        fin,
+        heureDebut,
+        heureFin,
+        departGroupe: pour && reglages ? departDeLaDemande(pour, heureDebut, reglages) : null,
+      },
+      reglages?.locationLibre.delaiAvantGroupeMinutes ?? 0,
+      { velos: [veloId] },
+    );
+    return !pris.has(veloId);
   },
 
-  async velosLibres(date: DateISO, heureDebut: number, heureFin: number) {
-    const jour = new Date(`${date}T00:00:00Z`);
-    const [bikes, pris, indisponibles] = await avecRepriseConnexion(() =>
+  async velosLibres(date: DateISO, heureDebut: number, heureFin: number, pour?: CodeOffre) {
+    // La formule donnée, le délai entre une location libre et un groupe compte aussi.
+    const reglages = pour ? await lireReglagesAvec(lireParametre) : null;
+    const demande: CreneauDuVelo = {
+      debut: date,
+      fin: date,
+      heureDebut,
+      heureFin,
+      departGroupe: pour && reglages ? departDeLaDemande(pour, heureDebut, reglages) : null,
+    };
+    const [bikes, occupes, indisponibles] = await avecRepriseConnexion(() =>
       Promise.all([
         client().bike.findMany({
           where: { status: { notIn: ["RETIRE", "MAINTENANCE"] } },
           include: { reviews: { where: { isPublished: true }, select: { rating: true } } },
         }),
-        client().bookingItem.findMany({
-          where: {
-            booking: bookingBloquant(),
-            startDate: { lte: jour },
-            endDate: { gte: jour },
-            startHour: { lt: heureFin },
-            endHour: { gt: heureDebut },
-          },
-          select: { bikeId: true },
-        }),
+        velosPrisSur(client(), demande, reglages?.locationLibre.delaiAvantGroupeMinutes ?? 0),
         // Les vélos déclarés indisponibles ce jour-là ne sont libres à aucune heure.
         velosIndisponibles(client(), date, date),
       ]),
     );
-    const occupes = new Set(pris.map((ligne) => ligne.bikeId));
     return ordreAttribution(
       bikes.filter((bike) => !occupes.has(bike.id) && !indisponibles.has(bike.id)).map(versVelo),
     );
@@ -1014,6 +1091,17 @@ const depotDirect: Depot = {
         ? demande.heureDebut + DUREE_ROAD_TRIP_HEURES
         : demande.heureDebut + (devisBrut.dureeHeures ?? 1);
     const email = demande.client.email.trim().toLowerCase();
+    // Le créneau demandé, tel que la disponibilité le compare : le délai
+    // réglé sépare le retour d'une location libre et le départ d'un groupe,
+    // sur un même vélo, dans un sens comme dans l'autre.
+    const creneauDemande: CreneauDuVelo = {
+      debut: demande.dateDebut,
+      fin: demande.dateFin,
+      heureDebut,
+      heureFin,
+      departGroupe: departDeLaDemande(demande.offre, heureDebut, reglages),
+    };
+    const delai = reglages.locationLibre.delaiAvantGroupeMinutes;
 
     const booking = await avecRepriseConnexion(() =>
       client().$transaction(
@@ -1065,17 +1153,7 @@ const depotDirect: Depot = {
                 select: { id: true, name: true, tier: true, pickupPointId: true },
               })
             ).filter((velo) => !indisponibles.has(velo.id));
-            const pris = await tx.bookingItem.findMany({
-              where: {
-                booking: bookingBloquant(),
-                startDate: { lte: fin },
-                endDate: { gte: debut },
-                startHour: { lt: heureFin },
-                endHour: { gt: heureDebut },
-              },
-              select: { bikeId: true },
-            });
-            const occupes = new Set(pris.map((ligne) => ligne.bikeId));
+            const occupes = await velosPrisSur(tx, creneauDemande, delai);
             const libres = ordreAttribution(
               enEtat
                 .filter((velo) => !occupes.has(velo.id))
@@ -1089,17 +1167,9 @@ const depotDirect: Depot = {
             velosAttribues = libres.slice(0, devisBrut.nombrePersonnes);
           } else if (bike) {
             if (indisponibles.has(bike.id)) throw new ConflitDisponibiliteError(MESSAGE_VELO_INDISPONIBLE);
-            const conflit = await tx.bookingItem.findFirst({
-              where: conflitHoraire(
-                bike!.id,
-                demande.dateDebut,
-                demande.dateFin,
-                heureDebut,
-                heureFin,
-              ),
-              select: { id: true },
-            });
-            if (conflit) throw new ConflitDisponibiliteError();
+            if ((await velosPrisSur(tx, creneauDemande, delai, { velos: [bike.id] })).has(bike.id)) {
+              throw new ConflitDisponibiliteError();
+            }
             velosAttribues = [bike!];
             // Un vélo par personne : à plusieurs, d'autres vélos de la gamme
             // choisie, libres sur le créneau, relus ici même pour que le
@@ -1111,18 +1181,7 @@ const depotDirect: Depot = {
                   select: { id: true, name: true, tier: true, pickupPointId: true },
                 })
               ).filter((velo) => !indisponibles.has(velo.id));
-              const pris = await tx.bookingItem.findMany({
-                where: {
-                  booking: bookingBloquant(),
-                  bikeId: { in: memeGamme.map((velo) => velo.id) },
-                  startDate: { lte: fin },
-                  endDate: { gte: debut },
-                  startHour: { lt: heureFin },
-                  endHour: { gt: heureDebut },
-                },
-                select: { bikeId: true },
-              });
-              const occupes = new Set(pris.map((ligne) => ligne.bikeId));
+              const occupes = await velosPrisSur(tx, creneauDemande, delai, { velos: memeGamme.map((velo) => velo.id) });
               const versAttribuable = (velo: { id: string; name: string; tier: GammeVelo; pickupPointId: string | null }) => ({
                 ...velo,
                 gamme: velo.tier,
@@ -1148,18 +1207,7 @@ const depotDirect: Depot = {
                 select: { id: true, name: true, tier: true, pickupPointId: true },
               })
             ).filter((velo) => !indisponibles.has(velo.id));
-            const pris = await tx.bookingItem.findMany({
-              where: {
-                booking: bookingBloquant(),
-                bikeId: { in: deLaGamme.map((velo) => velo.id) },
-                startDate: { lte: fin },
-                endDate: { gte: debut },
-                startHour: { lt: heureFin },
-                endHour: { gt: heureDebut },
-              },
-              select: { bikeId: true },
-            });
-            const occupes = new Set(pris.map((ligne) => ligne.bikeId));
+            const occupes = await velosPrisSur(tx, creneauDemande, delai, { velos: deLaGamme.map((velo) => velo.id) });
             const libres = deLaGamme
               .filter((velo) => !occupes.has(velo.id))
               .map((velo) => ({ ...velo, gamme: velo.tier, nom: velo.name }));
@@ -1557,18 +1605,24 @@ const depotDirect: Depot = {
                 select: { id: true, name: true, tier: true },
               });
               const indisponibles = await velosIndisponibles(tx, calcul.date, calcul.date);
-              const pris = await tx.bookingItem.findMany({
-                where: {
-                  bookingId: { not: booking.id },
-                  booking: bookingBloquant(),
-                  startDate: { lte: jour },
-                  endDate: { gte: jour },
-                  startHour: { lt: calcul.heureFin },
-                  endHour: { gt: calcul.heureDebut },
+              // Le délai réglé entre le retour d'une location libre et le
+              // départ d'un groupe compte, comme à la vente.
+              const occupes = await velosPrisSur(
+                tx,
+                {
+                  debut: calcul.date,
+                  fin: calcul.date,
+                  heureDebut: calcul.heureDebut,
+                  heureFin: calcul.heureFin,
+                  departGroupe: departDuGroupe({
+                    offre: avant.offre,
+                    heureDebut: calcul.heureDebut,
+                    depart: calcul.horaire?.depart,
+                  }),
                 },
-                select: { bikeId: true },
-              });
-              const occupes = new Set(pris.map((ligne) => ligne.bikeId));
+                reglages.locationLibre.delaiAvantGroupeMinutes,
+                { sauf: booking.id },
+              );
               const issue = velosApresModification({
                 offre: avant.offre,
                 gamme,
@@ -1882,6 +1936,10 @@ const depotDirect: Depot = {
    */
   async confirmerPaiement(reference: string, referenceTransaction?: string) {
     try {
+      // Le délai réglé entre le retour d'une location libre et le départ d'un
+      // groupe, lu avant la transaction : il compte quand un paiement en
+      // retard fait revérifier les vélos.
+      const delai = await lireDelaiAvantGroupe();
       return await avecRepriseConnexion(() => client().$transaction(
         async (tx) => {
           const existante = await tx.booking.findUnique({
@@ -1894,6 +1952,7 @@ const depotDirect: Depot = {
               startDate: true,
               startHour: true,
               endHour: true,
+              startTime: true,
               items: {
                 select: {
                   id: true,
@@ -1949,7 +2008,7 @@ const depotDirect: Depot = {
               existante.items.length > 0 && existante.items.every((l) => l.startMinute !== null && l.endMinute !== null);
             if (aLaMinute && premiere.startMinute !== null && premiere.endMinute !== null) {
               const remplacants = remplacantsDesVelosRepris(
-                await lireParcDuJour(tx, versISO(premiere.startDate)),
+                await lireParcDuJour(tx, versISO(premiere.startDate), delai),
                 { debutMinute: premiere.startMinute, finMinute: premiere.endMinute },
                 existante.items.map((l) => ({ veloId: l.bikeId, gamme: l.bike.tier })),
                 existante.offer === "GBASHI_GROUPE",
@@ -1972,37 +2031,43 @@ const depotDirect: Depot = {
               // repris les vélos d'un groupe de 8 h à 8 h 30, qui sont donc
               // encore libres pour lui (décision n° 6). À l'heure pleine,
               // rien ne change : les minutes d'une telle réservation sont
-              // ses heures.
-              const conflits = await tx.bookingItem.findMany({
+              // ses heures. Et celles qui ne laissent pas le délai réglé entre
+              // le retour d'une location libre et le départ d'un groupe.
+              const marge = margeDuDelai(delai);
+              const autres = await tx.bookingItem.findMany({
                 where: {
-                  ...conflitHoraire(
-                    ligne.bikeId,
-                    versISO(ligne.startDate),
-                    versISO(ligne.endDate),
-                    ligne.startHour,
-                    ligne.endHour,
-                  ),
+                  bikeId: ligne.bikeId,
+                  booking: bookingBloquant(),
                   bookingId: { not: existante.id },
+                  startDate: { lte: ligne.endDate },
+                  endDate: { gte: ligne.startDate },
+                  startHour: { lt: ligne.endHour + marge },
+                  endHour: { gt: ligne.startHour - marge },
                 },
-                select: { startHour: true, endHour: true, startMinute: true, endMinute: true },
+                select: selectionLigneDuVelo,
               });
-              const creneau = minutesDeLigne({
+              const cetteLigne: CreneauDuVelo = {
+                debut: versISO(ligne.startDate),
+                fin: versISO(ligne.endDate),
                 heureDebut: ligne.startHour,
                 heureFin: ligne.endHour,
                 minuteDebut: ligne.startMinute,
                 minuteFin: ligne.endMinute,
+                departGroupe: departDuGroupe({
+                  offre: OFFRE_DU_DOMAINE[existante.offer],
+                  heureDebut: ligne.startHour,
+                  minuteDebut: ligne.startMinute,
+                  depart: existante.startTime,
+                }),
+              };
+              const creneau = minutesDeLigne(cetteLigne);
+              const repris = autres.some((autre) => {
+                const sienne = versCreneauDuVelo(autre);
+                return (
+                  (creneauxSeChevauchent(cetteLigne, sienne) && seChevauchent(creneau, minutesDeLigne(sienne))) ||
+                  delaiAvantGroupeManque(cetteLigne, sienne, delai)
+                );
               });
-              const repris = conflits.some((autre) =>
-                seChevauchent(
-                  creneau,
-                  minutesDeLigne({
-                    heureDebut: autre.startHour,
-                    heureFin: autre.endHour,
-                    minuteDebut: autre.startMinute,
-                    minuteFin: autre.endMinute,
-                  }),
-                ),
-              );
               if (repris) throw new ConflitDisponibiliteError();
               // Déclaré indisponible entre-temps un jour de la sortie : le
               // vélo n'est plus libre non plus (même règle qu'`estDisponible`).
@@ -3088,7 +3153,7 @@ const depotDirect: Depot = {
 
   async parcDuJour(date): Promise<ParcDuJour> {
     if (!estDateISO(date)) throw new Error("Date attendue au format AAAA-MM-JJ.");
-    const parc = await lireParcDuJour(client(), date);
+    const parc = await lireParcDuJour(client(), date, await lireDelaiAvantGroupe());
     return {
       date: parc.date,
       velos: parc.velos.map(({ id, nom, gamme }) => ({ id, nom, gamme })),
@@ -3158,6 +3223,8 @@ const depotDirect: Depot = {
     const prenom = demande.client.prenom.trim();
     const nom = demande.client.nom.trim();
     const telephone = demande.client.telephone.trim() || undefined;
+    // Le délai réglé après le retour d'une location libre, lu avant la transaction.
+    const delai = await lireDelaiAvantGroupe();
 
     const booking = await avecRepriseConnexion(() =>
       client().$transaction(
@@ -3176,7 +3243,7 @@ const depotDirect: Depot = {
 
           // Le parc relu ici même, dans la transaction qui écrit : les vélos
           // libres sur tout le créneau, toutes offres confondues.
-          const parc = await lireParcDuJour(tx, demande.date);
+          const parc = await lireParcDuJour(tx, demande.date, delai);
           const { velos: attribues, libres } = attribuerVelos(parc, creneau, demande.velos);
           if (!attribues) throw new CapaciteInsuffisanteError(libres.total, libres.parGamme);
 

@@ -134,9 +134,10 @@ export default async function PageReservation({ searchParams }: { searchParams: 
   ]);
 
   // Reste-t-il un vélo de la gamme sur ce créneau ? Le tunnel recompte
-  // ensuite à chaque changement d'heure, et l'écriture tranche.
+  // ensuite à chaque changement d'heure, et l'écriture tranche. La formule
+  // compte : une location libre rentre avant le départ d'un groupe, le délai réglé.
   const gammeLibreA = async (heure: number, duree: number) =>
-    (await depot.velosLibres(debut, heure, heure + duree)).some((velo) => velo.gamme === gamme.code);
+    (await depot.velosLibres(debut, heure, heure + duree, offre)).some((velo) => velo.gamme === gamme.code);
 
   // Le road trip part à son créneau. La location libre garde l'heure
   // demandée si un vélo de la gamme y est libre, sinon la première heure

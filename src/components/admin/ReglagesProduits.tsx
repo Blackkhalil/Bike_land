@@ -13,6 +13,7 @@ import {
 } from "@/data/offres";
 import { JOURS_RESERVABLES_PADEL, jourCourtPadel, prochainsDepartsPadel } from "@/data/padel-bike";
 import {
+  DELAI_AVANT_GROUPE_MAX_MINUTES,
   formatDureeHeures,
   formatHeureMinute,
   NOMS_JOURS,
@@ -160,6 +161,7 @@ interface FormulaireLocation {
   dernierDepart: string;
   retourAuPlusTard: string;
   cautionXof: string;
+  delaiAvantGroupeMinutes: string;
   grille: Record<GammeVelo, Record<string, string>>;
 }
 
@@ -181,6 +183,7 @@ function versFormulaireLocation(reglages: ReglagesLocationLibre): FormulaireLoca
     dernierDepart: String(reglages.dernierDepart),
     retourAuPlusTard: String(reglages.retourAuPlusTard),
     cautionXof: String(reglages.cautionXof),
+    delaiAvantGroupeMinutes: String(reglages.delaiAvantGroupeMinutes),
     grille,
   };
 }
@@ -193,6 +196,7 @@ function versReglagesLocation(formulaire: FormulaireLocation) {
     dernierDepart: nombre(formulaire.dernierDepart),
     retourAuPlusTard: nombre(formulaire.retourAuPlusTard),
     cautionXof: nombre(formulaire.cautionXof),
+    delaiAvantGroupeMinutes: nombre(formulaire.delaiAvantGroupeMinutes),
     grille: Object.fromEntries(
       GAMMES.map((gamme) => [
         gamme.code,
@@ -441,6 +445,17 @@ function CarteLocationLibre({
               inputMode="numeric"
               aide="En espèces au départ, rendue au retour du vélo."
             />
+            <Champ
+              id="libre-delai-groupe"
+              libelle="Délai avant un départ en groupe (minutes)"
+              valeur={valeurs.delaiAvantGroupeMinutes}
+              onChange={(v) => changer("delaiAvantGroupeMinutes", v)}
+              erreur={erreurs.delaiAvantGroupeMinutes}
+              inputMode="numeric"
+              aide={insecables(
+                `Le temps de préparer un vélo rendu avant qu'il reparte avec un groupe, en ligne comme au comptoir. De 0 à ${DELAI_AVANT_GROUPE_MAX_MINUTES} : 0, pas de délai.`,
+              )}
+            />
           </div>
 
           {/* La grille des prix en ligne : une carte par gamme, quatre cases
@@ -508,6 +523,16 @@ function CarteLocationLibre({
                 {lu.cautionXof > 0
                   ? `Caution de ${formatXof(lu.cautionXof)} par vélo.`
                   : "Aucune caution à laisser au départ."}
+                {Number.isInteger(lu.delaiAvantGroupeMinutes) &&
+                  lu.delaiAvantGroupeMinutes >= 0 &&
+                  lu.delaiAvantGroupeMinutes <= DELAI_AVANT_GROUPE_MAX_MINUTES && (
+                    <>
+                      {" "}
+                      {lu.delaiAvantGroupeMinutes > 0
+                        ? `Un vélo loué rentre au moins ${lu.delaiAvantGroupeMinutes} minutes avant le départ d'un groupe qui le prend.`
+                        : "Un vélo rendu peut repartir aussitôt avec un groupe."}
+                    </>
+                  )}
               </>
             ) : (
               "complétez les heures, des heures pleines dans l'ordre de la journée, pour voir ce que le site affichera."

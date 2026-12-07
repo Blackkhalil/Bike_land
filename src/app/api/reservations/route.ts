@@ -342,7 +342,7 @@ async function preparerReservation(corps: unknown): Promise<Preparation> {
   // ici, le compteur du site pouvant être contourné ; l'écriture revérifie,
   // en transaction, au moment d'attribuer les vélos.
   if (!velo || donnees.nombrePersonnes > 1) {
-    const libresGamme = (await depot.velosLibres(donnees.dateDebut, donnees.heureDebut, heureFin)).filter(
+    const libresGamme = (await depot.velosLibres(donnees.dateDebut, donnees.heureDebut, heureFin, donnees.offre)).filter(
       (autre) => autre.gamme === gamme,
     ).length;
     if (donnees.nombrePersonnes > libresGamme) {
@@ -379,6 +379,7 @@ async function preparerReservation(corps: unknown): Promise<Preparation> {
       donnees.dateFin,
       donnees.heureDebut,
       heureFin,
+      donnees.offre,
     );
     if (!libre) {
       await journaliserRefus({
@@ -602,7 +603,7 @@ async function preparerOctobreRose(corps: unknown, requete: Request): Promise<Pr
   // Contrôle en amont, comme pour un vélo choisi : la transaction qui écrit
   // attribue les vélos et refait le compte. Les places sont celles de ce
   // jour-là : chaque sortie a ses vélos.
-  const libres = await depot.velosLibres(creneau.date, creneau.heureDebut, creneau.heureFin);
+  const libres = await depot.velosLibres(creneau.date, creneau.heureDebut, creneau.heureFin, "octobre-rose");
   if (libres.length < donnees.nombrePersonnes) {
     await journaliserRefus({
       code: libres.length === 0 ? "COMPLET" : "PLACES",
@@ -810,7 +811,7 @@ async function preparerPadelBike(corps: unknown, requete: Request): Promise<Prep
   // Contrôle en amont : un vélo libre par personne sur les heures de la
   // sortie, toutes gammes. La transaction qui écrit attribue les vélos et
   // refait le compte.
-  const libres = await depot.velosLibres(donnees.date, bloc.heureDebut, bloc.heureFin);
+  const libres = await depot.velosLibres(donnees.date, bloc.heureDebut, bloc.heureFin, "padel-bike");
   if (libres.length < donnees.nombrePersonnes) {
     await journaliserRefus({
       code: libres.length === 0 ? "COMPLET" : "PLACES",
@@ -969,11 +970,13 @@ async function creerEtEncaisser(demande: DemandeReservation) {
               ? demande.heureDebut + SORTIES_SUR_COMMANDE[demande.offre].dureeHeures
               : demande.heureDebut + (demande.dureeHeures ?? 1);
       const places = creneau
-        ? (await depot.velosLibres(creneau.date, creneau.heureDebut, creneau.heureFin).catch(() => null))?.length
+        ? (await depot.velosLibres(creneau.date, creneau.heureDebut, creneau.heureFin, demande.offre).catch(() => null))
+            ?.length
         : demande.offre === "padel-bike"
-          ? (await depot.velosLibres(demande.dateDebut, demande.heureDebut, heureFin).catch(() => null))?.length
+          ? (await depot.velosLibres(demande.dateDebut, demande.heureDebut, heureFin, demande.offre).catch(() => null))
+              ?.length
           : demande.gamme
-          ? (await depot.velosLibres(demande.dateDebut, demande.heureDebut, heureFin).catch(() => null))?.filter(
+          ? (await depot.velosLibres(demande.dateDebut, demande.heureDebut, heureFin, demande.offre).catch(() => null))?.filter(
               (velo) => velo.gamme === demande.gamme,
             ).length
           : undefined;

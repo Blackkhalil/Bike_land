@@ -55,6 +55,7 @@ import {
 import type {
   AvisClient,
   Client,
+  CodeOffre,
   EvenementJournal,
   IndisponibiliteVelo,
   MessageContact,
@@ -76,7 +77,10 @@ import {
   contactDeCaptureAEffacer,
   controlerDemandeGroupe,
   creneauOctobreRoseDemande,
+  creneauxDuVeloSeGenent,
   creneauxSeChevauchent,
+  delaiAvantGroupeManque,
+  departDuGroupe,
   detailsReservationGroupe,
   detailsReservationGroupePayee,
   estDateISO,
@@ -108,6 +112,7 @@ import {
   velosDeLaGamme,
   velosLibresDeLaGamme,
   TransactionDejaUtiliseeError,
+  type CreneauDuVelo,
   type CreneauOccupe,
   type Depot,
   type DemandeReservation,
@@ -329,19 +334,35 @@ function bloque(reservation: Reservation, limite = Date.now() - EXPIRATION_PANIE
   );
 }
 
+/**
+ * Une réservation telle que la disponibilité la compare (`creneauxDuVeloSeGenent`) :
+ * ses jours, ses heures, ses minutes exactes, et la minute du départ d'un groupe.
+ */
+function creneauDuVeloDe(reservation: Reservation): CreneauDuVelo {
+  return {
+    debut: reservation.dateDebut,
+    fin: reservation.dateFin,
+    heureDebut: reservation.heureDebut,
+    heureFin: reservation.heureFin,
+    minuteDebut: reservation.minuteDebut,
+    minuteFin: reservation.minuteFin,
+    departGroupe: departDuGroupe({
+      offre: reservation.offre,
+      heureDebut: reservation.heureDebut,
+      minuteDebut: reservation.minuteDebut,
+      depart: reservation.horaire?.depart,
+    }),
+  };
+}
+
 /** Les créneaux des réservations qui bloquent ce vélo. */
-function reservationsBloquantes(veloId: string): CreneauOccupe[] {
+function reservationsBloquantes(veloId: string): CreneauDuVelo[] {
   const limite = Date.now() - EXPIRATION_PANIER_MINUTES * 60_000;
   return etat()
     .reservations.filter(
       (reservation) => bloque(reservation, limite) && reservation.lignes.some((ligne) => ligne.veloId === veloId),
     )
-    .map((reservation) => ({
-      debut: reservation.dateDebut,
-      fin: reservation.dateFin,
-      heureDebut: reservation.heureDebut,
-      heureFin: reservation.heureFin,
-    }));
+    .map(creneauDuVeloDe);
 }
 
 /** Le vélo est-il déclaré indisponible un jour de cette période (bornes comprises) ? */
@@ -352,11 +373,18 @@ function indisponibleSurPeriode(veloId: string, debut: DateISO, fin: DateISO): b
 /**
  * Les créneaux qui bloquent ce vélo : ses réservations, sauf l'annulé et le
  * panier abandonné, et les jours où il est déclaré indisponible, pris en
- * entier pour toutes les offres (comme en base).
+ * entier pour toutes les offres (comme en base). Le créneau d'une sortie en
+ * groupe porte la minute de son départ, comme en base.
  */
 function creneauxBloquants(veloId: string): CreneauOccupe[] {
   return [
-    ...reservationsBloquantes(veloId),
+    ...reservationsBloquantes(veloId).map(({ debut, fin, heureDebut, heureFin, departGroupe }) => ({
+      debut,
+      fin,
+      heureDebut,
+      heureFin,
+      ...(departGroupe === null ? {} : { departGroupe }),
+    })),
     ...etat()
       .indisponibilites.filter((i) => i.veloId === veloId)
       .map((i) => journeeIndisponible(i.date)),
@@ -367,9 +395,11 @@ function creneauxBloquants(veloId: string): CreneauOccupe[] {
  * Le parc d'un jour (src/lib/disponibilite), comme en base : les vélos en
  * état moins ceux déclarés indisponibles ce jour-là, et les créneaux que les
  * réservations qui bloquent prennent ce jour-là, toutes offres confondues, à
- * la minute près quand elles en portent.
+ * la minute près quand elles en portent. Une location libre garde son vélo
+ * `delaiApresLocation` minutes après son retour : le parc sert aux sorties
+ * en groupe.
  */
-function parcDemo(date: DateISO) {
+function parcDemo(date: DateISO, delaiApresLocation: number) {
   const limite = Date.now() - EXPIRATION_PANIER_MINUTES * 60_000;
   const donnees = etat();
   const lignes = donnees.reservations
@@ -381,24 +411,48 @@ function parcDemo(date: DateISO) {
         heureFin: reservation.heureFin,
         minuteDebut: reservation.minuteDebut,
         minuteFin: reservation.minuteFin,
+        location: reservation.offre === "location-libre",
       })),
     );
   const indisponibles = new Set(donnees.indisponibilites.filter((i) => i.date === date).map((i) => i.veloId));
-  return construireParcDuJour(date, velos, indisponibles, lignes);
+  return construireParcDuJour(date, velos, indisponibles, lignes, delaiApresLocation);
 }
 
+/**
+ * Le vélo est-il libre sur ce créneau, comme en base (`velosPrisSur`) ? Ni
+ * retiré, ni à l'atelier, ni déclaré indisponible un jour de la période, et
+ * aucune réservation qui le gêne : heures qui se recouvrent, ou délai entre
+ * le retour d'une location libre et le départ d'un groupe qui manque.
+ * `departGroupe` : la minute où part la réservation demandée, `null` pour
+ * une location libre.
+ */
 function veloLibre(
   veloId: string,
   debut: DateISO,
   fin: DateISO,
   heureDebut: number,
   heureFin: number,
+  departGroupe: number | null = null,
+  delai = 0,
 ): boolean {
   const velo = velos.find((v) => v.id === veloId);
   if (!velo || velo.statut === "RETIRE" || velo.statut === "MAINTENANCE") return false;
-  return !creneauxBloquants(veloId).some((periode) =>
-    creneauxSeChevauchent({ debut, fin, heureDebut, heureFin }, periode),
-  );
+  if (indisponibleSurPeriode(veloId, debut, fin)) return false;
+  const demande: CreneauDuVelo = { debut, fin, heureDebut, heureFin, departGroupe };
+  return !reservationsBloquantes(veloId).some((reservation) => creneauxDuVeloSeGenent(demande, reservation, delai));
+}
+
+/** Les réglages des produits en démonstration, lus comme en base. */
+function lireReglagesDemo() {
+  return lireReglagesAvec(async (cleReglage) => etat().parametresAdmin.get(cleReglage) ?? null);
+}
+
+/**
+ * La minute où part la réservation demandée, comme en base : `null` pour une
+ * location libre, l'heure réglée pour Padel bike, sinon son heure pleine.
+ */
+function departDeLaDemande(offre: CodeOffre, heureDebut: number, reglages: { padel: { depart: string } }): number | null {
+  return departDuGroupe({ offre, heureDebut, depart: offre === "padel-bike" ? reglages.padel.depart : null });
 }
 
 function controleCode(code: string, montantXof: number) {
@@ -466,12 +520,28 @@ export const depotDemo: Depot = {
     fin: DateISO,
     heureDebut: number,
     heureFin: number,
+    pour?: CodeOffre,
   ) {
-    return veloLibre(veloId, debut, fin, heureDebut, heureFin);
+    // La formule donnée, le délai entre une location libre et un groupe compte aussi, comme en base.
+    const reglages = pour ? await lireReglagesDemo() : null;
+    return veloLibre(
+      veloId,
+      debut,
+      fin,
+      heureDebut,
+      heureFin,
+      pour && reglages ? departDeLaDemande(pour, heureDebut, reglages) : null,
+      reglages?.locationLibre.delaiAvantGroupeMinutes ?? 0,
+    );
   },
 
-  async velosLibres(date: DateISO, heureDebut: number, heureFin: number) {
-    return copie(ordreAttribution(velos.filter((velo) => veloLibre(velo.id, date, date, heureDebut, heureFin))));
+  async velosLibres(date: DateISO, heureDebut: number, heureFin: number, pour?: CodeOffre) {
+    const reglages = pour ? await lireReglagesDemo() : null;
+    const departGroupe = pour && reglages ? departDeLaDemande(pour, heureDebut, reglages) : null;
+    const delai = reglages?.locationLibre.delaiAvantGroupeMinutes ?? 0;
+    return copie(
+      ordreAttribution(velos.filter((velo) => veloLibre(velo.id, date, date, heureDebut, heureFin, departGroupe, delai))),
+    );
   },
 
   async creerReservation(demande: DemandeReservation): Promise<ResultatReservation> {
@@ -528,6 +598,13 @@ export const depotDemo: Depot = {
           ? demande.heureDebut + DUREE_ROAD_TRIP_HEURES
           : demande.heureDebut + (devisBrut.dureeHeures ?? 1);
 
+    // Le délai réglé entre le retour d'une location libre et le départ d'un
+    // groupe, sur un même vélo, dans un sens comme dans l'autre, comme en base.
+    const departGroupe = departDeLaDemande(demande.offre, heureDebut, reglages);
+    const delai = reglages.locationLibre.delaiAvantGroupeMinutes;
+    const libreIci = (veloId: string) =>
+      veloLibre(veloId, demande.dateDebut, demande.dateFin, heureDebut, heureFin, departGroupe, delai);
+
     // Dernières vérifications, puis l'écriture, sans aucune attente d'ici à
     // l'enregistrement (voir `creneauxBloquants`) : c'est ici que se joue
     // l'absence de double réservation, et de double vente au comptoir.
@@ -552,9 +629,7 @@ export const depotDemo: Depot = {
     }
     let velosAttribues: Velo[];
     if (attribueDOffice) {
-      const libres = ordreAttribution(
-        velos.filter((v) => veloLibre(v.id, demande.dateDebut, demande.dateFin, heureDebut, heureFin)),
-      );
+      const libres = ordreAttribution(velos.filter((v) => libreIci(v.id)));
       if (libres.length < devisBrut.nombrePersonnes) {
         throw new ConflitDisponibiliteError(
           messagePlacesManquantes(libres.length, Boolean(encaissement)),
@@ -568,7 +643,7 @@ export const depotDemo: Depot = {
         (v) =>
           v.statut !== "MAINTENANCE" &&
           v.statut !== "RETIRE" &&
-          veloLibre(v.id, demande.dateDebut, demande.dateFin, heureDebut, heureFin),
+          libreIci(v.id),
       );
       const choisis = velosLibresDeLaGamme(gamme!, libres, devisBrut.nombrePersonnes);
       if (!choisis) {
@@ -583,12 +658,12 @@ export const depotDemo: Depot = {
       if (indisponibleSurPeriode(velo!.id, demande.dateDebut, demande.dateFin)) {
         throw new ConflitDisponibiliteError(MESSAGE_VELO_INDISPONIBLE);
       }
-      if (!veloLibre(velo!.id, demande.dateDebut, demande.dateFin, heureDebut, heureFin)) {
+      if (!libreIci(velo!.id)) {
         throw new ConflitDisponibiliteError();
       }
       // Un vélo par personne, comme en base : le vélo choisi, puis d'autres
       // de sa gamme, libres sur le créneau.
-      const libres = velos.filter((v) => veloLibre(v.id, demande.dateDebut, demande.dateFin, heureDebut, heureFin));
+      const libres = velos.filter((v) => libreIci(v.id));
       const choisis = velosDeLaGamme(velo!, libres, devisBrut.nombrePersonnes);
       if (!choisis) {
         throw new ConflitDisponibiliteError(
@@ -907,7 +982,20 @@ export const depotDemo: Depot = {
     };
     if (revoir) {
       const limite = Date.now() - EXPIRATION_PANIER_MINUTES * 60_000;
-      const creneau = { debut: calcul.date, fin: calcul.date, heureDebut: calcul.heureDebut, heureFin: calcul.heureFin };
+      // Le délai réglé entre le retour d'une location libre et le départ d'un
+      // groupe compte, comme à la vente et comme en base.
+      const creneau: CreneauDuVelo = {
+        debut: calcul.date,
+        fin: calcul.date,
+        heureDebut: calcul.heureDebut,
+        heureFin: calcul.heureFin,
+        departGroupe: departDuGroupe({
+          offre: reservation.offre,
+          heureDebut: calcul.heureDebut,
+          depart: calcul.horaire?.depart,
+        }),
+      };
+      const delai = reglages.locationLibre.delaiAvantGroupeMinutes;
       const enEtat = velos.filter((v) => v.statut !== "MAINTENANCE" && v.statut !== "RETIRE");
       const libres = enEtat
         .filter(
@@ -918,12 +1006,7 @@ export const depotDemo: Depot = {
                 autre.id !== reservation.id &&
                 bloque(autre, limite) &&
                 autre.lignes.some((ligne) => ligne.veloId === v.id) &&
-                creneauxSeChevauchent(creneau, {
-                  debut: autre.dateDebut,
-                  fin: autre.dateFin,
-                  heureDebut: autre.heureDebut,
-                  heureFin: autre.heureFin,
-                }),
+                creneauxDuVeloSeGenent(creneau, creneauDuVeloDe(autre), delai),
             ),
         )
         .map((v) => ({ id: v.id, nom: v.nom, gamme: v.gamme }));
@@ -1054,6 +1137,10 @@ export const depotDemo: Depot = {
   },
 
   async confirmerPaiement(reference: string, referenceTransaction?: string) {
+    // Le délai réglé entre le retour d'une location libre et le départ d'un
+    // groupe, lu d'abord : les contrôles et l'écriture se suivent ensuite
+    // sans attente (voir `creneauxBloquants`).
+    const delai = (await lireReglagesDemo()).locationLibre.delaiAvantGroupeMinutes;
     const reservation = trouver(reference);
     if (!reservation) return null;
 
@@ -1104,7 +1191,7 @@ export const depotDemo: Depot = {
       const aLaMinute = reservation.minuteDebut !== undefined && reservation.minuteFin !== undefined;
       if (aLaMinute) {
         const remplacants = remplacantsDesVelosRepris(
-          parcDemo(reservation.dateDebut),
+          parcDemo(reservation.dateDebut, delai),
           { debutMinute: reservation.minuteDebut!, finMinute: reservation.minuteFin! },
           reservation.lignes.map((l) => ({ veloId: l.veloId, gamme: velos.find((v) => v.id === l.veloId)?.gamme ?? "CLASSIQUE" })),
           reservation.offre === "gbashi-groupe",
@@ -1132,13 +1219,15 @@ export const depotDemo: Depot = {
             autre.id !== reservation.id &&
             bloque(autre, limite) &&
             autre.lignes.some((l) => l.veloId === ligne.veloId) &&
-            creneauxSeChevauchent(creneau, {
+            ((creneauxSeChevauchent(creneau, {
               debut: autre.dateDebut,
               fin: autre.dateFin,
               heureDebut: autre.heureDebut,
               heureFin: autre.heureFin,
             }) &&
-            seChevauchent(minutes, minutesDeLigne(autre)),
+              seChevauchent(minutes, minutesDeLigne(autre))) ||
+              // Le délai entre le retour d'une location libre et le départ d'un groupe, comme en base.
+              delaiAvantGroupeManque(creneauDuVeloDe(reservation), creneauDuVeloDe(autre), delai)),
         );
         if (repris) throw new ConflitDisponibiliteError();
         if (indisponibleSurPeriode(ligne.veloId, reservation.dateDebut, reservation.dateFin)) {
@@ -1841,7 +1930,7 @@ export const depotDemo: Depot = {
 
   async parcDuJour(date): Promise<ParcDuJour> {
     if (!estDateISO(date)) throw new Error("Date attendue au format AAAA-MM-JJ.");
-    const parc = parcDemo(date);
+    const parc = parcDemo(date, (await lireReglagesDemo()).locationLibre.delaiAvantGroupeMinutes);
     return copie({
       date: parc.date,
       velos: parc.velos.map(({ id, nom, gamme }) => ({ id, nom, gamme })),
@@ -1862,8 +1951,10 @@ export const depotDemo: Depot = {
   async creerReservationGroupe(demande) {
     // Les mêmes refus qu'en base, puis les mêmes règles : le parc relu, les
     // vélos attribués, la preuve consommée et l'écriture, sans aucune
-    // attente entre eux (voir `creneauxBloquants`).
+    // attente entre eux (voir `creneauxBloquants`). Le délai réglé après le
+    // retour d'une location libre est lu d'abord, la seule attente.
     controlerDemandeGroupe(demande);
+    const delai = (await lireReglagesDemo()).locationLibre.delaiAvantGroupeMinutes;
     const encaissement = demande.encaissement;
     const creneau = { debutMinute: demande.debutMinute, finMinute: demande.finMinute };
     const { heureDebut, heureFin } = heuresCouvrantes(creneau);
@@ -1878,7 +1969,7 @@ export const depotDemo: Depot = {
     ) {
       throw new TransactionDejaUtiliseeError("Cette vente est déjà enregistrée.");
     }
-    const { velos: attribues, libres } = attribuerVelos(parcDemo(demande.date), creneau, demande.velos);
+    const { velos: attribues, libres } = attribuerVelos(parcDemo(demande.date, delai), creneau, demande.velos);
     if (!attribues) throw new CapaciteInsuffisanteError(libres.total, libres.parGamme);
 
     const preuve = demande.preuveId ? (donnees.preuves.find((p) => p.id === demande.preuveId) ?? null) : null;

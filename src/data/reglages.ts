@@ -260,13 +260,26 @@ export interface ReglagesLocationLibre extends HorairesLocationLibre {
    * celle d'une heure est obligatoire (`MESSAGE_PRIX_UNE_HEURE`).
    */
   grille: Record<GammeVelo, PalierLocation[]>;
+  /**
+   * Le délai, en minutes, entre le retour d'une location libre et le départ
+   * d'une sortie en groupe sur le même vélo (demande de l'exploitant,
+   * 7 décembre 2026) : le temps de vérifier et de préparer le vélo rendu.
+   * Une location ne peut pas rentrer moins de ce délai avant le départ d'un
+   * groupe qui prend son vélo, en ligne comme au comptoir. Zéro : le vélo
+   * rendu à 8 h repart à 8 h, comme avant.
+   */
+  delaiAvantGroupeMinutes: number;
 }
 
-/** Avant tout réglage : les heures, la caution et la grille d'avant le 29 novembre, 7 h le week-end. */
+/** Le délai le plus long qu'on peut régler, en minutes : une heure. */
+export const DELAI_AVANT_GROUPE_MAX_MINUTES = 60;
+
+/** Avant tout réglage : les heures, la caution et la grille d'avant le 29 novembre, 7 h le week-end, 15 minutes de délai avant un groupe. */
 export const REGLAGES_LOCATION_LIBRE_PAR_DEFAUT: ReglagesLocationLibre = {
   ...HORAIRES_LOCATION_LIBRE_PAR_DEFAUT,
   cautionXof: CAUTION_LOCATION_LIBRE_XOF,
   grille: GRILLE_HORAIRE,
+  delaiAvantGroupeMinutes: 15,
 };
 
 const heurePleine = z
@@ -311,6 +324,13 @@ export const schemaReglagesLocationLibre = z
       .min(0, "Zéro au moins.")
       .max(1_000_000, "1 000 000 F au plus."),
     grille: z.object({ CLASSIQUE: paliers, PREMIUM: paliers, PRESTIGE: paliers }),
+    // Absent d'une page d'administration ouverte avant ce réglage : sa valeur par défaut.
+    delaiAvantGroupeMinutes: z
+      .number({ invalid_type_error: `Délai attendu en minutes, de 0 à ${DELAI_AVANT_GROUPE_MAX_MINUTES}.` })
+      .int("Délai en minutes entières.")
+      .min(0, `De 0 à ${DELAI_AVANT_GROUPE_MAX_MINUTES} minutes.`)
+      .max(DELAI_AVANT_GROUPE_MAX_MINUTES, `De 0 à ${DELAI_AVANT_GROUPE_MAX_MINUTES} minutes.`)
+      .default(REGLAGES_LOCATION_LIBRE_PAR_DEFAUT.delaiAvantGroupeMinutes),
   })
   .refine((r) => r.premierDepartSemaine < r.dernierDepart, {
     message: "Le premier départ doit précéder le dernier.",

@@ -16,6 +16,9 @@ import { schemaDisponibilite } from "@/lib/validation";
  *
  * La page Padel bike demande, elle, tous les vélos libres, toutes gammes
  * confondues (`toutes`) : un vélo est attribué à chaque personne.
+ *
+ * `offre` : la formule demandée. Le délai réglé entre le retour d'une
+ * location libre et le départ d'un groupe compte alors, comme à l'écriture.
  */
 export async function POST(requete: Request) {
   const corps = await requete.json().catch(() => null);
@@ -25,7 +28,7 @@ export async function POST(requete: Request) {
     return NextResponse.json({ erreur: "Requête invalide." }, { status: 400 });
   }
 
-  const { veloId, dateDebut, dateFin, heureDebut, heureFin } = analyse.data;
+  const { veloId, dateDebut, dateFin, heureDebut, heureFin, offre } = analyse.data;
   if (dateDebut > dateFin) {
     return NextResponse.json({ erreur: "Période invalide." }, { status: 400 });
   }
@@ -34,8 +37,8 @@ export async function POST(requete: Request) {
     const velo = veloId ? await depot.trouverVeloParId(veloId) : null;
     const gamme = velo ? velo.gamme : analyse.data.gamme;
     const [veloLibre, libres] = await Promise.all([
-      velo ? depot.estDisponible(velo.id, dateDebut, dateFin, heureDebut, heureFin) : Promise.resolve(true),
-      depot.velosLibres(dateDebut, heureDebut, heureFin),
+      velo ? depot.estDisponible(velo.id, dateDebut, dateFin, heureDebut, heureFin, offre) : Promise.resolve(true),
+      depot.velosLibres(dateDebut, heureDebut, heureFin, offre),
     ]);
     if (analyse.data.toutes && !veloId && !analyse.data.gamme) {
       return NextResponse.json({ disponible: libres.length > 0, libres: libres.length });

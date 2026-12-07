@@ -144,12 +144,27 @@ export interface ParcDuJourDe<T extends VeloDuParc> extends ParcDuJour {
  * prennent sur ces vélos, toutes offres confondues. Les lignes passées ici
  * sont déjà celles qui bloquent (payées, ou en attente de paiement depuis
  * moins de 30 minutes) et qui couvrent ce jour.
+ *
+ * Le parc sert aux sorties en groupe : une location libre (`location`) y
+ * garde son vélo `delaiApresLocation` minutes de plus, le délai réglé entre
+ * son retour et le départ d'un groupe (`delaiAvantGroupeMinutes`). Rendu à
+ * 10 h avec 15 minutes de délai, le vélo ne repart pas avec un groupe avant
+ * 10 h 15.
  */
 export function construireParcDuJour<T extends VeloDuParc & { statut: string }>(
   date: DateISO,
   velos: T[],
   indisponibles: ReadonlySet<string>,
-  lignes: { veloId: string; heureDebut: number; heureFin: number; minuteDebut?: number | null; minuteFin?: number | null }[],
+  lignes: {
+    veloId: string;
+    heureDebut: number;
+    heureFin: number;
+    minuteDebut?: number | null;
+    minuteFin?: number | null;
+    /** Une location libre : son vélo garde le délai après son retour. */
+    location?: boolean;
+  }[],
+  delaiApresLocation = 0,
 ): ParcDuJourDe<T> {
   const enEtat = ordreAttribution(
     velos.filter(
@@ -159,7 +174,14 @@ export function construireParcDuJour<T extends VeloDuParc & { statut: string }>(
   const duParc = new Set(enEtat.map((velo) => velo.id));
   const occupations = lignes
     .filter((ligne) => duParc.has(ligne.veloId))
-    .map((ligne) => ({ veloId: ligne.veloId, ...minutesDeLigne(ligne) }))
+    .map((ligne) => {
+      const { debutMinute, finMinute } = minutesDeLigne(ligne);
+      return {
+        veloId: ligne.veloId,
+        debutMinute,
+        finMinute: finMinute + (ligne.location && delaiApresLocation > 0 ? delaiApresLocation : 0),
+      };
+    })
     .sort((a, b) => a.debutMinute - b.debutMinute || a.finMinute - b.finMinute || a.veloId.localeCompare(b.veloId));
   return { date, velos: enEtat, occupations };
 }

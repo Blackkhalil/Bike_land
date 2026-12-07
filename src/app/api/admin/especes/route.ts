@@ -134,6 +134,12 @@ type Preparation =
       places?: number;
       /** Le vélo choisi est libre ; `libre` dit en plus s'il en reste assez de sa gamme. */
       libreChoisi?: boolean;
+      /**
+       * Le vélo choisi est libre sur ses heures, mais le délai réglé entre le
+       * retour d'une location libre et le départ d'un groupe l'empêche : ce
+       * délai, en minutes, pour le dire au commercial.
+       */
+      delaiAvantGroupe?: number;
       /** Road trip à plusieurs : les vélos de la gamme libres à cette heure. */
       libresGamme?: number;
     };
@@ -278,17 +284,41 @@ async function preparer(donnees: EntreeDevisComptoir): Promise<Preparation> {
     : roadTrip
       ? donnees.heureDebut + DUREE_ROAD_TRIP_HEURES
       : donnees.heureDebut + (donnees.dureeHeures ?? 1);
-  const libreChoisi = await depot.estDisponible(velo.id, donnees.date, donnees.date, donnees.heureDebut, heureFin);
+  // La formule compte : le délai réglé sépare le retour d'une location libre
+  // et le départ d'un groupe sur un même vélo, au comptoir comme en ligne.
+  const libreChoisi = await depot.estDisponible(
+    velo.id,
+    donnees.date,
+    donnees.date,
+    donnees.heureDebut,
+    heureFin,
+    donnees.offre,
+  );
   // Un vélo par personne : à plusieurs, road trip ou location libre, il faut
   // d'autres vélos de la gamme, libres eux aussi à cette heure.
   const libresGamme =
     donnees.nombrePersonnes > 1
-      ? (await depot.velosLibres(donnees.date, donnees.heureDebut, heureFin)).filter((autre) => autre.gamme === velo.gamme)
-          .length
+      ? (await depot.velosLibres(donnees.date, donnees.heureDebut, heureFin, donnees.offre)).filter(
+          (autre) => autre.gamme === velo.gamme,
+        ).length
       : undefined;
   const libre = libreChoisi && (libresGamme === undefined || donnees.nombrePersonnes <= libresGamme);
+  // Pris à cause du seul délai avant un groupe : sans la formule, pas de délai.
+  const delaiSeul =
+    !libreChoisi &&
+    reglages.locationLibre.delaiAvantGroupeMinutes > 0 &&
+    (await depot.estDisponible(velo.id, donnees.date, donnees.date, donnees.heureDebut, heureFin));
 
-  return { velo, devis: devisFinal, heureFin, libre, libreChoisi, libresGamme, refusCode };
+  return {
+    velo,
+    devis: devisFinal,
+    heureFin,
+    libre,
+    libreChoisi,
+    libresGamme,
+    refusCode,
+    ...(delaiSeul ? { delaiAvantGroupe: reglages.locationLibre.delaiAvantGroupeMinutes } : {}),
+  };
 }
 
 /**
@@ -332,7 +362,7 @@ async function preparerOctobreRose(donnees: EntreeDevisComptoir): Promise<Prepar
     nombrePersonnes: donnees.nombrePersonnes,
     especes: true,
   });
-  const places = (await depot.velosLibres(creneau.date, creneau.heureDebut, creneau.heureFin)).length;
+  const places = (await depot.velosLibres(creneau.date, creneau.heureDebut, creneau.heureFin, "octobre-rose")).length;
   return {
     velo: null,
     devis: devisFinal,
@@ -354,7 +384,7 @@ async function preparerPadel(donnees: EntreeDevisComptoir): Promise<Preparation>
   const reglages = await lireReglages();
   const { heureDebut, heureFin } = blocPadel(reglages.padel);
   const devisFinal = calculerDevis({ offre: "padel-bike", nombrePersonnes: donnees.nombrePersonnes, especes: true }, reglages);
-  const places = (await depot.velosLibres(donnees.date, heureDebut, heureFin)).length;
+  const places = (await depot.velosLibres(donnees.date, heureDebut, heureFin, "padel-bike")).length;
   return {
     velo: null,
     devis: devisFinal,
@@ -443,7 +473,11 @@ async function enregistrer(corps: Record<string, unknown>) {
         erreur: preparation.velo
           ? preparation.libreChoisi
             ? messageVelosManquants(preparation.velo.gamme, preparation.libresGamme ?? 0)
-            : `Le ${preparation.velo.nom} est déjà pris sur ce créneau. Choisissez un autre vélo ou une autre heure.`
+            : preparation.delaiAvantGroupe !== undefined
+              ? donnees.offre === "location-libre"
+                ? `Le ${preparation.velo.nom} part avec un groupe moins de ${preparation.delaiAvantGroupe} minutes après le retour de cette location. Choisissez un autre vélo ou une heure plus tôt.`
+                : `Le ${preparation.velo.nom} rentre d'une location moins de ${preparation.delaiAvantGroupe} minutes avant ce départ en groupe. Choisissez un autre vélo.`
+              : `Le ${preparation.velo.nom} est déjà pris sur ce créneau. Choisissez un autre vélo ou une autre heure.`
           : messagePlacesManquantes(preparation.places ?? 0, true),
         code: preparation.velo && !preparation.libreChoisi ? "INDISPONIBLE" : "PLACES",
         places: preparation.libresGamme ?? preparation.places,

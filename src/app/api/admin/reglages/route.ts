@@ -147,6 +147,11 @@ function changementsLocationLibre(avant: ReglagesLocationLibre, apres: ReglagesL
   if (avant.cautionXof !== apres.cautionXof) {
     lignes.push(`Caution par vélo : ${formatXof(avant.cautionXof)} → ${formatXof(apres.cautionXof)}`);
   }
+  if (avant.delaiAvantGroupeMinutes !== apres.delaiAvantGroupeMinutes) {
+    lignes.push(
+      `Délai avant un départ en groupe : ${avant.delaiAvantGroupeMinutes} min → ${apres.delaiAvantGroupeMinutes} min`,
+    );
+  }
   for (const gamme of GAMMES) {
     for (const heures of DUREES_LOCATION_LIBRE) {
       const prixAvant = avant.grille[gamme.code].find((palier) => palier.heures === heures)?.prixXof;

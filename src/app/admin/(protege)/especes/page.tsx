@@ -14,6 +14,7 @@ import { heureAuBenin } from "@/data/offres";
 import { exigerSessionAdmin } from "@/lib/admin";
 import { ajouterJours, aujourdhui, dateAuBenin, DECALAGE_BENIN_MS, estDateISOValide, type DateISO } from "@/lib/dates";
 import { depot, LIMITE_JOURNAL_MAX } from "@/lib/db";
+import { departDuGroupe } from "@/lib/db/contrat";
 import {
   formatDate,
   formatDateAvecJour,
@@ -124,12 +125,21 @@ export default async function PageEspeces({ searchParams }: { searchParams: Rech
   for (const reservation of [...reservations, ...retenues]) {
     if (reservation.dateFin < ajd) continue;
     if (!estPayee(reservation) && !estEnAttente(reservation)) continue;
+    // Une sortie en groupe porte la minute de son départ : l'écran tient le
+    // délai réglé entre le retour d'une location libre et ce départ.
+    const departGroupe = departDuGroupe({
+      offre: reservation.offre,
+      heureDebut: reservation.heureDebut,
+      minuteDebut: reservation.minuteDebut,
+      depart: reservation.horaire?.depart,
+    });
     for (const ligne of reservation.lignes) {
       (occupes[ligne.veloId] ??= []).push({
         debut: reservation.dateDebut,
         fin: reservation.dateFin,
         heureDebut: reservation.heureDebut,
         heureFin: reservation.heureFin,
+        ...(departGroupe === null ? {} : { departGroupe }),
         reference: reservation.reference,
       });
     }

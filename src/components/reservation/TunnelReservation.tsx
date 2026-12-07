@@ -469,7 +469,7 @@ export function TunnelReservation({
     fetch("/api/disponibilite", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ gamme, dateDebut, dateFin, heureDebut: heureAffichee, heureFin: heureFinCreneau }),
+      body: JSON.stringify({ gamme, offre, dateDebut, dateFin, heureDebut: heureAffichee, heureFin: heureFinCreneau }),
       signal: controleur.signal,
     })
       .then((reponse) => (reponse.ok ? reponse.json() : null))
@@ -480,7 +480,7 @@ export function TunnelReservation({
       })
       .catch(() => undefined);
     return () => controleur.abort();
-  }, [aucunDepart, cleCreneau, gamme, dateDebut, dateFin, heureAffichee, heureFinCreneau]);
+  }, [aucunDepart, cleCreneau, gamme, offre, dateDebut, dateFin, heureAffichee, heureFinCreneau]);
   const velosMax =
     libresGamme?.cle === cleCreneau ? Math.max(1, Math.min(personnesMax, libresGamme.nombre)) : personnesMax;
   const gammeComplete = libresGamme?.cle === cleCreneau && libresGamme.nombre === 0;
