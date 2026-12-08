@@ -280,10 +280,14 @@ verifier(
 console.log("\n— Le délai à zéro : comme avant");
 const locationAvant = (await lireReglages()).locationLibre;
 await enregistrerReglages("locationLibre", { ...locationAvant, delaiAvantGroupeMinutes: 0 });
-await locationSur(W, 8, 2);
+// Un vélo encore libre toute la journée : selon le jour où le test tourne,
+// la vente modifiée plus haut a pu partir sur W (constaté le 8 décembre 2026).
+const libresMaintenant = (await depot.velosLibres(jour, 0, 24)) as { id: string; gamme: string }[];
+const aZero = libresMaintenant.find((v) => v.id === W.id) ?? libresMaintenant.find((v) => v.gamme === W.gamme) ?? libresMaintenant[0];
+await locationSur(aZero, 8, 2);
 verifier(
   "rendu à 10 h, le vélo repart à 10 h avec Gbashi bike",
-  ((await gbashiSur(W, 10)) as { reservation: { statut: string } }).reservation.statut,
+  ((await gbashiSur(aZero, 10)) as { reservation: { statut: string } }).reservation.statut,
   "CONFIRMEE",
 );
 await enregistrerReglages("locationLibre", locationAvant);

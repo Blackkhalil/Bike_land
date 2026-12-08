@@ -432,6 +432,14 @@ Le webhook vérifie une signature HMAC-SHA256 calculée sur `horodatage.corps`,
 avec une tolérance de cinq minutes. Signature absente, falsifiée, horodatage
 périmé ou corps modifié après signature : tout est rejeté en `401`.
 
+Ce contrôle porte sur les paiements (`transaction.*`), les seuls événements qui
+confirment quelque chose. Les autres (le test de SasPay, les retraits, les
+transferts) sont accusés en `200` et ignorés, signés ou non. Quand on crée un
+webhook ou qu'on change son secret, SasPay vérifie l'adresse par une
+notification signée avec le nouveau secret, que le site ne connaît pas encore :
+il faut qu'elle passe. Ensuite, le nouveau secret va dans
+`SASPAY_WEBHOOK_SECRET` (projet `bike-land` sur Vercel), puis on redéploie.
+
 Un panier non payé expire au bout de trente minutes et libère le vélo.
 
 ---

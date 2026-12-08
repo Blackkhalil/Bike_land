@@ -20,8 +20,11 @@ import {
  *     nous, la route refuse tout. Un webhook non authentifié est une
  *     porte ouverte, pas une commodité.
  *  2. **Signature HMAC-SHA256 vérifiée sur le corps brut**, avec contrôle
- *     de l'horodatage (cf. `signatureWebhookValide`). C'est ce qui
- *     interdit de rejouer aujourd'hui une notification interceptée hier.
+ *     de l'horodatage (cf. `signatureWebhookValide`), pour tout événement
+ *     de paiement. C'est ce qui interdit de rejouer aujourd'hui une
+ *     notification interceptée hier. Les autres événements (le test de
+ *     SasPay, les retraits) ne touchent à rien : ils sont accusés, signés
+ *     ou non, pour que SasPay puisse vérifier l'adresse d'un webhook neuf.
  *  3. **Le contenu de la notification n'est jamais cru.** On n'en retient
  *     que l'identifiant du paiement, puis on redemande à SasPay ce qu'il
  *     en est. Quelqu'un qui devinerait le secret ne pourrait donc
@@ -50,30 +53,45 @@ export async function POST(requete: Request) {
     signature: requete.headers.get("x-webhook-signature"),
     horodatage: requete.headers.get("x-webhook-timestamp"),
   });
+
+  const enveloppe = (() => {
+    try {
+      return JSON.parse(corpsBrut) as { event?: unknown; data?: Record<string, unknown> } | null;
+    } catch {
+      return null;
+    }
+  })();
+  const evenement = typeof enveloppe?.event === "string" ? enveloppe.event : "";
+
+  // Seuls les paiements (« transaction.… ») peuvent confirmer une
+  // réservation : eux seuls exigent la signature, juste après. SasPay
+  // envoie aussi son test, des retraits et des transferts, qui ne
+  // concernent pas les réservations. On les accuse sans rien faire, signés
+  // ou non. Une erreur les ferait rejouer en boucle. Et surtout, quand on
+  // crée un webhook ou qu'on change son secret, SasPay vérifie l'adresse
+  // par une notification signée avec le nouveau secret, que le site ne
+  // connaît pas encore : la refuser bloquait la création (« Cet endpoint
+  // webhook ne répond pas correctement », constaté le 8 décembre 2026).
+  if (enveloppe && !evenement.startsWith("transaction.")) {
+    const nom = evenement.replace(/[^\w.:-]/g, "?").slice(0, 60) || "sans type";
+    if (!controle.valide) {
+      console.warn(
+        `[webhook] « ${nom} » accusé et ignoré, signature non reconnue (${controle.raison}) ` +
+          "Si le webhook vient d'être créé ou son secret changé chez SasPay, mettez le nouveau secret dans SASPAY_WEBHOOK_SECRET.",
+      );
+    } else if (evenement === "webhook.test") {
+      console.info("[webhook] test SasPay reçu, signature valide.");
+    }
+    return NextResponse.json({ recu: true, confirme: false, raison: "hors-sujet" });
+  }
+
   if (!controle.valide) {
     console.warn(`[webhook] notification rejetée : ${controle.raison}`);
     return NextResponse.json({ erreur: "Signature invalide." }, { status: 401 });
   }
 
-  const enveloppe = (() => {
-    try {
-      return JSON.parse(corpsBrut) as { event?: string; data?: Record<string, unknown> };
-    } catch {
-      return null;
-    }
-  })();
-
   if (!enveloppe) {
     return NextResponse.json({ erreur: "Corps illisible." }, { status: 400 });
-  }
-
-  const evenement = enveloppe.event ?? "";
-
-  // SasPay envoie aussi des événements de retrait et de transfert, qui ne
-  // concernent pas les réservations. On les accuse sans rien faire,
-  // plutôt que de renvoyer une erreur qui le ferait rejouer en boucle.
-  if (!evenement.startsWith("transaction.")) {
-    return NextResponse.json({ recu: true, confirme: false, raison: "hors-sujet" });
   }
 
   const paiementId = enveloppe.data?.id;
