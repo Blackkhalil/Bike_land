@@ -41,6 +41,14 @@ function cheminNormalise(pathname: string): string {
 }
 
 /**
+ * Les fichiers, reconnus à leur extension. Une liste fermée, et non « tout
+ * ce qui porte un point » : un lien de suivi (« BL-XXXX.partie.signature »)
+ * est une page, et doit renvoyer comme les autres.
+ */
+const FICHIER =
+  /\.(?:jpe?g|png|gif|webp|avif|svg|ico|bmp|mp4|webm|mov|m4v|mp3|ogg|wav|woff2?|ttf|otf|eot|css|js|mjs|map|txt|xml|json|webmanifest|pdf|csv|zip)$/;
+
+/**
  * L'adresse officielle où renvoyer la requête, ou null pour la servir ici.
  *
  * Depuis le 12 décembre 2026, le site vit sur bikelandbj.com et
@@ -62,28 +70,24 @@ function cheminNormalise(pathname: string): string {
  *    chercher à une ancienne adresse sans suivre de renvoi ;
  *  - tout ce qui n'est pas GET ou HEAD : un envoi renvoyé en 301 perdrait
  *    son corps ;
- *  - les requêtes internes du routeur de Next (en-tête RSC, préchargements
- *    de segments), qu'un onglet resté ouvert sur l'ancienne adresse fait
- *    sans recharger la page ;
+ *  - les préchargements de segments (« .segments/ ») ;
  *  - les aperçus et la machine locale : seule la production renvoie ;
  *  - un déploiement sans adresse officielle réglée (NEXT_PUBLIC_SITE_URL
- *    pour le site, ADMIN_URL pour l'administration), ou sans rôle.
+ *    pour le site, ADMIN_URL pour l'administration), mal saisie, ou sans rôle.
+ *
+ * Les autres requêtes du routeur de Next renvoient comme les pages : Next
+ * retire l'en-tête RSC et le paramètre _rsc avant d'appeler le proxy (doc
+ * proxy.md, « RSC requests and rewrites »), on ne peut donc pas les
+ * reconnaître ici. Un onglet ouvert avant la mise en ligne se recharge alors
+ * en entier sur la nouvelle adresse au clic suivant, ce qu'il ferait de
+ * toute façon après un déploiement.
  */
-/**
- * Les fichiers, reconnus à leur extension. Une liste fermée, et non « tout
- * ce qui porte un point » : un lien de suivi (« BL-XXXX.partie.signature »)
- * est une page, et doit renvoyer comme les autres.
- */
-const FICHIER =
-  /\.(?:jpe?g|png|gif|webp|avif|svg|ico|bmp|mp4|webm|mov|m4v|mp3|ogg|wav|woff2?|ttf|otf|eot|css|js|mjs|map|txt|xml|json|webmanifest|pdf|csv|zip|rsc)$/;
-
 function adresseOfficielle(requete: NextRequest, role: string | undefined, chemin: string): URL | null {
   if (process.env.VERCEL_ENV !== "production") return null;
   if (requete.method !== "GET" && requete.method !== "HEAD") return null;
   if (chemin === "/api" || chemin.startsWith("/api/")) return null;
   const brut = requete.nextUrl.pathname.toLowerCase();
   if (FICHIER.test(brut) || FICHIER.test(chemin) || brut.includes(".segments/")) return null;
-  if (requete.headers.has("rsc") || requete.nextUrl.searchParams.has("_rsc")) return null;
   const reglee =
     role === "site" ? process.env.NEXT_PUBLIC_SITE_URL : role === "admin" ? process.env.ADMIN_URL : undefined;
   if (!reglee?.trim()) return null;
@@ -93,6 +97,11 @@ function adresseOfficielle(requete: NextRequest, role: string | undefined, chemi
   } catch {
     return null;
   }
+  // Une faute de saisie dans Vercel (« admin.bikelandbj.com:443 »,
+  // « htps://… ») se lit comme une adresse sans hôte ni origine : elle ferait
+  // planter le proxy, et toutes les pages répondraient 500. Mieux vaut ne
+  // rien renvoyer.
+  if (officielle.protocol !== "https:" && officielle.protocol !== "http:") return null;
   const hote = (requete.headers.get("x-forwarded-host") ?? requete.headers.get("host") ?? requete.nextUrl.host)
     .split(",")[0]
     .trim()

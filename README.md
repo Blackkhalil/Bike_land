@@ -288,7 +288,18 @@ déploiement) renvoie en 301 vers la même page à l'adresse officielle
 (`adresseOfficielle` dans `src/proxy.ts`). **Tout `/api/` reste servi sur place** :
 SasPay envoie ses notifications à `https://bike-land.vercel.app/api/paiement/webhook`,
 et une notification renvoyée serait perdue. Changer cette adresse chez SasPay demande
-un nouveau webhook, donc un nouveau secret (voir plus bas).
+un nouveau webhook, donc un nouveau secret (voir plus bas). Restent aussi servis sur
+place : les fichiers (liste `FICHIER` de `src/proxy.ts` : images, vidéos, polices, PDF,
+`robots.txt`, `sitemap.xml`…), toute requête autre que GET ou HEAD, et les
+préchargements de segments. Une adresse officielle mal saisie dans Vercel désactive le
+renvoi au lieu de faire tomber le site.
+
+Google : la balise `site.verificationGoogle` (`src/lib/site.ts`) garde validée, à travers
+le renvoi, l'ancienne propriété Search Console `https://bike-land.vercel.app` (Google la
+cherche sur la page où mène le renvoi). Ne pas la retirer, et garder
+`bike-land.vercel.app` sur le projet au moins 180 jours après le changement d'adresse
+demandé dans Search Console, et tant que le webhook SasPay y pointe. Ne jamais poser chez
+Vercel une redirection de domaine sur `bike-land.vercel.app` : elle emporterait le webhook.
 
 Variables propres à la séparation : `ADMIN_URL` (adresse de l'administration, pour les
 liens des emails ; variable du serveur, jamais envoyée aux visiteurs),

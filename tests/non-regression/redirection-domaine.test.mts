@@ -9,7 +9,9 @@
 //    l'ancienne adresse : SasPay y envoie ses notifications de paiement, et
 //    une notification renvoyée serait perdue ;
 //  - les fichiers (images, vidéos, robots.txt, plan du site), les envois
-//    (POST) et les requêtes internes du routeur de Next restent servis ;
+//    (POST) et les préchargements de segments restent servis ;
+//  - une adresse officielle mal saisie dans Vercel ne fait jamais planter le
+//    proxy (sinon : erreur 500 sur toutes les pages) ;
 //  - rien ne renvoie sur un aperçu, en local, ou sans adresse officielle ;
 //  - le renvoi ne peut jamais mener vers un autre site ;
 //  - le reste du proxy (404 de l'admin sur le site, pages publiques de
@@ -86,12 +88,12 @@ verifier("site : les fichiers restent servis sur l'ancienne adresse (images, vid
   ["servi", "servi", "servi", "servi", "servi", "servi"]);
 verifier("site : un envoi (POST) sur une page n'est pas renvoyé",
   issue(proxy(demander("https://bike-land.vercel.app/reservation", "POST"))), "servi");
-verifier("site : les requêtes internes du routeur restent servies",
-  [issue(proxy(demander("https://bike-land.vercel.app/velos", "GET", undefined, { rsc: "1" }))),
-    issue(proxy(demander("https://bike-land.vercel.app/velos?_rsc=abc12"))),
-    issue(proxy(demander("https://bike-land.vercel.app/velos.segments/_tree.segment.rsc", "GET", undefined, { rsc: "1", "next-router-prefetch": "1" }))),
+// Next retire l'en-tête rsc, le paramètre _rsc et le suffixe .rsc avant
+// d'appeler le proxy : les autres requêtes du routeur renvoient comme les pages.
+verifier("site : les préchargements de segments restent servis",
+  [issue(proxy(demander("https://bike-land.vercel.app/velos.segments/_tree.segment"))),
     issue(proxy(demander("https://bike-land.vercel.app/velos.segments/_tree")))],
-  ["servi", "servi", "servi", "servi"]);
+  ["servi", "servi"]);
 verifier("site : le webhook SasPay reste servi sur l'ancienne adresse",
   issue(proxy(demander("https://bike-land.vercel.app/api/paiement/webhook", "POST"))), "servi");
 verifier("site : le webhook écrit en majuscules aussi",
@@ -161,6 +163,27 @@ verifier("admin : la racine mène toujours à /admin",
 regler({ ADMIN_URL: undefined });
 verifier("admin : sans ADMIN_URL, l'ancienne adresse reste servie",
   issue(proxy(demander("https://bikeland-gestion-rsfaj.vercel.app/admin/connexion"))), "servi");
+
+// Une faute de saisie dans Vercel ne doit jamais faire planter le proxy :
+// sans garde, ces valeurs donnaient « TypeError: Invalid URL », donc une
+// erreur 500 sur toutes les pages, page de connexion comprise.
+const sansPlanter = (url: string) => {
+  try {
+    return issue(proxy(demander(url)));
+  } catch (erreur) {
+    return `plante : ${(erreur as Error).message}`;
+  }
+};
+for (const fautive of ["admin.bikelandbj.com:443", "htps://admin.bikelandbj.com", "Admin: https://admin.bikelandbj.com", "localhost:3000"]) {
+  regler({ ADMIN_URL: fautive });
+  verifier(`admin : ADMIN_URL mal saisie (« ${fautive} ») ne fait rien planter`,
+    [sansPlanter("https://bikeland-gestion-rsfaj.vercel.app/admin/connexion"), sansPlanter("https://admin.bikelandbj.com/admin/connexion")],
+    ["servi", "servi"]);
+}
+regler({ BIKELAND_ROLE: "site", ADMIN_URL: "https://admin.bikelandbj.com", NEXT_PUBLIC_SITE_URL: "bikelandbj.com:" });
+verifier("site : NEXT_PUBLIC_SITE_URL mal saisie ne fait rien planter",
+  sansPlanter("https://bike-land.vercel.app/velos"), "servi");
+regler({ BIKELAND_ROLE: "admin", NEXT_PUBLIC_SITE_URL: "https://bikelandbj.com" });
 
 // ---------- Sans rôle ----------
 regler({ BIKELAND_ROLE: undefined, ADMIN_URL: "https://admin.bikelandbj.com" });
