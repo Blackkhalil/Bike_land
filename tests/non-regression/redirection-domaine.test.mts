@@ -8,6 +8,8 @@
 //  - le webhook SasPay et toutes les routes /api/ restent servis sur
 //    l'ancienne adresse : SasPay y envoie ses notifications de paiement, et
 //    une notification renvoyée serait perdue ;
+//  - les fichiers (images, vidéos, robots.txt, plan du site), les envois
+//    (POST) et les requêtes internes du routeur de Next restent servis ;
 //  - rien ne renvoie sur un aperçu, en local, ou sans adresse officielle ;
 //  - le renvoi ne peut jamais mener vers un autre site ;
 //  - le reste du proxy (404 de l'admin sur le site, pages publiques de
@@ -34,11 +36,11 @@ const verifier = (nom: string, obtenu: unknown, attendu: unknown) => {
 };
 
 /** Une requête comme Vercel la présente au proxy : l'hôte demandé est dans x-forwarded-host. */
-const demander = (url: string, methode = "GET", hoteTransmis?: string) => {
+const demander = (url: string, methode = "GET", hoteTransmis?: string, entetes: Record<string, string> = {}) => {
   const adresse = new URL(url);
   return new NextRequest(url, {
     method: methode,
-    headers: { "x-forwarded-host": hoteTransmis ?? adresse.host },
+    headers: { "x-forwarded-host": hoteTransmis ?? adresse.host, ...entetes },
     body: methode === "POST" ? "{}" : undefined,
   });
 };
@@ -67,12 +69,29 @@ verifier("site : l'accueil de l'ancienne adresse renvoie en 301",
 verifier("site : un lien de suivi déjà envoyé garde son chemin et sa requête",
   issue(proxy(demander("https://bike-land.vercel.app/reservation/BL-ABC123.signature?paye=1"))),
   "301 https://bikelandbj.com/reservation/BL-ABC123.signature?paye=1");
+verifier("site : un vrai jeton de suivi (référence.partie.signature) est une page, pas un fichier",
+  ["BL-K7Q2ZX.k3J9xQ2mP7vL1nR8tY4wZ6aB.Hq9fT2kLm8Np3Rs7Vx1Yz5Ab4Cd6Ef8Gh0Ij2Kl",
+    "BL-K7Q2ZX.k3J9x_2mP7vL1n-8tY4wZ6aB.Hq9fT2k-m8Np3Rs7Vx1Yz5_b4Cd6Ef8Gh0Ij2Kl"]
+    .map((jeton) => issue(proxy(demander(`https://bike-land.vercel.app/reservation/${jeton}`)))),
+  ["301 https://bikelandbj.com/reservation/BL-K7Q2ZX.k3J9xQ2mP7vL1nR8tY4wZ6aB.Hq9fT2kLm8Np3Rs7Vx1Yz5Ab4Cd6Ef8Gh0Ij2Kl",
+    "301 https://bikelandbj.com/reservation/BL-K7Q2ZX.k3J9x_2mP7vL1n-8tY4wZ6aB.Hq9fT2k-m8Np3Rs7Vx1Yz5_b4Cd6Ef8Gh0Ij2Kl"]);
 verifier("site : l'adresse d'un déploiement renvoie aussi",
   issue(proxy(demander("https://bike-land-ochi08dhc-khalils-projects-98b9ce03.vercel.app/velos"))),
   "301 https://bikelandbj.com/velos");
-verifier("site : robots.txt et sitemap renvoient vers la nouvelle adresse",
-  [issue(proxy(demander("https://bike-land.vercel.app/robots.txt"))), issue(proxy(demander("https://bike-land.vercel.app/sitemap.xml")))],
-  ["301 https://bikelandbj.com/robots.txt", "301 https://bikelandbj.com/sitemap.xml"]);
+verifier("site : une demande HEAD d'une page renvoie aussi",
+  issue(proxy(demander("https://bike-land.vercel.app/velos", "HEAD"))), "301 https://bikelandbj.com/velos");
+verifier("site : les fichiers restent servis sur l'ancienne adresse (images, vidéos, robots.txt, plan du site)",
+  ["/images/velos/rubis.jpg", "/Video/padel/terrain.mp4", "/robots.txt", "/sitemap.xml", "/partage/bike-land-sortie.jpg", "/IMAGES/Logo.PNG"]
+    .map((chemin) => issue(proxy(demander(`https://bike-land.vercel.app${chemin}`)))),
+  ["servi", "servi", "servi", "servi", "servi", "servi"]);
+verifier("site : un envoi (POST) sur une page n'est pas renvoyé",
+  issue(proxy(demander("https://bike-land.vercel.app/reservation", "POST"))), "servi");
+verifier("site : les requêtes internes du routeur restent servies",
+  [issue(proxy(demander("https://bike-land.vercel.app/velos", "GET", undefined, { rsc: "1" }))),
+    issue(proxy(demander("https://bike-land.vercel.app/velos?_rsc=abc12"))),
+    issue(proxy(demander("https://bike-land.vercel.app/velos.segments/_tree.segment.rsc", "GET", undefined, { rsc: "1", "next-router-prefetch": "1" }))),
+    issue(proxy(demander("https://bike-land.vercel.app/velos.segments/_tree")))],
+  ["servi", "servi", "servi", "servi"]);
 verifier("site : le webhook SasPay reste servi sur l'ancienne adresse",
   issue(proxy(demander("https://bike-land.vercel.app/api/paiement/webhook", "POST"))), "servi");
 verifier("site : le webhook écrit en majuscules aussi",

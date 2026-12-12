@@ -51,18 +51,39 @@ function cheminNormalise(pathname: string): string {
  * attend pour un changement d'adresse. Les liens déjà envoyés par email
  * gardent ainsi leur chemin et continuent de marcher.
  *
+ * Seules les pages demandées par un navigateur ou un robot renvoient.
  * Restent servis sur place, sans renvoi :
  *  - tout /api/ : SasPay envoie ses notifications de paiement à
  *    https://bike-land.vercel.app/api/paiement/webhook, et Vercel lance la
  *    tâche des rappels sur l'adresse du déploiement. Une notification
  *    renvoyée serait perdue, et la réservation payée jamais confirmée ;
+ *  - les fichiers (images, vidéos, polices, robots.txt, plan du site) :
+ *    l'optimiseur d'images de Vercel ou une messagerie peuvent venir les
+ *    chercher à une ancienne adresse sans suivre de renvoi ;
+ *  - tout ce qui n'est pas GET ou HEAD : un envoi renvoyé en 301 perdrait
+ *    son corps ;
+ *  - les requêtes internes du routeur de Next (en-tête RSC, préchargements
+ *    de segments), qu'un onglet resté ouvert sur l'ancienne adresse fait
+ *    sans recharger la page ;
  *  - les aperçus et la machine locale : seule la production renvoie ;
  *  - un déploiement sans adresse officielle réglée (NEXT_PUBLIC_SITE_URL
  *    pour le site, ADMIN_URL pour l'administration), ou sans rôle.
  */
+/**
+ * Les fichiers, reconnus à leur extension. Une liste fermée, et non « tout
+ * ce qui porte un point » : un lien de suivi (« BL-XXXX.partie.signature »)
+ * est une page, et doit renvoyer comme les autres.
+ */
+const FICHIER =
+  /\.(?:jpe?g|png|gif|webp|avif|svg|ico|bmp|mp4|webm|mov|m4v|mp3|ogg|wav|woff2?|ttf|otf|eot|css|js|mjs|map|txt|xml|json|webmanifest|pdf|csv|zip|rsc)$/;
+
 function adresseOfficielle(requete: NextRequest, role: string | undefined, chemin: string): URL | null {
   if (process.env.VERCEL_ENV !== "production") return null;
+  if (requete.method !== "GET" && requete.method !== "HEAD") return null;
   if (chemin === "/api" || chemin.startsWith("/api/")) return null;
+  const brut = requete.nextUrl.pathname.toLowerCase();
+  if (FICHIER.test(brut) || FICHIER.test(chemin) || brut.includes(".segments/")) return null;
+  if (requete.headers.has("rsc") || requete.nextUrl.searchParams.has("_rsc")) return null;
   const reglee =
     role === "site" ? process.env.NEXT_PUBLIC_SITE_URL : role === "admin" ? process.env.ADMIN_URL : undefined;
   if (!reglee?.trim()) return null;
