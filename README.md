@@ -11,7 +11,7 @@ Toutes les décisions de produit, de tarification, d'identité visuelle et de
 contenu éditorial lui reviennent. Le code a été écrit d'après son cahier des
 charges et sous sa direction.
 
-En ligne : <https://bike-land.vercel.app>
+En ligne : <https://bikelandbj.com> (administration : <https://admin.bikelandbj.com>)
 
 ---
 
@@ -280,6 +280,16 @@ Sur le site, /admin répond « page introuvable ». Sur l'administration, la rac
 /admin et les pages publiques renvoient vers le site. Sans `BIKELAND_ROLE`, un
 déploiement sert les deux (`src/proxy.ts`, `src/lib/deploiement.ts`).
 
+Adresses officielles depuis le 12 décembre 2026 : <https://bikelandbj.com> pour le site
+(`www` y renvoie, réglé chez Vercel) et <https://admin.bikelandbj.com> pour
+l'administration. En production, une page demandée sur une ancienne adresse
+(`bike-land.vercel.app`, `bikeland-gestion-rsfaj.vercel.app`, l'adresse d'un
+déploiement) renvoie en 301 vers la même page à l'adresse officielle
+(`adresseOfficielle` dans `src/proxy.ts`). **Tout `/api/` reste servi sur place** :
+SasPay envoie ses notifications à `https://bike-land.vercel.app/api/paiement/webhook`,
+et une notification renvoyée serait perdue. Changer cette adresse chez SasPay demande
+un nouveau webhook, donc un nouveau secret (voir plus bas).
+
 Variables propres à la séparation : `ADMIN_URL` (adresse de l'administration, pour les
 liens des emails ; variable du serveur, jamais envoyée aux visiteurs),
 `REVALIDATION_SECRET` (identique sur les deux projets : l'administration demande au
@@ -399,7 +409,7 @@ Copiez `.env.example` en `.env`. Aucune n'est requise pour démarrer.
 |---|---|
 | `DATABASE_URL` | Mode démonstration, données en mémoire |
 | `BOOKING_TOKEN_SECRET` | Secret aléatoire par processus en démo, **obligatoire** dès qu'une base est configurée |
-| `NEXT_PUBLIC_SITE_URL` | `https://bike-land.vercel.app`, sert aux emails et aux métadonnées |
+| `NEXT_PUBLIC_SITE_URL` | `https://bike-land.vercel.app`, sert aux emails et aux métadonnées (en production : `https://bikelandbj.com`, sans `/` final ni `www`) |
 | `SASPAY_API_KEY` | Paiement simulé en développement, **refusé en production** |
 | `SASPAY_WEBHOOK_SECRET` | Le webhook rejette tout, ce qui est le comportement voulu |
 | `GMAIL_USER`, `GMAIL_APP_PASSWORD` | Emails journalisés dans la console au lieu d'être envoyés |
@@ -555,9 +565,8 @@ jamais accessible par la seule couleur.
    [`src/lib/site.ts`](src/lib/site.ts). Tant qu'ils sont vides, les mentions
    légales annoncent qu'ils seront publiés dès attribution. Les publier est une
    obligation pour une activité commerciale au Bénin.
-2. **Nom de domaine**, à souscrire et à rattacher.
-3. **Multilingue**, les textes sont centralisés mais pas externalisés.
-4. **Alléger la page d'accueil**, 129 ko de HTML est lourd pour une connexion
+2. **Multilingue**, les textes sont centralisés mais pas externalisés.
+3. **Alléger la page d'accueil**, 129 ko de HTML est lourd pour une connexion
    mobile béninoise.
 
 ---

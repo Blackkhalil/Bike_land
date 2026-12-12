@@ -17,6 +17,9 @@ import { jetonValide, modeAcces, NOM_COOKIE } from "@/lib/admin";
  * comme avant la séparation. Dans tous les cas, une page d'administration
  * exige une session valide (voir plus bas).
  *
+ * En production, une page demandée sur une ancienne adresse renvoie d'abord
+ * vers la même page à l'adresse officielle (voir `adresseOfficielle`).
+ *
  * Le chemin est comparé décodé et en minuscules : « /%61dmin » ou
  * « /ADMIN » ne doivent pas passer là où « /admin » est refusé. Et le
  * proxy voit toutes les adresses, fichiers compris, pour qu'une route
@@ -37,10 +40,58 @@ function cheminNormalise(pathname: string): string {
   return chemin.toLowerCase().replace(/\/{2,}/g, "/").replace(/\.segments\/.*$/, "");
 }
 
+/**
+ * L'adresse officielle où renvoyer la requête, ou null pour la servir ici.
+ *
+ * Depuis le 12 décembre 2026, le site vit sur bikelandbj.com et
+ * l'administration sur admin.bikelandbj.com. Les anciennes adresses
+ * (bike-land.vercel.app, bikeland-gestion-rsfaj.vercel.app, celles de chaque
+ * déploiement) restent en service, mais leurs pages renvoient de façon
+ * permanente vers la même page à l'adresse officielle : 301, ce que Google
+ * attend pour un changement d'adresse. Les liens déjà envoyés par email
+ * gardent ainsi leur chemin et continuent de marcher.
+ *
+ * Restent servis sur place, sans renvoi :
+ *  - tout /api/ : SasPay envoie ses notifications de paiement à
+ *    https://bike-land.vercel.app/api/paiement/webhook, et Vercel lance la
+ *    tâche des rappels sur l'adresse du déploiement. Une notification
+ *    renvoyée serait perdue, et la réservation payée jamais confirmée ;
+ *  - les aperçus et la machine locale : seule la production renvoie ;
+ *  - un déploiement sans adresse officielle réglée (NEXT_PUBLIC_SITE_URL
+ *    pour le site, ADMIN_URL pour l'administration), ou sans rôle.
+ */
+function adresseOfficielle(requete: NextRequest, role: string | undefined, chemin: string): URL | null {
+  if (process.env.VERCEL_ENV !== "production") return null;
+  if (chemin === "/api" || chemin.startsWith("/api/")) return null;
+  const reglee =
+    role === "site" ? process.env.NEXT_PUBLIC_SITE_URL : role === "admin" ? process.env.ADMIN_URL : undefined;
+  if (!reglee?.trim()) return null;
+  let officielle: URL;
+  try {
+    officielle = new URL(reglee.trim());
+  } catch {
+    return null;
+  }
+  const hote = (requete.headers.get("x-forwarded-host") ?? requete.headers.get("host") ?? requete.nextUrl.host)
+    .split(",")[0]
+    .trim()
+    .toLowerCase();
+  if (!hote || hote === officielle.host.toLowerCase()) return null;
+  // Comme plus bas : le chemin est posé sur l'adresse officielle, jamais
+  // résolu contre elle, pour que le renvoi ne mène jamais ailleurs.
+  const cible = new URL(officielle.origin);
+  cible.pathname = requete.nextUrl.pathname;
+  cible.search = requete.nextUrl.search;
+  return cible;
+}
+
 export function proxy(requete: NextRequest) {
   const role = process.env.BIKELAND_ROLE?.trim().toLowerCase();
   const { pathname } = requete.nextUrl;
   const chemin = cheminNormalise(pathname);
+
+  const officielle = adresseOfficielle(requete, role, chemin);
+  if (officielle) return NextResponse.redirect(officielle, 301);
   const cheminAdmin =
     chemin === "/admin" || chemin.startsWith("/admin/") || chemin === "/api/admin" || chemin.startsWith("/api/admin/");
 
