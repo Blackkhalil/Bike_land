@@ -61,7 +61,7 @@ export const metadata: Metadata = {
   },
   // La balise de validation de Google Search Console, dès que le gérant
   // l'a obtenue (src/lib/site.ts).
-  ...(site.verificationGoogle ? { verification: { google: site.verificationGoogle } } : {}),
+  ...(site.verificationGoogle.length ? { verification: { google: site.verificationGoogle } } : {}),
 };
 
 export const viewport: Viewport = {

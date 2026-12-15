@@ -86,12 +86,21 @@ export const site = {
     { nom: "WhatsApp", url: "https://wa.me/2290191002201" },
   ],
   /**
-   * Validation du site dans Google Search Console : la valeur `content` de
-   * la balise « google-site-verification » que Search Console donne au
-   * gérant (méthode « Balise HTML »). Publique par nature, puisqu'elle
-   * figure dans chaque page. Vide, aucune balise n'est posée.
+   * Validation du site dans Google Search Console : les valeurs `content` des
+   * balises « google-site-verification » que Search Console donne au gérant
+   * (méthode « Balise HTML »), une balise par valeur. Publiques par nature,
+   * puisqu'elles figurent dans chaque page. Vide, aucune balise n'est posée.
+   *
+   * Les deux sont à garder :
+   *  - fKEB8… valide l'ancienne propriété https://bike-land.vercel.app : Google
+   *    la cherche sur la page où mène le renvoi, et le changement d'adresse
+   *    exige que l'ancienne propriété reste validée ;
+   *  - ti80n… valide la propriété https://bikelandbj.com (15 décembre 2026).
    */
-  verificationGoogle: "fKEB8MeH42AnSPXJl4wrT2zh0L7f_Q8lznFoqcLOKpw" as string,
+  verificationGoogle: [
+    "fKEB8MeH42AnSPXJl4wrT2zh0L7f_Q8lznFoqcLOKpw",
+    "ti80npYSL2FZZxKJE7PgAOV27A4kupBheXNI0umJrME",
+  ] as string[],
 } as const;
 
 /**
